@@ -1,0 +1,71 @@
+[
+  {
+    "repo": "PaddlePaddle/PP-OCRv6_tiny_det",
+    "revision": "d3177d4e5551463292a61e27cfca2b53e7c3fe9d",
+    "cache": "/home/thommysart/.cache/aspen/models/PaddlePaddle/PP-OCRv6_tiny_det/d3177d4e5551463292a61e27cfca2b53e7c3fe9d",
+    "files": [
+      {
+        "name": "inference.json",
+        "bytes": 229184,
+        "sha256": "935c18972799dd8f2a2ff424b9f8b2c6adee4b89f3a76f0746210ec33ba9b3d8"
+      },
+      {
+        "name": "inference.pdiparams",
+        "bytes": 1718055,
+        "sha256": "853f7ed317d4f2f80de646842e5bbc32f9d39c601562cbe466cda42e4bafb1b1"
+      },
+      {
+        "name": "inference.yml",
+        "bytes": 883,
+        "sha256": "3ac018be6f97499a08faa3bbdeb33640968d9307f6736d152902747a9f259593"
+      }
+    ],
+    "status": "downloaded_not_integrated_or_benchmarked"
+  },
+  {
+    "repo": "PaddlePaddle/PP-OCRv6_tiny_rec",
+    "revision": "0736086f72f666350ebcdc0c3a504eeac89cdfad",
+    "cache": "/home/thommysart/.cache/aspen/models/PaddlePaddle/PP-OCRv6_tiny_rec/0736086f72f666350ebcdc0c3a504eeac89cdfad",
+    "files": [
+      {
+        "name": "inference.json",
+        "bytes": 108959,
+        "sha256": "b5b14770c7dcf092781e92f4278a2ae5f95048f08b4b8a04140e88cb2745f147"
+      },
+      {
+        "name": "inference.pdiparams",
+        "bytes": 4420410,
+        "sha256": "bb2f8f54d1e25f28c71b6fa4fe23f5940e159cae27fbee96155c99f822156e57"
+      },
+      {
+        "name": "inference.yml",
+        "bytes": 55571,
+        "sha256": "66170210bad538e83fff3c4a3867e547d6bf20b50d64b20347c4b913f3034ea1"
+      }
+    ],
+    "status": "downloaded_not_integrated_or_benchmarked"
+  },
+  {
+    "repo": "PaddlePaddle/SLANet",
+    "revision": "5062c23abf84eb0003a36ed0134f064b82f3b486",
+    "cache": "/home/thommysart/.cache/aspen/models/PaddlePaddle/SLANet/5062c23abf84eb0003a36ed0134f064b82f3b486",
+    "files": [
+      {
+        "name": "inference.json",
+        "bytes": 315660,
+        "sha256": "aba91cd956f4a1648b0f89df94c3cf8acaa066b47e2b689d109843b40d8545a2"
+      },
+      {
+        "name": "inference.pdiparams",
+        "bytes": 7666515,
+        "sha256": "9d33d47b174bcb9fb63f94dac54a4d01a974da6d0c56ddb51cf0e38ed43f7a60"
+      },
+      {
+        "name": "inference.yml",
+        "bytes": 2030,
+        "sha256": "3c9b4189ccb7368f55d3f93cf60957ec3448ad2c778f3d98cece0c1399a13c3e"
+      }
+    ],
+    "status": "downloaded_not_integrated_or_benchmarked"
+  }
+]

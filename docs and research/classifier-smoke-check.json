@@ -1,0 +1,126 @@
+{
+  "model": "MoritzLaurer/xtremedistil-l6-h256-zeroshot-v1.1-all-33",
+  "revision": "c07f66d9cbf781191bee66edfe8ad7856f045781",
+  "artifact": "onnx/model_quantized.onnx",
+  "files": {
+    "config.json": {
+      "sha256": "7056598267ea0cf462d3b35c5f42c1f0be2bcb06f5e301a1861d7d6f957ca228",
+      "bytes": 882
+    },
+    "tokenizer.json": {
+      "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+      "bytes": 711396
+    },
+    "onnx/model_quantized.onnx": {
+      "sha256": "534df3a88f340b6d5f3ebf31d522b2aa03520b70bd9291ab0724cf15d7b28001",
+      "bytes": 13114198
+    }
+  },
+  "provider": [
+    "CPUExecutionProvider"
+  ],
+  "threads": 2,
+  "model_load_ms": 60.694,
+  "hypothesis_template": "This example is about {}.",
+  "labels": [
+    "supplier delay",
+    "resource unavailability",
+    "requirements change",
+    "quality defect",
+    "unrelated to project execution"
+  ],
+  "correct": 4,
+  "count": 6,
+  "results": [
+    {
+      "text": "The supplier says the components will arrive four days late.",
+      "expected": "supplier delay",
+      "predicted": "supplier delay",
+      "correct": true,
+      "elapsed_ms": 10.264,
+      "relative_scores": {
+        "supplier delay": 0.49622562527656555,
+        "resource unavailability": 0.16238945722579956,
+        "unrelated to project execution": 0.14919637143611908,
+        "requirements change": 0.14498618245124817,
+        "quality defect": 0.04720234125852585
+      }
+    },
+    {
+      "text": "The developer is unavailable for the next two working days.",
+      "expected": "resource unavailability",
+      "predicted": "unrelated to project execution",
+      "correct": false,
+      "elapsed_ms": 8.795,
+      "relative_scores": {
+        "unrelated to project execution": 0.44023197889328003,
+        "resource unavailability": 0.2533612847328186,
+        "requirements change": 0.1556338220834732,
+        "quality defect": 0.08509932458400726,
+        "supplier delay": 0.06567354500293732
+      }
+    },
+    {
+      "text": "The customer has requested additional features after approving the scope.",
+      "expected": "requirements change",
+      "predicted": "requirements change",
+      "correct": true,
+      "elapsed_ms": 8.384,
+      "relative_scores": {
+        "requirements change": 0.4337819814682007,
+        "unrelated to project execution": 0.20082414150238037,
+        "resource unavailability": 0.19365723431110382,
+        "supplier delay": 0.10565434396266937,
+        "quality defect": 0.06608232110738754
+      }
+    },
+    {
+      "text": "Calibration checks found that the sensor readings are outside the accepted tolerance.",
+      "expected": "quality defect",
+      "predicted": "requirements change",
+      "correct": false,
+      "elapsed_ms": 8.546,
+      "relative_scores": {
+        "requirements change": 0.3144512474536896,
+        "unrelated to project execution": 0.31010711193084717,
+        "resource unavailability": 0.23045426607131958,
+        "quality defect": 0.09814992547035217,
+        "supplier delay": 0.04683742672204971
+      }
+    },
+    {
+      "text": "The delivery truck broke down and our equipment shipment is postponed.",
+      "expected": "supplier delay",
+      "predicted": "supplier delay",
+      "correct": true,
+      "elapsed_ms": 13.685,
+      "relative_scores": {
+        "supplier delay": 0.4396626055240631,
+        "unrelated to project execution": 0.2190241664648056,
+        "resource unavailability": 0.16048242151737213,
+        "requirements change": 0.13908593356609344,
+        "quality defect": 0.0417449064552784
+      }
+    },
+    {
+      "text": "What is the capital city of France?",
+      "expected": "unrelated to project execution",
+      "predicted": "unrelated to project execution",
+      "correct": true,
+      "elapsed_ms": 7.355,
+      "relative_scores": {
+        "unrelated to project execution": 0.3917974829673767,
+        "resource unavailability": 0.22302168607711792,
+        "requirements change": 0.2101067155599594,
+        "quality defect": 0.09950415045022964,
+        "supplier delay": 0.0755700096487999
+      }
+    }
+  ],
+  "limitations": [
+    "One warm-up and one pass over six simple authored fixtures.",
+    "Not a domain validation, extraction test, decision policy or calibrated abstention test.",
+    "No network requests during inference; first run downloads pinned model artifacts.",
+    "Scores are relative to the supplied label set and do not establish calibrated confidence."
+  ]
+}

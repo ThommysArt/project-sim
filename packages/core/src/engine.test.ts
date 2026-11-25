@@ -1,0 +1,155 @@
+import { describe, it, expect } from "vitest";
+import { teachingCases } from "./cases";
+import {
+  createRun,
+  advanceRun,
+  chooseDecision,
+  baseline,
+  seededValue,
+  workingDate,
+} from "./engine";
+import { validateCase } from "./model";
+
+const finish = (index: number, option: string, seed = 42) => {
+  let run = advanceRun(
+    createRun(teachingCases[index], "2026-11-24", seed),
+    1000,
+  );
+  expect(run.pendingEventId).not.toBeNull();
+  run = chooseDecision(run, run.pendingEventId!, option);
+  return advanceRun(run, 1000);
+};
+describe("approved teaching cases", () => {
+  it.each([
+    [0, 18, 680000],
+    [1, 17, 510000],
+    [2, 16, 640000],
+  ])("baseline %i uses dependencies and exact costs", (index, days, cost) => {
+    const run = baseline(teachingCases[index]);
+    expect(run.day).toBe(days);
+    expect(run.spentCents).toBe(cost);
+  });
+  it.each([
+    ["wait", 22, 680000],
+    ["expedite", 19, 740000],
+  ])("supplier %s produces approved outcome", (option, days, cost) => {
+    const run = finish(0, option as string);
+    expect(run.day).toBe(days);
+    expect(run.spentCents).toBe(cost);
+  });
+  it.each([
+    ["wait", 19, 510000],
+    ["cover", 17, 580000],
+  ])("absence %s produces approved outcome", (option, days, cost) => {
+    const run = finish(1, option as string);
+    expect(run.day).toBe(days);
+    expect(run.spentCents).toBe(cost);
+  });
+  it.each([
+    ["internal", 18, 730000],
+    ["external", 16, 760000],
+    ["extended", 17, 750000],
+  ])("rewiring %s produces approved outcome", (option, days, cost) => {
+    const run = finish(2, option as string);
+    expect(run.day).toBe(days);
+    expect(run.spentCents).toBe(cost);
+    expect(run.activities.G.status).toBe("done");
+  });
+  it("freezes probabilistic outcomes and exposes them at the affected task", () => {
+    for (const hit of [true, false]) {
+      let seed = 0;
+      while (seededValue(seed, "supplier-delay") < 0.2 !== hit) seed++;
+      let run = advanceRun(
+        createRun(teachingCases[0], "2026-11-24", seed),
+        1000,
+      );
+      run = chooseDecision(run, "supplier-delay", "substitute");
+      expect(run.log.some((l) => l.type === "risk")).toBe(false);
+      const final = advanceRun(run, 1000);
+      expect(final.day).toBe(hit ? 21 : 19);
+      expect(final.spentCents).toBe(hit ? 745000 : 705000);
+      expect(advanceRun(run, 1000)).toEqual(final);
+    }
+  });
+  it("records escaped defects even after mandatory recovery", () => {
+    for (const hit of [true, false]) {
+      let seed = 0;
+      while (seededValue(seed, "developer-absence") < 0.5 !== hit) seed++;
+      const run = finish(1, "shorten", seed);
+      expect(run.day).toBe(hit ? 20 : 17);
+      expect(run.spentCents).toBe(hit ? 560000 : 470000);
+      expect(run.escapedDefects).toBe(hit ? 1 : 0);
+    }
+  });
+});
+describe("simulation invariants", () => {
+  it("stops before a decision activity progresses", () => {
+    const run = advanceRun(createRun(teachingCases[0], "2026-11-24"), 1000);
+    expect(run.day).toBe(5);
+    expect(run.activities.C.worked).toBe(0);
+    expect(advanceRun(run, 1000)).toEqual(run);
+  });
+  it("does not mutate a run and does not permit nonpending choices", () => {
+    const run = createRun(teachingCases[0], "2026-11-24");
+    const saved = structuredClone(run);
+    advanceRun(run, 3);
+    expect(run).toEqual(saved);
+    expect(() => chooseDecision(run, "supplier-delay", "wait")).toThrow();
+  });
+  it("serializes activities sharing a resource and reports blocking", () => {
+    const project = structuredClone(teachingCases[0]);
+    project.events = [];
+    project.tasks = [
+      {
+        ...project.tasks[0],
+        id: "A",
+        predecessors: [],
+        duration: 2,
+        costCents: 101,
+      },
+      {
+        ...project.tasks[0],
+        id: "B",
+        predecessors: [],
+        duration: 2,
+        costCents: 102,
+      },
+    ];
+    const run = baseline(project);
+    expect(run.day).toBe(4);
+    expect(run.spentCents).toBe(203);
+    expect(run.activities.B.blockedDays).toBe(2);
+  });
+  it("rejects dependency cycles and missing resources", () => {
+    const p = structuredClone(teachingCases[0]);
+    p.tasks[0].predecessors = ["G"];
+    expect(() => validateCase(p)).toThrow(/cycle/);
+    p.tasks[0].predecessors = [];
+    p.tasks[0].resources = ["missing"];
+    expect(() => validateCase(p)).toThrow(/resource/);
+  });
+  it("skips weekends without changing the source date timezone", () => {
+    expect(workingDate("2026-11-27", 2)).toBe("2026-11-30");
+  });
+  it("preserves explicit earliest-start dates and moves weekend starts to the next working day", () => {
+    const p = structuredClone(teachingCases[0]);
+    p.events = [];
+    p.tasks = [{ ...p.tasks[0], notBeforeDate: "2026-11-28" }];
+    const run = advanceRun(createRun(p, "2026-11-25"), 1000);
+    expect(run.activities.A.startDay).toBe(4);
+    expect(run.activities.A.finishDay).toBe(5);
+  });
+  it("rejects impossible calendar dates", () => {
+    expect(() => createRun(teachingCases[0], "2026-02-31")).toThrow(
+      /valid project/,
+    );
+  });
+  it("records an immediate decision payment in the current day's cost snapshot", () => {
+    const pending = advanceRun(createRun(teachingCases[0], "2026-11-25"), 1000);
+    const chosen = chooseDecision(pending, "supplier-delay", "expedite");
+    expect(chosen.day).toBe(pending.day);
+    expect(chosen.snapshots.at(-1)?.spentCents).toBe(chosen.spentCents);
+    expect(chosen.spentCents - pending.spentCents).toBe(60000);
+    expect(pending.snapshots.at(-1)?.spentCents).toBe(pending.spentCents);
+  });
+});

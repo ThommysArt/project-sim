@@ -1,0 +1,652 @@
+import { useRef, useState } from "react";
+import {
+  Upload,
+  FileSpreadsheet,
+  FileJson,
+  Image,
+  Plus,
+  Trash2,
+  Save,
+  Sparkles,
+  AlertTriangle,
+  Check,
+  Code2,
+} from "lucide-react";
+import {
+  draftRows,
+  projectFromRows,
+  rooms,
+  validateCase,
+  teachingCases,
+  type ProjectCase,
+  type TaskRow,
+  type ImportDraft,
+} from "@aspen/core";
+
+export function ImportProject({
+  onSave,
+  onDraft,
+  onCancel,
+  initial,
+}: {
+  onSave: (project: ProjectCase) => Promise<void>;
+  onDraft: (draft: ImportDraft) => Promise<void>;
+  onCancel: () => void;
+  initial?: ProjectCase;
+}) {
+  const [file, setFile] = useState<File | null>(null),
+    [draft, setDraft] = useState<ImportDraft | null>(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [sheet, setSheet] = useState(""),
+    [useAi, setUseAi] = useState(true),
+    [plannedStartDate, setPlannedStartDate] = useState(
+      initial?.plannedStartDate || "",
+    ),
+    [hours, setHours] = useState(8),
+    [reviewed, setReviewed] = useState(false);
+  const [rows, setRows] = useState<TaskRow[]>(
+    initial
+      ? initial.tasks.map((t) => ({
+          id: t.id,
+          name: t.name,
+          duration: String(t.duration),
+          cost: String(t.costCents / 100),
+          predecessors: t.predecessors.join(", "),
+          resources: t.resources.join(", "),
+          room: t.room,
+          startDate: t.notBeforeDate,
+        }))
+      : [],
+  );
+  const [title, setTitle] = useState(initial?.title || ""),
+    [description, setDescription] = useState(initial?.description || ""),
+    [budget, setBudget] = useState(
+      initial ? String(initial.budgetCents / 100) : "",
+    ),
+    [deadline, setDeadline] = useState(
+      initial ? String(initial.deadlineDays) : "",
+    ),
+    [currency, setCurrency] = useState(initial?.currency || "EUR"),
+    [step, setStep] = useState(initial ? 2 : 1),
+    [rules, setRules] = useState(initial?.events || []),
+    [advanced, setAdvanced] = useState(!!initial),
+    [json, setJson] = useState(initial ? JSON.stringify(initial, null, 2) : "");
+  const input = useRef<HTMLInputElement>(null);
+  const update = (index: number, field: keyof TaskRow, value: string) =>
+    setRows((rows) =>
+      rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+    );
+  const readFile = async (candidate: File) => {
+    setFile(candidate);
+    setError("");
+    setBusy(true);
+    setReviewed(false);
+    try {
+      if (candidate.name.toLowerCase().endsWith(".json")) {
+        try {
+          const full = validateCase(JSON.parse(await candidate.text()));
+          if (teachingCases.some((c) => c.id === full.id))
+            full.id = crypto.randomUUID();
+          setRules(full.events);
+          setJson(JSON.stringify(full, null, 2));
+          setAdvanced(true);
+          setStep(2);
+          return;
+        } catch {
+          /* Table-shaped JSON is handled by the structured importer below. */
+        }
+      }
+      const data = new FormData();
+      data.append("file", candidate);
+      data.append("use_ai", String(useAi));
+      if (sheet) data.append("sheet", sheet);
+      const response = await fetch("/local-api/imports", {
+        method: "POST",
+        body: data,
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.detail || "The file could not be imported.");
+      const imported = result as ImportDraft;
+      setDraft(imported);
+      setRows(draftRows(imported, hours));
+      const dates = draftRows(imported, hours)
+        .map((r) => r.startDate)
+        .filter(Boolean)
+        .sort();
+      if (dates.length) setPlannedStartDate(dates[0]!);
+      setTitle(candidate.name.replace(/\.[^.]+$/, ""));
+      setStep(2);
+      setAdvanced(false);
+      await onDraft(imported);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      if (!reviewed)
+        throw new Error(
+          "Confirm the reviewed values and calendar assumptions before saving.",
+        );
+      const project = advanced
+        ? validateCase(JSON.parse(json))
+        : validateCase({
+            ...projectFromRows(rows, {
+              id: initial?.id || crypto.randomUUID(),
+              title,
+              description,
+              currency,
+              budget,
+              deadline,
+              plannedStartDate,
+              assumptions: [
+                "Imported and reviewed by the user.",
+                "Whole working days, Monday to Friday, no holidays.",
+                "Dependencies are finish-to-start without lag; source calendars, date constraints and rate-based costs require explicit conversion.",
+                "Fixed work-package costs accrue over productive days. Waiting incurs no idle wages.",
+              ],
+            }),
+            events: rules,
+          });
+      await onSave(project);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="workspace-panel import-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">YOUR PROJECT</p>
+          <h2>{initial ? "Edit project case" : "Bring a project aboard"}</h2>
+          <p>
+            Import the data you have, inspect each value, then decide what can
+            run.
+          </p>
+        </div>
+        <button className="secondary-button" onClick={onCancel}>
+          Back to projects
+        </button>
+      </div>
+      <div className="import-steps">
+        <span className={step === 1 ? "current" : ""}>1. Choose a source</span>
+        <span className={step === 2 ? "current" : ""}>
+          2. Review and correct
+        </span>
+        <span>3. Save project case</span>
+      </div>
+      {error && (
+        <div role="alert" className="error-box">
+          <AlertTriangle size={18} />
+          {error}
+        </div>
+      )}
+      {step === 1 ? (
+        <>
+          <div
+            className="import-dropzone"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (e.dataTransfer.files[0])
+                void readFile(e.dataTransfer.files[0]);
+            }}
+          >
+            <Upload size={36} />
+            <h3>{busy ? "Reading locally…" : "Drop your project file here"}</h3>
+            <p>JSON, CSV, Excel, ProjectLibre, PDF or a table image</p>
+            <button
+              className="primary-button"
+              disabled={busy}
+              onClick={() => input.current?.click()}
+            >
+              Choose a file
+            </button>
+            <input
+              ref={input}
+              type="file"
+              hidden
+              accept=".json,.csv,.xlsx,.xls,.pod,.xml,.pdf,.png,.jpg,.jpeg,.webp"
+              onChange={(e) => {
+                if (e.target.files?.[0]) void readFile(e.target.files[0]);
+              }}
+            />
+            <small>
+              Files stay on this computer. Maximum file size: 25 MiB.
+            </small>
+          </div>
+          <div className="import-options">
+            <label>
+              Worksheet name, if needed
+              <input
+                value={sheet}
+                onChange={(e) => setSheet(e.target.value)}
+                placeholder="Choose after a multi-sheet warning"
+              />
+            </label>
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={useAi}
+                onChange={(e) => setUseAi(e.target.checked)}
+              />
+              <span>Use local specialist extraction for PDFs and images</span>
+            </label>
+          </div>
+          <div className="import-format-notes">
+            <div>
+              <FileJson />
+              <strong>Structured data</strong>
+              <p>
+                Preserve supplied fields, dates and source records. Missing
+                values stay empty.
+              </p>
+            </div>
+            <div>
+              <FileSpreadsheet />
+              <strong>ProjectLibre and Excel</strong>
+              <p>
+                Review task units and dependencies. Modern POD files use their
+                embedded schedule XML.
+              </p>
+            </div>
+            <div>
+              <Image />
+              <strong>Images and PDFs</strong>
+              <p>
+                Best-effort extraction. Inspect source text and correct columns
+                before saving.
+              </p>
+            </div>
+          </div>
+          <button
+            className="secondary-button"
+            onClick={() => {
+              setStep(2);
+              setRows([
+                {
+                  id: "",
+                  name: "",
+                  duration: "",
+                  cost: "",
+                  predecessors: "",
+                  resources: "",
+                  room: "Admin",
+                },
+              ]);
+            }}
+          >
+            Create a case manually
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="review-toolbar">
+            <span>
+              {file?.name || initial?.title || "New project case"}
+              {draft && ` · ${draft.tasks.length} extracted rows`}
+            </span>
+            <div className="button-row">
+              <button
+                className="secondary-button"
+                onClick={() => {
+                  if (!advanced) {
+                    try {
+                      const p = projectFromRows(rows, {
+                        id: initial?.id || crypto.randomUUID(),
+                        title,
+                        description,
+                        currency,
+                        budget,
+                        deadline,
+                        plannedStartDate,
+                      });
+                      setJson(JSON.stringify({ ...p, events: rules }, null, 2));
+                      setAdvanced(true);
+                    } catch (error) {
+                      setError(
+                        error instanceof Error ? error.message : String(error),
+                      );
+                    }
+                  } else {
+                    try {
+                      const full = validateCase(JSON.parse(json));
+                      setRows(
+                        full.tasks.map((t) => ({
+                          id: t.id,
+                          name: t.name,
+                          duration: String(t.duration),
+                          cost: String(t.costCents / 100),
+                          predecessors: t.predecessors.join(", "),
+                          resources: t.resources.join(", "),
+                          room: t.room,
+                          startDate: t.notBeforeDate,
+                        })),
+                      );
+                      setTitle(full.title);
+                      setDescription(full.description);
+                      setCurrency(full.currency);
+                      setBudget(String(full.budgetCents / 100));
+                      setDeadline(String(full.deadlineDays));
+                      setPlannedStartDate(full.plannedStartDate || "");
+                      setRules(full.events);
+                      setAdvanced(false);
+                    } catch (error) {
+                      setError(
+                        error instanceof Error ? error.message : String(error),
+                      );
+                    }
+                  }
+                }}
+              >
+                <Code2 size={15} />
+                {advanced ? "Table editor" : "Case JSON and event rules"}
+              </button>
+              {!initial && (
+                <button className="text-button" onClick={() => setStep(1)}>
+                  Change source
+                </button>
+              )}
+            </div>
+          </div>
+          {advanced ? (
+            <>
+              <label className="json-editor-label">
+                Full case definition
+                <textarea
+                  className="json-editor"
+                  spellCheck={false}
+                  value={json}
+                  onChange={(e) => setJson(e.target.value)}
+                />
+              </label>
+              <p className="footnote">
+                All event effects use integer cents and whole working days.
+                Saving validates dependencies, resource references and event
+                structure.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="project-fields">
+                <label>
+                  Project name
+                  <input
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Enter your project name"
+                  />
+                </label>
+                <label>
+                  Budget ceiling
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={budget}
+                    onChange={(e) => setBudget(e.target.value)}
+                    placeholder="Required"
+                  />
+                </label>
+                <label>
+                  Currency
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                  >
+                    {["EUR", "USD", "GBP", "NGN", "INR", "XAF"].map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Deadline in working days
+                  <input
+                    type="number"
+                    min="1"
+                    value={deadline}
+                    onChange={(e) => setDeadline(e.target.value)}
+                    placeholder="Required"
+                  />
+                </label>
+                <label>
+                  Suggested project start
+                  <input
+                    type="date"
+                    value={plannedStartDate}
+                    onChange={(e) => setPlannedStartDate(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Hours per working day
+                  <input
+                    type="number"
+                    min="1"
+                    max="24"
+                    value={hours}
+                    onChange={(e) => {
+                      const value = Number(e.target.value);
+                      setHours(value);
+                      if (draft && value > 0) setRows(draftRows(draft, value));
+                    }}
+                  />
+                </label>
+              </div>
+              <label className="description-field">
+                Purpose and scope
+                <textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Describe what this project must deliver"
+                />
+              </label>
+              <div className="table-scroll">
+                <table className="import-task-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Activity name</th>
+                      <th>Days</th>
+                      <th>Cost {currency}</th>
+                      <th>Predecessor IDs</th>
+                      <th>Resource names</th>
+                      <th>Earliest start</th>
+                      <th>Station</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row, i) => (
+                      <tr key={i}>
+                        <td>
+                          <input
+                            aria-label={`Activity ${i + 1} ID`}
+                            value={row.id}
+                            onChange={(e) => update(i, "id", e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            aria-label={`Activity ${i + 1} name`}
+                            value={row.name}
+                            onChange={(e) => update(i, "name", e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            aria-label={`Activity ${i + 1} duration`}
+                            type="number"
+                            min="1"
+                            value={row.duration}
+                            onChange={(e) =>
+                              update(i, "duration", e.target.value)
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            aria-label={`Activity ${i + 1} cost`}
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={row.cost}
+                            onChange={(e) => update(i, "cost", e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            aria-label={`Activity ${i + 1} predecessors`}
+                            value={row.predecessors}
+                            onChange={(e) =>
+                              update(i, "predecessors", e.target.value)
+                            }
+                            placeholder="Comma separated"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            aria-label={`Activity ${i + 1} resources`}
+                            value={row.resources}
+                            onChange={(e) =>
+                              update(i, "resources", e.target.value)
+                            }
+                            placeholder="Comma separated"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="date"
+                            aria-label={`Activity ${i + 1} earliest start`}
+                            value={row.startDate || ""}
+                            onChange={(e) =>
+                              update(i, "startDate", e.target.value)
+                            }
+                          />
+                        </td>
+                        <td>
+                          <select
+                            aria-label={`Activity ${i + 1} room`}
+                            value={row.room}
+                            onChange={(e) => update(i, "room", e.target.value)}
+                          >
+                            {rooms.map((r) => (
+                              <option key={r}>{r}</option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <button
+                            className="icon-button"
+                            aria-label={`Remove activity ${i + 1}`}
+                            onClick={() =>
+                              setRows((rows) => rows.filter((_, n) => n !== i))
+                            }
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="button-row">
+                <button
+                  className="secondary-button"
+                  onClick={() =>
+                    setRows((rows) => [
+                      ...rows,
+                      {
+                        id: "",
+                        name: "",
+                        duration: "",
+                        cost: "",
+                        predecessors: "",
+                        resources: "",
+                        room: "Admin",
+                      },
+                    ])
+                  }
+                >
+                  <Plus size={15} />
+                  Add activity
+                </button>
+                <button
+                  className="text-button"
+                  onClick={() =>
+                    setRows((rows) =>
+                      rows.map((r, i) => ({ ...r, id: r.id || String(i + 1) })),
+                    )
+                  }
+                >
+                  Assign missing IDs
+                </button>
+              </div>
+            </>
+          )}
+          {draft && (
+            <details className="source-review">
+              <summary>Source records and extraction issues</summary>
+              {draft.issues.map((issue, i) => (
+                <p className="source-issue" key={i}>
+                  <AlertTriangle size={14} />
+                  {issue.field}: {issue.message}
+                </p>
+              ))}
+              {Array.isArray(draft.metadata.pages) &&
+                (draft.metadata.pages as { page: number; text: string }[]).map(
+                  (page) => (
+                    <details key={page.page}>
+                      <summary>Page {page.page}</summary>
+                      <pre>{page.text}</pre>
+                    </details>
+                  ),
+                )}
+              {!!draft.metadata.ocr_lines && (
+                <pre>{JSON.stringify(draft.metadata.ocr_lines, null, 2)}</pre>
+              )}
+              <pre>
+                {JSON.stringify(
+                  draft.tasks.map((t) => ({ source: t.source, raw: t.raw })),
+                  null,
+                  2,
+                )}
+              </pre>
+            </details>
+          )}
+          <div className="import-confirmation">
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={reviewed}
+                onChange={(e) => setReviewed(e.target.checked)}
+              />
+              <span>
+                I reviewed these values. For table imports, I accept whole
+                Monday–Friday working days, fixed activity costs and
+                finish-to-start dependencies without lag. Source calendar
+                constraints and formulas need explicit correction.
+              </span>
+            </label>
+            <button
+              className="primary-button"
+              disabled={busy || !reviewed}
+              onClick={save}
+            >
+              <Save size={17} />
+              {busy ? "Saving…" : "Save reviewed case"}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

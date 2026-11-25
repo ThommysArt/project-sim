@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.local
+node_modules/
+dist/
+.convex/
+.env.*.local
+test-results/
+playwright-report/

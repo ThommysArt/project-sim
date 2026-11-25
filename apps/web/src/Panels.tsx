@@ -1,0 +1,732 @@
+import { useMemo, useState } from "react";
+import {
+  Download,
+  FileText,
+  RotateCcw,
+  Check,
+  Clock,
+  AlertTriangle,
+  MapPin,
+  ChevronDown,
+  Sparkles,
+} from "lucide-react";
+import {
+  baseline,
+  forecast,
+  report,
+  money,
+  charterText,
+  type RunState,
+  type Task,
+} from "@aspen/core";
+import { download } from "./ui";
+
+export function Activities({
+  run,
+  onTask,
+}: {
+  run: RunState;
+  onTask: (task: Task) => void;
+}) {
+  const plan = useMemo(
+      () => baseline(run.original, run.startDate),
+      [run.original],
+    ),
+    projection = useMemo(() => forecast(run), [run]);
+  return (
+    <section className="workspace-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">PROJECT PLAN</p>
+          <h2>Activities</h2>
+          <p>
+            Dependencies, resource limits and productive work determine the
+            schedule.
+          </p>
+        </div>
+        <span className="outline-pill">
+          {run.project.tasks.length} activities
+        </span>
+      </div>
+      <div className="activity-timeline">
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Activity</th>
+                <th>Predecessors</th>
+                <th>Resources</th>
+                <th>Progress</th>
+                <th>Baseline</th>
+                <th>Forecast</th>
+                <th>Station</th>
+              </tr>
+            </thead>
+            <tbody>
+              {run.project.tasks.map((t) => {
+                const a = run.activities[t.id],
+                  p = plan.activities[t.id],
+                  f = projection.activities[t.id];
+                return (
+                  <tr
+                    key={t.id}
+                    onClick={() => onTask(t)}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") onTask(t);
+                    }}
+                  >
+                    <td>
+                      <span className={`status-symbol ${a.status}`}>
+                        {a.status === "done" ? (
+                          <Check size={16} />
+                        ) : a.status === "active" ? (
+                          <Clock size={16} />
+                        ) : (
+                          t.id
+                        )}
+                      </span>
+                      <strong>{t.name}</strong>
+                    </td>
+                    <td>{t.predecessors.join(", ") || "None"}</td>
+                    <td>{t.resources.join(", ") || "Unassigned"}</td>
+                    <td>
+                      <div className="inline-progress">
+                        <i
+                          style={{ width: `${(a.worked / t.duration) * 100}%` }}
+                        />
+                      </div>
+                      <small>
+                        {a.worked}/{t.duration} working days
+                      </small>
+                    </td>
+                    <td>
+                      {p
+                        ? `D${p.startDay}–${p.finishDay}`
+                        : "Added by decision"}
+                    </td>
+                    <td>
+                      D{f.startDay}–{f.finishDay}
+                    </td>
+                    <td>
+                      <span className="station-tag">
+                        <MapPin size={12} />
+                        {t.room}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p className="footnote">
+        Choose an activity to inspect its cost, dependencies and decision
+        history.
+      </p>
+    </section>
+  );
+}
+
+export function Resources({ run }: { run: RunState }) {
+  const projection = useMemo(() => forecast(run), [run]);
+  const days = Array.from(
+    { length: Math.min(projection.day, 90) },
+    (_, i) => i + 1,
+  );
+  return (
+    <section className="workspace-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">PROJECT TEAM</p>
+          <h2>Resources</h2>
+          <p>
+            Each activity reserves its assigned resources for its full
+            productive duration.
+          </p>
+        </div>
+      </div>
+      <div className="table-scroll">
+        <table className="resource-table">
+          <thead>
+            <tr>
+              <th>Resource</th>
+              <th>Capacity</th>
+              <th>Assigned activities</th>
+              <th>Working days reserved</th>
+            </tr>
+          </thead>
+          <tbody>
+            {run.project.resources.map((r) => {
+              const tasks = run.project.tasks.filter((t) =>
+                t.resources.includes(r.id),
+              );
+              return (
+                <tr key={r.id}>
+                  <td>
+                    <img
+                      className="resource-crew"
+                      src={`/assets/crew-${["cyan", "red", "lime", "yellow"][run.project.resources.indexOf(r) % 4]}.png`}
+                      alt=""
+                    />
+                    <strong>{r.name}</strong>
+                  </td>
+                  <td>
+                    {r.capacity} concurrent{" "}
+                    {r.capacity === 1 ? "activity" : "activities"}
+                  </td>
+                  <td>
+                    {tasks.map((t) => t.name).join(" · ") || "No assignments"}
+                  </td>
+                  <td>{tasks.reduce((sum, t) => sum + t.duration, 0)} days</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <h3 className="subheading">Resource schedule</h3>
+      <div className="resource-heatmap table-scroll">
+        <div
+          className="heatmap-grid"
+          style={{ gridTemplateColumns: `180px repeat(${days.length},32px)` }}
+        >
+          <span>Working day</span>
+          {days.map((d) => (
+            <span key={d}>{d}</span>
+          ))}
+          {run.project.resources.map((r) => (
+            <div className="heatmap-row" key={r.id}>
+              <strong>{r.name}</strong>
+              {days.map((day) => {
+                const tasks = run.project.tasks.filter(
+                  (t) =>
+                    t.resources.includes(r.id) &&
+                    projection.activities[t.id].startDay! <= day &&
+                    projection.activities[t.id].finishDay! >= day,
+                );
+                return (
+                  <span
+                    key={day}
+                    title={tasks.map((t) => t.name).join(", ") || "Available"}
+                    className={tasks.length ? "reserved" : ""}
+                  >
+                    {tasks.length || ""}
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      {projection.day > 90 && (
+        <p className="footnote">
+          The resource view shows the first 90 working days.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function Budget({ run }: { run: RunState }) {
+  const projection = useMemo(() => forecast(run), [run]);
+  const variance = projection.spentCents - run.project.budgetCents;
+  return (
+    <section className="workspace-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">PROJECT FINANCES</p>
+          <h2>Budget</h2>
+          <p>
+            Work-package costs accrue during productive days. Decisions can add
+            direct costs.
+          </p>
+        </div>
+      </div>
+      <div className="report-metrics">
+        <div>
+          <span>Budget ceiling</span>
+          <strong>
+            {money(run.project.budgetCents, run.project.currency)}
+          </strong>
+        </div>
+        <div>
+          <span>Spent to date</span>
+          <strong>{money(run.spentCents, run.project.currency)}</strong>
+        </div>
+        <div>
+          <span>Forecast at completion</span>
+          <strong>{money(projection.spentCents, run.project.currency)}</strong>
+        </div>
+        <div className={variance > 0 ? "negative" : "positive"}>
+          <span>
+            {variance > 0
+              ? "Forecast over budget"
+              : "Forecast contingency left"}
+          </span>
+          <strong>{money(Math.abs(variance), run.project.currency)}</strong>
+        </div>
+      </div>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Activity</th>
+              <th>Original allocation</th>
+              <th>Current allocation</th>
+              <th>Spent</th>
+              <th>Remaining</th>
+            </tr>
+          </thead>
+          <tbody>
+            {run.project.tasks.map((t) => (
+              <tr key={t.id}>
+                <td>{t.name}</td>
+                <td>
+                  {money(
+                    run.original.tasks.find((a) => a.id === t.id)?.costCents ||
+                      0,
+                    run.project.currency,
+                  )}
+                </td>
+                <td>{money(t.costCents, run.project.currency)}</td>
+                <td>
+                  {money(run.activities[t.id].spentCents, run.project.currency)}
+                </td>
+                <td>
+                  {money(
+                    t.costCents - run.activities[t.id].spentCents,
+                    run.project.currency,
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3 className="subheading">Direct decision costs</h3>
+      {run.log.filter((l) => l.type === "decision" && l.costCents).length ? (
+        run.log
+          .filter((l) => l.type === "decision" && l.costCents)
+          .map((l, i) => (
+            <div className="ledger-row" key={i}>
+              <span>
+                Day {l.day} · {l.message}
+              </span>
+              <strong>{money(l.costCents!, run.project.currency)}</strong>
+            </div>
+          ))
+      ) : (
+        <p className="muted">No direct decision costs recorded.</p>
+      )}
+    </section>
+  );
+}
+
+export function Risks({ run }: { run: RunState }) {
+  return (
+    <section className="workspace-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">RISK REGISTER</p>
+          <h2>Events and decisions</h2>
+          <p>Every event has an explicit trigger and defined consequences.</p>
+        </div>
+      </div>
+      {run.project.events.length ? (
+        <div className="risk-register">
+          {run.project.events.map((event) => (
+            <article
+              className={`risk-entry ${run.pendingEventId === event.id ? "pending" : ""}`}
+              key={event.id}
+            >
+              <div className="risk-entry-title">
+                <span className="event-icon">
+                  <AlertTriangle />
+                </span>
+                <div>
+                  <span className="eyebrow">{event.category}</span>
+                  <h3>{event.title}</h3>
+                </div>
+                <span className="outline-pill">
+                  {run.decisions[event.id]
+                    ? "Resolved"
+                    : run.pendingEventId === event.id
+                      ? "Decision pending"
+                      : "Not triggered"}
+                </span>
+              </div>
+              <p>{event.description}</p>
+              <small>
+                Trigger: before{" "}
+                {run.project.tasks.find((t) => t.id === event.taskId)?.name}
+              </small>
+              <details>
+                <summary>
+                  Defined responses <ChevronDown size={15} />
+                </summary>
+                {event.options.map((option) => (
+                  <div className="risk-option" key={option.id}>
+                    <strong>
+                      {option.title}
+                      {run.decisions[event.id] === option.id && (
+                        <Check size={15} />
+                      )}
+                    </strong>
+                    <p>{option.description}</p>
+                  </div>
+                ))}
+              </details>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state">
+          <AlertTriangle />
+          <h3>No risk events defined</h3>
+          <p>
+            This imported case has no approved event rules yet. Add them in the
+            case editor before starting a new run.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function Reports({
+  run,
+  otherRuns,
+  onReplay,
+}: {
+  run: RunState;
+  otherRuns: { _id: string; state: RunState; title: string }[];
+  onReplay: () => void;
+}) {
+  const summary = useMemo(() => report(run), [run]),
+    plan = useMemo(() => baseline(run.original, run.startDate), [run.original]);
+  const [compareId, setCompareId] = useState(""),
+    [hover, setHover] = useState<number | null>(null),
+    [debrief, setDebrief] = useState<string>(""),
+    [loading, setLoading] = useState(false);
+  const candidates = otherRuns.filter(
+    (r) =>
+      r.state.original.id === run.original.id &&
+      r.state.seed === run.seed &&
+      r.state !== run,
+  );
+  const compared = candidates.find((r) => r._id === compareId)?.state;
+  const maxDay = Math.max(plan.day, run.day, compared?.day || 0, 1),
+    maxCost = Math.max(
+      plan.spentCents,
+      run.spentCents,
+      compared?.spentCents || 0,
+      1,
+    );
+  const point = (d: number, c: number) =>
+    `${65 + (d / maxDay) * 830},${270 - (c / maxCost) * 220}`;
+  const line = (state: RunState) =>
+    state.snapshots.map((p) => point(p.day, p.spentCents)).join(" ");
+  const exportReport = () =>
+    download(
+      `${run.original.id}-run.json`,
+      JSON.stringify({ summary, run }, null, 2),
+      "application/json",
+    );
+  const csv = () => {
+    const quote = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    download(
+      `${run.original.id}-history.csv`,
+      [
+        "working_day,type,message,activity,event,decision,cost_cents",
+        ...run.log.map((l) =>
+          [
+            l.day,
+            l.type,
+            l.message,
+            l.taskId,
+            l.eventId,
+            l.optionId,
+            l.costCents,
+          ]
+            .map(quote)
+            .join(","),
+        ),
+      ].join("\n"),
+      "text/csv",
+    );
+  };
+  const explain = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch("/local-api/debrief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          summary,
+          log: run.log,
+          projectTitle: run.original.title,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.detail || "Local analysis failed.");
+      setDebrief(data.text);
+    } catch (error) {
+      setDebrief(error instanceof Error ? error.message : String(error));
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <section className="workspace-panel reports-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">
+            {run.status === "completed" ? "FINAL REPORT" : "LIVE REPORT"}
+          </p>
+          <h2>
+            {run.status === "completed"
+              ? "Project debrief"
+              : "Performance and causes"}
+          </h2>
+          <p>
+            {run.original.title} · Replay seed {run.seed}
+          </p>
+        </div>
+        <div className="button-row">
+          <button className="secondary-button" onClick={exportReport}>
+            <Download size={16} />
+            Export run
+          </button>
+          <button className="secondary-button" onClick={csv}>
+            <FileText size={16} />
+            History CSV
+          </button>
+          <button className="primary-button" onClick={onReplay}>
+            <RotateCcw size={16} />
+            Replay case
+          </button>
+        </div>
+      </div>
+      <div className="report-metrics">
+        <div>
+          <span>
+            {run.status === "completed" ? "Completion" : "Forecast completion"}
+          </span>
+          <strong>
+            {summary.forecastDays}
+            <small>working days</small>
+          </strong>
+        </div>
+        <div className={summary.slippage > 0 ? "negative" : "positive"}>
+          <span>Slippage against baseline</span>
+          <strong>
+            {summary.slippage > 0 ? "+" : ""}
+            {summary.slippage}
+            <small>days</small>
+          </strong>
+        </div>
+        <div>
+          <span>
+            {run.status === "completed" ? "Final cost" : "Forecast cost"}
+          </span>
+          <strong>{money(summary.forecastCents, run.project.currency)}</strong>
+        </div>
+        <div className={summary.escapedDefects ? "negative" : "positive"}>
+          <span>Escaped defects</span>
+          <strong>
+            {summary.escapedDefects}
+            <small>recorded</small>
+          </strong>
+        </div>
+      </div>
+      <div className="report-chart-header">
+        <h3>Cumulative cost</h3>
+        <label>
+          Compare a replay
+          <select
+            value={compareId}
+            onChange={(e) => setCompareId(e.target.value)}
+          >
+            <option value="">Choose another run</option>
+            {candidates.map((r) => (
+              <option key={r._id} value={r._id}>
+                {r.title} · day {r.state.day} ·{" "}
+                {money(r.state.spentCents, r.state.project.currency)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="report-chart">
+        <svg
+          viewBox="0 0 940 315"
+          role="img"
+          aria-label="Cumulative cost by working day, baseline and actual"
+        >
+          <g>
+            {[0, 0.25, 0.5, 0.75, 1].map((p) => (
+              <g key={p}>
+                <line
+                  x1="65"
+                  x2="895"
+                  y1={270 - p * 220}
+                  y2={270 - p * 220}
+                  stroke="rgba(255,255,255,.09)"
+                />
+                <text
+                  x="55"
+                  y={275 - p * 220}
+                  textAnchor="end"
+                  fill="#9ba9ba"
+                  fontSize="12"
+                >
+                  {Math.round((maxCost * p) / 100)}
+                </text>
+              </g>
+            ))}
+          </g>
+          <polyline
+            points={line(plan)}
+            fill="none"
+            stroke="#8c9aaa"
+            strokeWidth="2"
+            strokeDasharray="7 5"
+          />
+          <polyline
+            points={line(run)}
+            fill="none"
+            stroke="#49f3ae"
+            strokeWidth="3"
+          />
+          {compared && (
+            <polyline
+              points={line(compared)}
+              fill="none"
+              stroke="#d9b1ff"
+              strokeWidth="3"
+            />
+          )}
+          {[0, 0.25, 0.5, 0.75, 1].map((p) => (
+            <text
+              key={p}
+              x={65 + p * 830}
+              y="300"
+              textAnchor="middle"
+              fill="#9ba9ba"
+              fontSize="12"
+            >
+              D{Math.round(maxDay * p)}
+            </text>
+          ))}
+          {run.snapshots.map((p, i) => (
+            <circle
+              key={p.day}
+              cx={65 + (p.day / maxDay) * 830}
+              cy={270 - (p.spentCents / maxCost) * 220}
+              r={hover === i ? 6 : 4}
+              fill="#49f3ae"
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+            >
+              <title>
+                Day {p.day}: {money(p.spentCents, run.project.currency)}
+              </title>
+            </circle>
+          ))}
+        </svg>
+        <div className="chart-legend">
+          <span>
+            <i style={{ background: "#8c9aaa" }} />
+            Baseline
+          </span>
+          <span>
+            <i style={{ background: "#49f3ae" }} />
+            This run
+          </span>
+          {compared && (
+            <span>
+              <i style={{ background: "#d9b1ff" }} />
+              Selected replay
+            </span>
+          )}
+          <span>
+            {hover !== null
+              ? `Day ${run.snapshots[hover].day}: ${money(run.snapshots[hover].spentCents, run.project.currency)}`
+              : "Hover over actual points to inspect cost."}
+          </span>
+        </div>
+      </div>
+      {compared && (
+        <div className="comparison-note">
+          Selected replay: {compared.day} working days elapsed,{" "}
+          {money(compared.spentCents, run.project.currency)} spent,{" "}
+          {compared.escapedDefects} escaped defects. Same case ID and seed;
+          inspect each run’s frozen case definition when comparing edited cases.
+        </div>
+      )}
+      <div className="debrief-section">
+        <div>
+          <h3>Decision debrief</h3>
+          <p>
+            Review recorded causes and optional local model classification. All
+            figures come from the simulation.
+          </p>
+        </div>
+        <button
+          className="secondary-button"
+          disabled={loading}
+          onClick={explain}
+        >
+          <Sparkles size={16} />
+          {loading ? "Analysing locally…" : "Analyse locally"}
+        </button>
+      </div>
+      {debrief && <div className="debrief-text">{debrief}</div>}
+      <h3 className="subheading">Resource bottlenecks</h3>
+      {summary.bottlenecks.length ? (
+        summary.bottlenecks.map((b) => (
+          <div className="ledger-row" key={b.task}>
+            <span>{b.task}</span>
+            <strong>{b.days} blocked working days</strong>
+          </div>
+        ))
+      ) : (
+        <p className="muted">
+          No resource contention has been recorded in this run.
+        </p>
+      )}
+      <h3 className="subheading">Cause and decision history</h3>
+      <div className="history-log">
+        {run.log.length ? (
+          run.log.map((l, i) => (
+            <div key={i} className={`history-item ${l.type}`}>
+              <span className="history-day">D{l.day}</span>
+              <span className="history-type">{l.type}</span>
+              <p>{l.message}</p>
+            </div>
+          ))
+        ) : (
+          <p className="muted">
+            Advance the calendar to begin recording project history.
+          </p>
+        )}
+      </div>
+      <button
+        className="secondary-button"
+        onClick={() =>
+          download(
+            `${run.original.id}-charter.md`,
+            charterText(run.original),
+            "text/markdown",
+          )
+        }
+      >
+        <FileText size={16} />
+        Generate charter from this case
+      </button>
+    </section>
+  );
+}

@@ -22,6 +22,7 @@ import {
   type TaskRow,
   type ImportDraft,
 } from "@aspen/core";
+import { roomName } from "@aspen/core";
 
 export function ImportProject({
   onSave,
@@ -279,7 +280,7 @@ export function ImportProject({
                   cost: "",
                   predecessors: "",
                   resources: "",
-                  room: "Admin",
+                  room: "Planning",
                 },
               ]);
             }}
@@ -534,7 +535,7 @@ export function ImportProject({
                         <td>
                           <select
                             aria-label={`Activity ${i + 1} room`}
-                            value={row.room}
+                            value={roomName(row.room)}
                             onChange={(e) => update(i, "room", e.target.value)}
                           >
                             {rooms.map((r) => (
@@ -571,7 +572,7 @@ export function ImportProject({
                         cost: "",
                         predecessors: "",
                         resources: "",
-                        room: "Admin",
+                        room: "Planning",
                       },
                     ])
                   }

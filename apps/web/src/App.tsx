@@ -36,6 +36,7 @@ import {
   type Task,
   type ImportDraft,
 } from "@aspen/core";
+import { roomName } from "@aspen/core";
 import { Ship } from "./Ship";
 import { audioEnabled, setAudioEnabled, playSound } from "./audio";
 import { Calendar } from "./Calendar";
@@ -52,7 +53,7 @@ type Tab =
   | "risks"
   | "reports";
 const tabs: { id: Tab; label: string; icon: typeof Rocket }[] = [
-  { id: "ship", label: "The Skeld", icon: Rocket },
+  { id: "ship", label: "Aster Works", icon: Rocket },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "activities", label: "Activities", icon: ClipboardList },
   { id: "resources", label: "Resources", icon: Users },
@@ -336,9 +337,12 @@ export function App({ connected }: { connected: boolean }) {
                 </div>
               </div>
               <div className="hero-ship">
-                <img src="/assets/skeld.png" alt="The Skeld spaceship" />
+                <img
+                  src="/assets/aster-works.png"
+                  alt="Aster Works spaceship"
+                />
                 <span className="hero-ship-label">
-                  THE SKELD <small>PROJECT OPERATIONS</small>
+                  ASTER WORKS <small>PROJECT OPERATIONS</small>
                 </span>
               </div>
             </div>
@@ -366,7 +370,7 @@ export function App({ connected }: { connected: boolean }) {
                       <article key={project.id} className="case-card">
                         <div className={`case-art art-${i % 3}`}>
                           <img
-                            src={`/assets/crew-${["cyan", "lime", "yellow"][i % 3]}.png`}
+                            src={`/assets/robot-${["cyan", "lime", "yellow"][i % 3]}.png`}
                             alt=""
                           />
                           <span className="case-art-line" />
@@ -432,7 +436,7 @@ export function App({ connected }: { connected: boolean }) {
                       key={r._id}
                       onClick={() => activate(r._id)}
                     >
-                      <img src="/assets/crew-cyan.png" alt="" />
+                      <img src="/assets/robot-cyan.png" alt="" />
                       <div>
                         <strong>{r.title}</strong>
                         <span>
@@ -466,7 +470,7 @@ export function App({ connected }: { connected: boolean }) {
       {setup && (
         <Modal title="Prepare your run" onClose={() => setSetup(null)}>
           <div className="setup-case">
-            <img src="/assets/crew-cyan.png" alt="" />
+            <img src="/assets/robot-cyan.png" alt="" />
             <div>
               <p className="eyebrow">{setup.sector}</p>
               <h3>{setup.title}</h3>
@@ -515,7 +519,7 @@ export function App({ connected }: { connected: boolean }) {
             }
           >
             <Rocket size={18} />
-            {busy ? "Starting…" : "Board The Skeld"}
+            {busy ? "Starting…" : "Board Aster Works"}
           </button>
         </Modal>
       )}
@@ -597,7 +601,7 @@ export function App({ connected }: { connected: boolean }) {
         <Modal title="Project station" onClose={() => setTask(null)}>
           <p className="eyebrow">
             <MapPin size={13} />
-            {task.room}
+            {roomName(task.room)}
           </p>
           <h3 className="case-detail-title">{task.name}</h3>
           <div className="task-inspect-stats">
@@ -858,12 +862,10 @@ function SettingsPanel({
       </p>
       <h3 className="subheading">Credits and fidelity</h3>
       <p>
-        Among Us artwork, characters and The Skeld © Innersloth LLC. This
-        educational prototype is unaffiliated with Innersloth. Art and
-        navigation references come from public asset archives, recorded in the
-        repository’s asset credits. Movement uses original animation artwork
-        with a browser runtime. The browser movement and collision
-        implementation uses a walkability mask.
+        Aster Works and its workshop robots were generated for ASPEn.
+        Navigation, robot motion and synthesized audio are authored in this
+        repository. Asset prompts and provenance are recorded in
+        ASSET_CREDITS.md.
       </p>
     </Modal>
   );

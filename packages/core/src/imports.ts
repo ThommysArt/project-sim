@@ -109,7 +109,7 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
         cost,
         predecessors: pred,
         resources: assigned,
-        room: "Admin",
+        room: "Planning",
         ...(/^\d{4}-\d{2}-\d{2}$/.test(start) ? { startDate: start } : {}),
         source: t.source,
       };

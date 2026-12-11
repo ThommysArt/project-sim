@@ -1,21 +1,92 @@
 import Phaser from "phaser";
+import { roomName } from "@aspen/core";
 import { Navigation, type Point } from "./navigation";
 
 export const shipRooms = [
-  { name: "Cafeteria", x: 3320, y: 1050, box: [2660, 120, 1370, 1210] },
-  { name: "Weapons", x: 4520, y: 820, box: [4250, 270, 590, 680] },
-  { name: "O2", x: 4190, y: 1350, box: [3880, 1080, 480, 450] },
-  { name: "Navigation", x: 5460, y: 1430, box: [5250, 1080, 510, 600] },
-  { name: "Shields", x: 4490, y: 2390, box: [4220, 2060, 650, 560] },
-  { name: "Communications", x: 3890, y: 2700, box: [3590, 2440, 620, 510] },
-  { name: "Storage", x: 3140, y: 2730, box: [2770, 1840, 770, 1090] },
-  { name: "Admin", x: 3900, y: 1850, box: [3650, 1530, 660, 560] },
-  { name: "Electrical", x: 2460, y: 2210, box: [2150, 1650, 670, 760] },
-  { name: "MedBay", x: 2380, y: 1400, box: [2070, 850, 710, 690] },
-  { name: "Security", x: 1810, y: 1510, box: [1670, 1050, 360, 650] },
-  { name: "Reactor", x: 960, y: 1530, box: [640, 1000, 510, 970] },
-  { name: "Upper Engine", x: 1450, y: 1000, box: [1100, 400, 570, 630] },
-  { name: "Lower Engine", x: 1450, y: 2480, box: [1100, 1900, 570, 650] },
+  {
+    name: "Commons",
+    x: 675,
+    y: 540,
+    box: [225, 165, 900, 540],
+  },
+  {
+    name: "Planning",
+    x: 1785,
+    y: 540,
+    box: [1335, 165, 900, 540],
+  },
+  {
+    name: "Stores",
+    x: 2835,
+    y: 540,
+    box: [2385, 165, 900, 540],
+  },
+  {
+    name: "Power",
+    x: 3930,
+    y: 540,
+    box: [3480, 165, 900, 540],
+  },
+  {
+    name: "Clinic",
+    x: 675,
+    y: 1230,
+    box: [225, 915, 900, 540],
+  },
+  {
+    name: "Observatory",
+    x: 1785,
+    y: 1230,
+    box: [1335, 915, 900, 540],
+  },
+  {
+    name: "Energy Lab",
+    x: 2835,
+    y: 1230,
+    box: [2385, 915, 900, 540],
+  },
+  {
+    name: "Fabrication",
+    x: 3930,
+    y: 1230,
+    box: [3480, 915, 900, 540],
+  },
+  {
+    name: "Assembly",
+    x: 675,
+    y: 1950,
+    box: [225, 1620, 900, 540],
+  },
+  {
+    name: "Materials",
+    x: 1785,
+    y: 1950,
+    box: [1335, 1620, 900, 540],
+  },
+  {
+    name: "Garden",
+    x: 2835,
+    y: 1950,
+    box: [2385, 1620, 900, 540],
+  },
+  {
+    name: "Mission Control",
+    x: 3930,
+    y: 1950,
+    box: [3480, 1620, 900, 540],
+  },
+  {
+    name: "Protection Lab",
+    x: 675,
+    y: 2700,
+    box: [225, 2340, 900, 540],
+  },
+  {
+    name: "Signals",
+    x: 1785,
+    y: 2700,
+    box: [1335, 2340, 900, 540],
+  },
 ];
 export interface WorldTask {
   id: string;
@@ -79,6 +150,7 @@ export function createShip(
     nav!: Navigation;
     player!: Phaser.GameObjects.Sprite;
     label!: Phaser.GameObjects.Text;
+    legs: Phaser.GameObjects.Image[] = [];
     path: Point[] = [];
     markers: Phaser.GameObjects.Container[] = [];
     room = "";
@@ -89,31 +161,67 @@ export function createShip(
       scene = this;
     }
     preload() {
-      this.load.image("ship", "/assets/skeld.png");
+      this.load.image("ship", "/assets/aster-works.png");
       this.load.json("nav", "/assets/navigation.json");
       for (const color of ["cyan", "red", "yellow", "lime"])
-        this.load.spritesheet(color, `/assets/crew-${color}-walk.png`, {
-          frameWidth: 96,
-          frameHeight: 112,
-        });
+        this.load.image(color, `/assets/robot-${color}.png`);
     }
     create() {
       this.nav = new Navigation(this.cache.json.get("nav"));
-      this.add.image(0, 0, "ship").setOrigin(0);
-      for (const color of ["cyan", "red", "yellow", "lime"])
-        this.anims.create({
-          key: `walk-${color}`,
-          frames: this.anims.generateFrameNumbers(color, { start: 1, end: 12 }),
-          frameRate: 24,
-          repeat: -1,
-        });
-      const spawn = this.nav.point(this.nav.nearest({ x: 3315, y: 1040 }));
+      this.add.image(0, 0, "ship").setOrigin(0).setScale(3);
+      for (const room of shipRooms) {
+        this.add
+          .text(room.x, room.y + 90, room.name.toUpperCase(), {
+            fontFamily: "Arial",
+            fontSize: "22px",
+            color: "#32454a",
+            backgroundColor: "#e1d3b8",
+            padding: { x: 10, y: 5 },
+          })
+          .setOrigin(0.5)
+          .setAlpha(0.8);
+      }
+      const spawn = this.nav.point(this.nav.nearest({ x: 675, y: 540 }));
       this.player = this.add
         .sprite(spawn.x, spawn.y, "cyan", 0)
-        .setOrigin(0.5, 0.965)
+        .setDisplaySize(88, 160)
+        .setOrigin(0.5, 0.98)
         .setDepth(10);
+      // Split the generated robot at the apron hem to articulate its legs.
+      const source = this.textures
+        .get("cyan")
+        .getSourceImage() as HTMLImageElement;
+      const seam = 232;
+      this.player.setCrop(0, 0, source.width, seam);
+      for (let side = 0; side < 2; side++) {
+        const half = Math.floor(source.width / 2);
+        const texture = this.textures.createCanvas(
+          `robot-leg-${side}`,
+          half,
+          source.height - seam,
+        )!;
+        texture.context.drawImage(
+          source,
+          side * half,
+          seam,
+          half,
+          source.height - seam,
+          0,
+          0,
+          half,
+          source.height - seam,
+        );
+        texture.refresh();
+        this.legs.push(
+          this.add
+            .image(spawn.x, spawn.y, `robot-leg-${side}`)
+            .setOrigin(0.5, 0)
+            .setDisplaySize(44, 44)
+            .setDepth(9.5),
+        );
+      }
       this.label = this.add
-        .text(spawn.x, spawn.y - 125, "You", {
+        .text(spawn.x, spawn.y - 185, "You", {
           fontFamily: "Arial",
           fontSize: "25px",
           color: "#ffffff",
@@ -122,7 +230,7 @@ export function createShip(
         })
         .setOrigin(0.5)
         .setDepth(12);
-      this.cameras.main.setBounds(0, 0, 5792, 3168);
+      this.cameras.main.setBounds(0, 0, 4608, 3072);
       this.cameras.main.setZoom(this.scale.width > 1000 ? 0.7 : 0.55);
       this.cameras.main.startFollow(this.player, true, 0.16, 0.16);
       this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
@@ -154,7 +262,7 @@ export function createShip(
       for (const task of tasks.filter((t) => t.status !== "done")) {
         if (unique.has(task.room)) continue;
         unique.add(task.room);
-        const room = shipRooms.find((r) => r.name === task.room);
+        const room = shipRooms.find((r) => r.name === roomName(task.room));
         if (!room) continue;
         const nearest = this.nav.point(this.nav.nearest(room));
         const ring = this.add
@@ -186,6 +294,7 @@ export function createShip(
     update(_time: number, delta: number) {
       if (!this.player) return;
       this.clock += delta;
+      let walking = false;
       let dx = 0,
         dy = 0;
       this.nearest = null;
@@ -225,7 +334,9 @@ export function createShip(
         this.player.setPosition(next.x, next.y);
         if (Math.abs(dx) > 0.1) this.player.setFlipX(dx < 0);
         if (Math.hypot(next.x - before.x, next.y - before.y) > 0.1) {
-          this.player.play("walk-cyan", true);
+          walking = true;
+          this.player.setAngle(Math.sin(this.clock / 85) * 1.5);
+          this.player.setDisplaySize(88, 160 + Math.sin(this.clock / 42) * 3);
           if (audio && this.clock - lastStep > 260) {
             lastStep = this.clock;
             const sound = steps[stepIndex++ % steps.length];
@@ -233,14 +344,24 @@ export function createShip(
             void sound.play().catch(() => {});
           }
         } else {
-          this.player.stop();
-          this.player.setFrame(0);
+          this.player.setAngle(0).setDisplaySize(88, 160);
         }
       } else {
-        this.player.stop();
-        this.player.setFrame(0);
+        this.player.setAngle(0).setDisplaySize(88, 160);
       }
-      this.label.setPosition(this.player.x, this.player.y - 125);
+      const stride = walking ? Math.sin(this.clock / 85) : 0;
+      this.legs.forEach((leg, side) => {
+        const sign = side === 0 ? -1 : 1;
+        const facing = this.player.flipX ? -1 : 1;
+        leg
+          .setPosition(
+            this.player.x + sign * facing * 22,
+            this.player.y - 41 - Math.max(0, stride * sign) * 8,
+          )
+          .setFlipX(this.player.flipX)
+          .setAngle(stride * sign * facing * 12);
+      });
+      this.label.setPosition(this.player.x, this.player.y - 185);
       const room =
         shipRooms.find(
           (r) =>
@@ -307,7 +428,7 @@ export function createShip(
       direction = { x, y };
     },
     locate(room) {
-      const target = shipRooms.find((r) => r.name === room);
+      const target = shipRooms.find((r) => r.name === roomName(room));
       if (target && scene?.nav)
         scene.path = scene.nav.path(scene.player, target);
     },

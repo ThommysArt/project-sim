@@ -1,6 +1,6 @@
 # ASPEn project simulator
 
-ASPEn runs project-management teaching cases in accelerated working days. The browser presents The Skeld, a Career-style calendar, project stations, decisions and reports. Activities progress automatically when the player uses Continue. Walking does not advance project time.
+ASPEn runs project-management teaching cases in accelerated working days. The browser presents Aster Works, a Career-style calendar, project stations, decisions and reports. Activities progress automatically when the player uses Continue. Walking does not advance project time.
 
 ## Run locally
 
@@ -77,8 +77,14 @@ pnpm test:e2e
 
 The backend and browser checks require the local services to be running. Automated checks cover approved baseline/decision outcomes, seeded risks, resource contention, date handling, source preservation, legacy/modern imports, table grouping, workspace isolation, version guards, persistence, replay and the image-review flow. Evaluation fixtures never populate a user's project library.
 
-## Movement and asset fidelity
+## World artwork and movement
 
-Original ship artwork and walk frames are integrated, with normalized diagonal movement, camera follow, click routes, station interactions and original audio. Movement uses a public walkability mask and a browser collision implementation. On 25 November the project owner clarified that exact original Unity collider/physics parity is not critically important and authorized this implementation. The original ship and character artwork remain the visual reference.
+Aster Works is an original orbital workshop with sixteen rooms, fourteen project stations and four generated workshop robots. Movement supports keyboard, touch, click routes, camera follow and station interactions. Navigation follows authored floor rectangles aligned with the new map. Robot legs animate procedurally. All audio is synthesized locally from source in `scripts/generate-world-assets.mjs`.
 
-Asset sources and ownership are recorded in [ASSET_CREDITS.md](ASSET_CREDITS.md). The app is running locally; it has not been published.
+Run `node scripts/generate-world-assets.mjs` to rebuild collision data and WAV files. Existing project files using former room identifiers remain importable through aliases. Asset provenance and generation prompts are recorded in [ASSET_CREDITS.md](ASSET_CREDITS.md).
+
+## Vercel deployments
+
+The repository is connected to the Vercel `project-sim` project. `master` is the production branch; pull requests receive preview deployments. The root Vite application builds with `pnpm build` and serves `dist`.
+
+Set `VITE_CONVEX_URL` separately for production and preview. Production uses the backend deployed from `master`; the current PR preview uses the project's cloud development deployment. Deploy backend changes with Convex before releasing the corresponding frontend. The Python import and local AI service is not hosted on Vercel, so `/local-api` imports and specialist AI require a separately hosted service. Teaching cases, project simulation and saved runs use cloud Convex.

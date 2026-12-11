@@ -146,7 +146,7 @@ export function Calendar({
           <h3>{formatDate(selected, { day: "numeric", month: "long" })}</h3>
           <p className="calendar-year">{selected.slice(0, 4)}</p>
           <div className="calendar-emblem">
-            <img src="/assets/crew-cyan.png" alt="Cyan crewmate" />
+            <img src="/assets/robot-cyan.png" alt="Teal workshop robot" />
           </div>
           <h4>{run.project.title}</h4>
           <span className="sector">{run.project.sector}</span>

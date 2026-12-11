@@ -88,4 +88,4 @@ The resource constraint is explicit: the existing technician cannot prepare the 
 
 ## Implementation notes
 
-The project owner approved these case subjects and stated assumptions for the prototype on 25 November 2026. The app maps activities to operational stations in the literal Skeld world. Room assignments are visible and editable in the case definition; they do not alter duration, cost or resource calculations.
+The project owner approved these case subjects and stated assumptions for the prototype on 25 November 2026. The app maps activities to operational stations in the Aster Works workshop. Room assignments are visible and editable in the case definition; they do not alter duration, cost or resource calculations.

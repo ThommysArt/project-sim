@@ -16,14 +16,14 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     .getByRole("button", { name: "Begin", exact: true })
     .click();
   await page.getByLabel("Project start date").fill("2026-11-25");
-  await page.getByRole("button", { name: "Board The Skeld" }).click();
+  await page.getByRole("button", { name: "Board Aster Works" }).click();
   await expect(page.locator(".ship-screen[data-ready=true]")).toBeVisible({
     timeout: 30000,
   });
   await expect(page.locator(".ship-canvas canvas")).toBeVisible();
   await page.screenshot({ path: "/tmp/aspen-ship.png" });
   await page.keyboard.down("s");
-  await expect(page.locator(".ship-room")).toHaveText("Storage", {
+  await expect(page.locator(".ship-room")).toHaveText("Stores", {
     timeout: 15000,
   });
   await page.keyboard.up("s");
@@ -74,15 +74,13 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
 test("CSV import: review missing values, save, and run", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Import your project" }).click();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "import-verification.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        "id,name,duration,cost,predecessors,resources\nA,Review source,1,100,,Analyst\nB,Complete validation,1,200,A,Analyst\n",
-      ),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "import-verification.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "id,name,duration,cost,predecessors,resources\nA,Review source,1,100,,Analyst\nB,Complete validation,1,200,A,Analyst\n",
+    ),
+  });
   await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
   await page.getByLabel("Budget ceiling").fill("400");
   await page.getByLabel("Deadline in working days").fill("3");
@@ -93,7 +91,7 @@ test("CSV import: review missing values, save, and run", async ({ page }) => {
     .filter({ hasText: "import-verification" });
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Begin", exact: true }).click();
-  await page.getByRole("button", { name: "Board The Skeld" }).click();
+  await page.getByRole("button", { name: "Board Aster Works" }).click();
   await page.getByRole("button", { name: "CALENDAR", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
@@ -110,7 +108,7 @@ test("mobile case selection and calendar fit the viewport", async ({
     .filter({ hasText: "Laboratory workstation installation" })
     .getByRole("button", { name: "Begin", exact: true })
     .click();
-  await page.getByRole("button", { name: "Board The Skeld" }).click();
+  await page.getByRole("button", { name: "Board Aster Works" }).click();
   await page.getByRole("button", { name: "CALENDAR", exact: true }).click();
   await expect(page.locator(".calendar-grid")).toBeVisible();
   await page.screenshot({ path: "/tmp/aspen-mobile.png", fullPage: true });

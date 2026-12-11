@@ -19,6 +19,7 @@ import {
   type RunState,
   type Task,
 } from "@aspen/core";
+import { roomName } from "@aspen/core";
 import { download } from "./ui";
 
 export function Activities({
@@ -111,7 +112,7 @@ export function Activities({
                     <td>
                       <span className="station-tag">
                         <MapPin size={12} />
-                        {t.room}
+                        {roomName(t.room)}
                       </span>
                     </td>
                   </tr>
@@ -167,7 +168,7 @@ export function Resources({ run }: { run: RunState }) {
                   <td>
                     <img
                       className="resource-crew"
-                      src={`/assets/crew-${["cyan", "red", "lime", "yellow"][run.project.resources.indexOf(r) % 4]}.png`}
+                      src={`/assets/robot-${["cyan", "red", "lime", "yellow"][run.project.resources.indexOf(r) % 4]}.png`}
                       alt=""
                     />
                     <strong>{r.name}</strong>

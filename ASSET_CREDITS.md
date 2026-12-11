@@ -1,37 +1,28 @@
-# Asset sources and ownership
+# Asset provenance
 
-Among Us artwork, characters, maps, animation frames and audio are owned by Innersloth LLC. ASPEn is an unaffiliated educational prototype. Public archive availability does not transfer ownership of the original game art.
+## Aster Works artwork
 
-## Ship and character artwork
+The map and four workshop robots were generated for ASPEn on 25 November 2026 with the built-in OpenAI image generation tool. No former game assets were supplied as reference images. The map uses a new rectangular workshop layout; the robots have separate monitor heads, articulated limbs, tool aprons and boots.
 
-Files in `public/assets` were retrieved from the public [Infinity-DJ-Gaming/among-us-browser-game archive](https://github.com/Infinity-DJ-Gaming/among-us-browser-game/tree/8d338e03fad2d13535e4573645fd4c08b5631214) at commit `8d338e03fad2d13535e4573645fd4c08b5631214`:
-
-| Local file | Archive file |
+| Asset | Use |
 | --- | --- |
-| `skeld.png` | `assets-skeld.png` |
-| `navigation.json` | `assets-map.json` |
-| `crew-{cyan,red,lime,yellow}.png` | `assets-crew-{color}-idle.png` |
-| `crew-{cyan,red,lime,yellow}-walk.png` | `assets-crew-{color}-modern.png` |
+| `public/assets/aster-works.png` | Original 1536 by 1024 overhead workshop, rendered at 3× world scale |
+| `public/assets/robot-{cyan,red,yellow,lime}.png` | Four transparent robot cutouts, extracted from the generated sheet and resized to 320px tall |
+| `public/assets/aster-layout.json` | Authored floor rectangles, room bounds and station coordinates |
+| `public/assets/navigation.json` | Walkability grid generated from that layout |
 
-The archive attributes the underlying game art to Innersloth and extracted assets to [itsssskye/amongus-assets](https://github.com/itsssskye/amongus-assets). The walk sheets contain an idle cell and twelve original walking-art frames in 96 by 112 pixel cells. The archive's recommended 24 FPS is a presentation recommendation, not proof of native Unity clip timing.
+The sprite filenames retain color keys for application compatibility. Visible robot colors are teal, coral, ochre and sage. Robot movement articulates the legs cut from the generated artwork and adds a small body sway. No extracted animation frames are used.
 
-The navigation mask is a browser reconstruction supplied by that archive. It is not original native collision geometry. ASPEn's navigation and rendering code is implemented in this repository; no claim of exact physics parity follows from use of the original artwork.
+Final generation prompts and the transparency edit are recorded in [the art prompts](docs%20and%20research/aster-art-prompts.md). The generated images are new project artwork, not a legal clearance or a claim that AI output has exclusive copyright protection.
 
-## Audio
+## Audio and navigation
 
-Original game clips were retrieved from [itsssskye/amongus-assets](https://github.com/itsssskye/amongus-assets/tree/17fd05308dac23f89a82c3e92b433da603cc7267/Assets/AudioClip), commit `17fd05308dac23f89a82c3e92b433da603cc7267`:
+All shipped WAV files are synthesized by `node scripts/generate-world-assets.mjs`. Selection and completion sounds use decaying sine tones, footsteps use short mechanical pulses, and workshop ambience uses an eight-second harmonic hum. No sampled game recordings remain. The script also rebuilds navigation from `aster-layout.json`.
 
-- `AMB_Cafeteria.ogg`
-- `FootstepMetal01.wav`, `FootstepMetal02.wav`, `FootstepMetal03.wav`
-- `UI_Select.wav`
-- `taskcomplete.wav`
-
-Playback cadence and volume are application settings, not independently verified original game parameters. Audio can be disabled in the local workspace settings.
+The former map, crew sprites, walk sheets, audio recordings and traced navigation mask have been removed from the current tree. Existing saved room identifiers are accepted through an alias table; visible station names use Aster Works terminology.
 
 ## Fonts and interface symbols
 
-Barlow and Barlow Condensed are locally cached from Google Fonts. Their [upstream license](https://github.com/google/fonts/blob/main/ofl/barlow/OFL.txt) and [Barlow Condensed license](https://github.com/google/fonts/blob/main/ofl/barlowcondensed/OFL.txt) are SIL Open Font License 1.1. Lucide symbols use the library's ISC license. The small ASPEn favicon is repository-authored SVG.
+Barlow and Barlow Condensed are locally cached from Google Fonts. Their [upstream license](https://github.com/google/fonts/blob/main/ofl/barlow/OFL.txt) and [Barlow Condensed license](https://github.com/google/fonts/blob/main/ofl/barlowcondensed/OFL.txt) are SIL Open Font License 1.1. Lucide symbols use the library's ISC license. The ASPEn favicon is repository-authored SVG.
 
-## Distribution
-
-Consult [Innersloth's published content policy](https://www.innersloth.com/fan-creation-policy/) before distributing original game artwork. The current implementation is a local educational build, without a published Site or claim of endorsement.
+This replacement changes the current tree. Older Git commits may still contain the removed assets.

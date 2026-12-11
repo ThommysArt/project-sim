@@ -12,6 +12,7 @@ import {
   Home,
 } from "lucide-react";
 import { type RunState, type Task, money, workingDate } from "@aspen/core";
+import { roomName } from "@aspen/core";
 import type { WorldHandle } from "@aspen/world";
 import { formatDate } from "./ui";
 import { audioEnabled, shipAmbience } from "./audio";
@@ -36,7 +37,7 @@ export function Ship({
     readyRef = useRef(false),
     callbacks = useRef({ onTask, run });
   callbacks.current = { onTask, run };
-  const [room, setRoom] = useState("Cafeteria"),
+  const [room, setRoom] = useState("Commons"),
     [ready, setReady] = useState(false),
     [map, setMap] = useState(false),
     [showTasks, setShowTasks] = useState(true);
@@ -103,9 +104,9 @@ export function Ship({
       <div
         ref={parent}
         className="ship-canvas"
-        aria-label="The Skeld. Move with WASD or arrow keys; click the floor to walk; press E near a project station."
+        aria-label="Aster Works. Move with WASD or arrow keys; click the floor to walk; press E near a project station."
       />
-      {!ready && <div className="ship-loading">Boarding The Skeld…</div>}
+      {!ready && <div className="ship-loading">Boarding Aster Works…</div>}
       <div className="ship-top">
         <div className="progress-shell">
           <span>PROJECT PROGRESS</span>
@@ -214,13 +215,16 @@ export function Ship({
       {map && (
         <div className="ship-map-overlay">
           <header>
-            <h2>The Skeld</h2>
+            <h2>Aster Works</h2>
             <button className="game-button" onClick={() => setMap(false)}>
               Close map
             </button>
           </header>
           <div className="map-image-wrap">
-            <img src="/assets/skeld.png" alt="Full layout of The Skeld" />
+            <img
+              src="/assets/aster-works.png"
+              alt="Full layout of Aster Works"
+            />
             <div className="map-room-buttons">
               {run.project.tasks
                 .filter((t) => run.activities[t.id].status !== "done")
@@ -233,7 +237,7 @@ export function Ship({
                     }}
                   >
                     <LocateFixed size={15} />
-                    {t.room} · {t.name}
+                    {roomName(t.room)} · {t.name}
                   </button>
                 ))}
             </div>

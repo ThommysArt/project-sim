@@ -10,12 +10,27 @@ const bindingSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+export const controllerCommands = {
+  interact: 0,
+  back: 1,
+  map: 3,
+  previousTab: 4,
+  nextTab: 5,
+  menu: 9,
+} as const;
+export type ControllerCommand = keyof typeof controllerCommands;
+
 const bindingsSchema = z.object({
   up: bindingSchema.optional(),
   down: bindingSchema.optional(),
   left: bindingSchema.optional(),
   right: bindingSchema.optional(),
   interact: bindingSchema.optional(),
+  back: bindingSchema.optional(),
+  map: bindingSchema.optional(),
+  previousTab: bindingSchema.optional(),
+  nextTab: bindingSchema.optional(),
+  menu: bindingSchema.optional(),
 });
 
 const settingsSchema = z.object({
@@ -117,12 +132,84 @@ export function controllerInput(pad: Gamepad, settings: ControllerSettings) {
     0,
     (Math.min(length, 1) - deadZone) / (1 - deadZone),
   );
-  const binding = bindings?.interact;
   return {
     x: length ? (x / length) * strength : 0,
     y: length ? (y / length) * strength : 0,
-    interact: binding ? bindingValue(pad, binding) >= 0.5 : buttonDown(pad, 0),
+    interact: controllerCommandDown(pad, settings, "interact"),
   };
+}
+
+export function controllerCommandBinding(
+  pad: Gamepad,
+  settings: ControllerSettings,
+  command: ControllerCommand,
+): ControllerBinding {
+  return (
+    settings.bindings[pad.id]?.[command] ?? {
+      type: "button",
+      index: controllerCommands[command],
+    }
+  );
+}
+
+export function controllerCommandDown(
+  pad: Gamepad,
+  settings: ControllerSettings,
+  command: ControllerCommand,
+) {
+  return (
+    bindingValue(pad, controllerCommandBinding(pad, settings, command)) >= 0.5
+  );
+}
+
+export function sameControllerBinding(
+  a: ControllerBinding,
+  b: ControllerBinding,
+) {
+  return (
+    a.type === b.type &&
+    a.index === b.index &&
+    (a.type === "button" || (b.type === "axis" && a.sign === b.sign))
+  );
+}
+
+const buttonLabels: Record<string, readonly string[]> = {
+  playstation: [
+    "×",
+    "○",
+    "□",
+    "△",
+    "L1",
+    "R1",
+    "L2",
+    "R2",
+    "Create",
+    "Options",
+  ],
+  xbox: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu"],
+  nintendo: ["B", "A", "Y", "X", "L", "R", "ZL", "ZR", "−", "+"],
+};
+
+export function controllerBindingLabel(
+  pad: Gamepad,
+  binding: ControllerBinding,
+) {
+  if (binding.type === "axis")
+    return `Axis ${binding.index + 1} ${binding.sign > 0 ? "+" : "−"}`;
+  const layout = /dualsense|dualshock|playstation|054c/i.test(pad.id)
+    ? "playstation"
+    : /xbox|045e/i.test(pad.id)
+      ? "xbox"
+      : /nintendo|057e/i.test(pad.id)
+        ? "nintendo"
+        : "";
+  const standardButtons = ["↑", "↓", "←", "→"];
+  const label =
+    pad.mapping === "standard"
+      ? (buttonLabels[layout]?.[binding.index] ??
+        standardButtons[binding.index - 12])
+      : undefined;
+  return label ?? `Button ${binding.index + 1}`;
 }
 
 export function snapshotController(pad: Gamepad) {
@@ -154,10 +241,41 @@ export function captureControllerBinding(
 }
 
 const effects = {
-  station: { duration: 85, strongMagnitude: 0.14, weakMagnitude: 0.45 },
-  event: { duration: 210, strongMagnitude: 0.45, weakMagnitude: 0.65 },
-  risk: { duration: 460, strongMagnitude: 1, weakMagnitude: 0.75 },
+  focus: {
+    duration: 24,
+    strongMagnitude: 0.04,
+    weakMagnitude: 0.23,
+    priority: 0,
+  },
+  back: {
+    duration: 38,
+    strongMagnitude: 0.16,
+    weakMagnitude: 0.14,
+    priority: 1,
+  },
+  confirm: {
+    duration: 52,
+    strongMagnitude: 0.14,
+    weakMagnitude: 0.36,
+    priority: 1,
+  },
+  tab: { duration: 62, strongMagnitude: 0.2, weakMagnitude: 0.26, priority: 1 },
+  station: {
+    duration: 85,
+    strongMagnitude: 0.14,
+    weakMagnitude: 0.45,
+    priority: 1,
+  },
+  event: {
+    duration: 210,
+    strongMagnitude: 0.45,
+    weakMagnitude: 0.65,
+    priority: 2,
+  },
+  risk: { duration: 460, strongMagnitude: 1, weakMagnitude: 0.75, priority: 3 },
 };
+export type ControllerFeedback = keyof typeof effects;
+let playing: { device: string; until: number; priority: number } | undefined;
 
 export function supportsRumble(pad: Gamepad | undefined) {
   return Boolean(rumbleActuator(pad));
@@ -177,15 +295,25 @@ function rumbleActuator(pad: Gamepad | undefined) {
 
 export async function playControllerFeedback(
   settings: ControllerSettings,
-  kind: keyof typeof effects,
+  kind: ControllerFeedback,
   pad = selectController(connectedControllers(), settings.device),
 ): Promise<boolean> {
   if (!settings.enabled || !settings.vibration || !document.hasFocus())
     return false;
   const actuator = rumbleActuator(pad);
-  if (!actuator) return false;
+  if (!actuator || !pad) return false;
   const strength = settings.vibration / 100;
-  const { duration, strongMagnitude, weakMagnitude } = effects[kind];
+  const { duration, strongMagnitude, weakMagnitude, priority } = effects[kind];
+  const device = `${pad.index}:${pad.id}`;
+  const now = performance.now();
+  if (
+    playing?.device === device &&
+    playing.until > now &&
+    playing.priority > priority
+  )
+    return false;
+  const pulse = { device, until: now + duration, priority };
+  playing = pulse;
   try {
     return (
       (await actuator.playEffect("dual-rumble", {
@@ -196,5 +324,7 @@ export async function playControllerFeedback(
     );
   } catch {
     return false;
+  } finally {
+    if (playing === pulse) playing = undefined;
   }
 }

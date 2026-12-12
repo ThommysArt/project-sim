@@ -32,9 +32,13 @@ Convex creates the ignored `.env.local` deployment configuration. Keep it local.
 5. Resolve an event to resume project time. Reports retain its causes and effects.
 6. Replay the frozen case with the same seed and compare actual outcomes. Export the case, run, history CSV or generated charter.
 
-Connect a controller and press a button with ASPEn focused. Move around Aster Works with the left stick or D-pad and use a nearby station with the bottom face button (Cross on PS5 DualSense). Controllers with the browser's standard layout work with these defaults. If your controller uses a different layout, open **Settings → Controller** and bind each action by pressing a button or moving an axis.
+Connect a controller and press a button with ASPEn focused. The on-screen hints follow the controller, keyboard, or mouse as you use them. With a PS5 DualSense:
 
-Controller settings are saved in this browser. You can choose a device, adjust the stick dead zone, and turn vibration down or off. Use **Test vibration** to check feedback on your setup. Stations give a short pulse, project events give a longer alert, and realized risks use a stronger pulse when the browser exposes dual rumble for the connected device.
+- The left stick or D-pad moves in Aster Works and moves the highlight in menus. Cross uses a station, selects the highlighted action, or enters a settings field. Use the D-pad to adjust a field and Cross or Circle to finish.
+- Circle closes the current menu or returns from a project tab to Aster Works. L1 and R1 cycle project tabs.
+- Triangle opens the station map. Options opens the project menu with Resume, the station map, Settings, and the project library.
+
+Other standard gamepads use the same physical layout with their own button labels. In **Settings → Controller** you can select a device, remap navigation and movement by pressing a button or moving an axis, adjust the stick dead zone, and turn vibration down or off. Preferences are saved in this browser. Use **Test vibration** to check feedback. Menu focus, selections, back, tab changes, and station interactions use short taps. Project events and realized risks have stronger feedback when the browser exposes dual rumble.
 
 The reviewed teaching cases are sensor prototype delivery, service data migration and laboratory workstation installation. Their assumptions are in [the approved case specification](docs%20and%20research/case-proposals.md) and in the app. They are teaching exercises; external domain validation remains pending.
 

@@ -2,13 +2,18 @@ import { useEffect, useState } from "react";
 import {
   captureControllerBinding,
   connectedControllers,
+  controllerBindingLabel,
+  controllerCommandBinding,
+  controllerCommands,
   defaultControllerSettings,
   playControllerFeedback,
+  sameControllerBinding,
   selectController,
   snapshotController,
   supportsRumble,
   type ControllerAction,
   type ControllerBinding,
+  type ControllerCommand,
   type ControllerSettings as Preferences,
 } from "../../../packages/world/src/controller";
 
@@ -17,8 +22,17 @@ const controls = [
   ["down", "Move down", "Axis 2 +"],
   ["left", "Move left", "Axis 1 −"],
   ["right", "Move right", "Axis 1 +"],
-  ["interact", "Use station", "Button 1"],
+  ["interact", "Confirm / Use station", "Button 1"],
+  ["back", "Back / Close", "Button 2"],
+  ["previousTab", "Previous project tab", "Button 5"],
+  ["nextTab", "Next project tab", "Button 6"],
+  ["map", "Station map", "Button 4"],
+  ["menu", "Project menu / Settings", "Button 10"],
 ] as const;
+
+function isCommand(action: ControllerAction): action is ControllerCommand {
+  return Object.hasOwn(controllerCommands, action);
+}
 
 function controllerName(pad: Gamepad) {
   return (
@@ -47,6 +61,7 @@ export function ControllerSettings({
   const [pads, setPads] = useState(connectedControllers);
   const [capture, setCapture] = useState<ControllerAction | null>(null);
   const [test, setTest] = useState("");
+  const [bindingMessage, setBindingMessage] = useState("");
   const pad = selectController(pads, settings.device);
   const available = typeof navigator.getGamepads === "function";
   const rumble = supportsRumble(pad);
@@ -91,6 +106,32 @@ export function ControllerSettings({
       if (next) {
         const binding = captureControllerBinding(next, resting);
         if (binding) {
+          if (
+            sameControllerBinding(
+              binding,
+              controllerCommandBinding(next, settings, "back"),
+            )
+          ) {
+            setCapture(null);
+            void playControllerFeedback(settings, "back", next);
+            return;
+          }
+          const reserved = controls.find(
+            ([action]) =>
+              isCommand(action) &&
+              action !== capture &&
+              sameControllerBinding(
+                binding,
+                controllerCommandBinding(next, settings, action),
+              ),
+          );
+          if (reserved && isCommand(capture)) {
+            setBindingMessage(
+              `Already used for ${reserved[1]}. Choose another control or rebind that action first.`,
+            );
+            frame = requestAnimationFrame(read);
+            return;
+          }
           onChange({
             ...settings,
             bindings: {
@@ -102,6 +143,7 @@ export function ControllerSettings({
             },
           });
           setCapture(null);
+          void playControllerFeedback(settings, "confirm", next);
           return;
         }
         frame = requestAnimationFrame(read);
@@ -127,6 +169,7 @@ export function ControllerSettings({
     <section
       className="controller-settings"
       aria-labelledby="controller-heading"
+      data-controller-capture={capture ? "" : undefined}
     >
       <h3 id="controller-heading">Controller</h3>
       <p role="status">
@@ -153,6 +196,7 @@ export function ControllerSettings({
         <label>
           Controller device
           <select
+            data-controller-start=""
             value={
               settings.device && pad
                 ? deviceKey(pad)
@@ -250,9 +294,8 @@ export function ControllerSettings({
       {test && <p role="status">{test}</p>}
       <h4>Bindings</h4>
       <p>
-        Use the left stick or D-pad to move and the bottom face button (Cross on
-        DualSense) at a station. Bindings are saved for each controller model.
-        Release the controls before choosing an action to rebind.
+        Bindings are saved for each controller model. Release the controls
+        before choosing an action to rebind.
       </p>
       <div className="controller-bindings">
         {controls.map(([action, label, rawDefault]) => {
@@ -260,12 +303,17 @@ export function ControllerSettings({
           const binding =
             id === undefined ? undefined : settings.bindings[id]?.[action];
           let current: string = rawDefault;
-          if (binding) current = bindingLabel(binding);
-          else if (!pad || pad.mapping === "standard")
-            current =
-              action === "interact"
-                ? "Bottom face button"
-                : "Left stick or D-pad";
+          if (pad && isCommand(action))
+            current = controllerBindingLabel(
+              pad,
+              controllerCommandBinding(pad, settings, action),
+            );
+          else if (binding)
+            current = pad
+              ? controllerBindingLabel(pad, binding)
+              : bindingLabel(binding);
+          else if (!isCommand(action) && (!pad || pad.mapping === "standard"))
+            current = "Left stick or D-pad";
           return (
             <button
               key={action}
@@ -273,7 +321,10 @@ export function ControllerSettings({
               className="secondary-button"
               disabled={!pad || !settings.enabled}
               aria-pressed={capture === action}
-              onClick={() => setCapture(capture === action ? null : action)}
+              onClick={() => {
+                setBindingMessage("");
+                setCapture(capture === action ? null : action);
+              }}
             >
               <strong>{label}</strong>
               <span>{capture === action ? "Waiting for input…" : current}</span>
@@ -283,8 +334,8 @@ export function ControllerSettings({
       </div>
       {capture && (
         <p role="status">
-          Press a button or move an axis. Select the same action again to
-          cancel.
+          {bindingMessage ||
+            "Press a button or move an axis. Back or Esc cancels."}
         </p>
       )}
     </section>

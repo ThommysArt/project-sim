@@ -303,6 +303,7 @@ export function Calendar({
         </label>
         <button
           className="continue-button"
+          data-controller-start=""
           disabled={
             busy ||
             run.status === "completed" ||

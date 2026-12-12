@@ -63,6 +63,17 @@ h5,
 * {
   box-sizing: border-box;
 }
+.game-content,
+.ship-content {
+  display: contents;
+}
+.app[data-input-mode="controller"] :is(button, input, select, textarea, a, [tabindex="0"]):focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.app[data-input-mode="controller"] [data-controller-adjusting]:focus {
+  outline-style: dashed;
+}
 body {
   margin: 0;
 }
@@ -212,6 +223,11 @@ ul {
   display: flex;
   gap: 22px;
   align-items: center;
+}
+@media (max-width: 1030px) {
+  .header-controls > .menu-hints {
+    display: none;
+  }
 }
 .header-spacer {
   flex: 1;
@@ -1202,6 +1218,7 @@ td small {
   max-width: 100%;
   max-height: calc(100dvh - 56px);
   overflow: auto;
+  scroll-padding: 14px 0 64px;
   padding: 25px 28px 28px;
   border: 1px solid var(--line);
   border-radius: 24px;
@@ -1235,6 +1252,54 @@ td small {
 }
 .modal .subheading {
   margin-top: 30px;
+}
+.menu-hints {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.menu-hints span,
+.ship-instruction span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.menu-hints kbd,
+.tab-step kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--ink);
+  font: 700 0.78rem Outfit, sans-serif;
+}
+.modal > .menu-hints {
+  position: sticky;
+  z-index: 1;
+  bottom: -28px;
+  margin: 20px 0 -12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+@media (max-width: 760px) {
+  .modal > .menu-hints {
+    bottom: -20px;
+  }
+}
+.project-menu {
+  display: grid;
+  gap: 10px;
+}
+.project-menu button {
+  justify-content: flex-start;
 }
 .setup-case {
   display: flex;

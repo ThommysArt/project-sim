@@ -225,7 +225,10 @@ export function App({ connected }: { connected: boolean }) {
   const hints = useGameNavigation({
     root: app,
     settings: controller,
-    screen: overlay ?? (playing ? `play:${tab}` : view),
+    screen:
+      overlay === "setup"
+        ? `setup:${connected}`
+        : (overlay ?? (playing ? `play:${tab}` : view)),
     roaming,
     onMove: (x, y) => world.current?.setControllerDirection(x, y),
     onCommand,

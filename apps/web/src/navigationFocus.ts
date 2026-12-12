@@ -19,14 +19,24 @@ export function focusControl(element: HTMLElement) {
   element.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-export function defaultControl(scope: HTMLElement, targets: HTMLElement[]) {
+export function defaultControl(
+  scope: HTMLElement,
+  targets: HTMLElement[],
+  waitForPrimary = false,
+) {
+  const primary = targets.find((element) =>
+    element.hasAttribute("data-controller-start"),
+  );
+  if (
+    primary ||
+    (waitForPrimary && scope.querySelector("[data-controller-start]"))
+  )
+    return primary;
   return (
-    targets.find((element) => element.hasAttribute("data-controller-start")) ??
     targets.find(
       (element) =>
         element.closest("main") && scope.contains(element.closest("main")),
-    ) ??
-    targets[0]
+    ) ?? targets[0]
   );
 }
 

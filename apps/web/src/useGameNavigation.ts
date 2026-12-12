@@ -109,7 +109,7 @@ export function useGameNavigation(options: Options) {
     const scope = controllerScope(root);
     const targets = focusTargets(scope);
     if (!targets.some((element) => element === document.activeElement)) {
-      const start = defaultControl(scope, targets);
+      const start = defaultControl(scope, targets, scope !== root);
       if (start) focusControl(start);
     }
   }, [gamepad, options.root, options.roaming, options.screen]);
@@ -291,7 +291,7 @@ export function useGameNavigation(options: Options) {
           const targets = focusTargets(scope);
           const control =
             targets.find((element) => element === document.activeElement) ??
-            defaultControl(scope, targets);
+            defaultControl(scope, targets, scope !== host);
           if (!control) return;
           if (isAdjustable(control)) {
             focusControl(control);

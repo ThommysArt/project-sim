@@ -16,7 +16,7 @@ export function useDialogFocus(
     const before = document.activeElement;
     const start =
       modeAtOpen.current === "controller" &&
-      defaultControl(dialog, focusTargets(dialog));
+      defaultControl(dialog, focusTargets(dialog), true);
     if (start) focusControl(start);
     else dialog.focus({ preventScroll: true });
     const trap = (event: KeyboardEvent) => {

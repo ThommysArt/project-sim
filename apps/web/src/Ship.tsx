@@ -1,3 +1,4 @@
+import { crewPortraits } from "../../../packages/world/src/crew";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -112,7 +113,7 @@ export function Ship({
       {!ready && <div className="ship-loading">Boarding Aster Works…</div>}
       <div className="ship-top">
         <div className="progress-shell">
-          <img src="/assets/team-0.webp" alt="" />
+          <img src={crewPortraits[0]} alt="" />
           <span>Project progress</span>
           <div className="progress-track">
             <i

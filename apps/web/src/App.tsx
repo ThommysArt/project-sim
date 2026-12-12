@@ -285,7 +285,7 @@ export function App({ connected }: { connected: boolean }) {
         </>
       ) : (
         <main className="library-page">
-          <div className="coast" />
+          <div className="orbit" />
           <header className="library-header">
             <div className="brand">
               <img className="brand-mark" src="/icon.svg" alt="" />
@@ -828,9 +828,9 @@ function SettingsPanel({
       </p>
       <h3 className="subheading">Credits and fidelity</h3>
       <p>
-        Aster Works and its engineers were generated for ASPEn. Navigation,
-        character animation and synthesized audio are authored in this
-        repository. Asset prompts and provenance are recorded in
+        The station and case illustrations were generated for ASPEn. The crew
+        designs, animations, navigation and synthesized audio were created in
+        this repository. Asset prompts and provenance are recorded in
         ASSET_CREDITS.md.
       </p>
     </Modal>

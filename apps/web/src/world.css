@@ -1,7 +1,7 @@
 .world-layer {
   position: fixed;
   inset: 0 0 65px;
-  background: #1f736d;
+  background: #0b1124;
 }
 .world-layer.hidden {
   visibility: hidden;
@@ -19,12 +19,12 @@
 .ship-screen {
   --pad: 24px;
   --panel-width: 310px;
-  --float: 0 3px 0 #12344536, 0 6px 21px #082a3a38;
+  --float: 0 3px 0 #00041b57, 0 6px 21px #00051342;
 }
 .ship-loading {
   position: absolute;
   inset: 0;
-  background: var(--sand);
+  background: var(--base);
   display: grid;
   place-items: center;
 }
@@ -42,7 +42,8 @@
 .ship-room,
 .ship-instruction,
 .use-button {
-  background: var(--paper);
+  background: #0e1831f7;
+  border: 1px solid #586c91;
   box-shadow: var(--float);
 }
 .progress-shell {
@@ -57,6 +58,8 @@
 .progress-shell img {
   grid-row: span 2;
   width: 52px;
+  padding: 4px;
+  background: #283959;
   border-radius: 50%;
 }
 .progress-shell span,
@@ -69,13 +72,13 @@
 .progress-shell b {
   grid-row: 1;
   grid-column: 3;
-  color: var(--green);
+  color: var(--accent);
 }
 .progress-track {
   grid-column: 2/4;
   height: 10px;
   border-radius: 10px;
-  background: #e1ebe4;
+  background: #344465;
   box-shadow: inset 0 2px 3px #1f3a4b20;
   margin-bottom: 8px;
   overflow: hidden;
@@ -83,7 +86,7 @@
 .progress-track i {
   display: block;
   height: 100%;
-  background: #10a681;
+  background: #54e5fa;
 }
 .ship-round-controls {
   pointer-events: auto;
@@ -101,7 +104,7 @@
 .ship-round-controls button:hover,
 .use-button:hover {
   transform: translateY(-2px);
-  color: var(--green);
+  color: var(--accent);
 }
 .ship-tasks {
   position: absolute;
@@ -113,7 +116,7 @@
   overflow: auto;
   border-radius: 21px;
   width: var(--panel-width);
-  background: #fffef6f5;
+  background: #0b1329ec;
   backdrop-filter: blur(9px);
 }
 .task-heading {
@@ -132,7 +135,7 @@
   overflow-wrap: anywhere;
 }
 .task-heading svg:first-child {
-  color: var(--green);
+  color: var(--accent);
 }
 .collapsed .task-heading {
   padding-bottom: 17px;
@@ -163,7 +166,7 @@
   border-radius: 9px;
 }
 .task-list button:hover {
-  background: var(--mint);
+  background: var(--highlight);
 }
 .task-list small {
   margin-left: auto;
@@ -183,11 +186,11 @@
   border-color: #ab651c;
 }
 .done .task-dot {
-  background: var(--green);
-  border-color: var(--green);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .task-list .done {
-  color: var(--green);
+  color: var(--accent);
 }
 .task-list-foot {
   padding: 13px 16px;
@@ -214,13 +217,13 @@
   padding: 12px 21px;
 }
 .ship-room svg {
-  color: var(--green);
+  color: var(--accent);
 }
 .ship-instruction {
   bottom: var(--pad);
   left: var(--pad);
   gap: 9px;
-  background: #103448ef;
+  background: #0b1329f5;
   color: white;
   padding: 11px 16px;
   font-size: 0.8rem;
@@ -228,8 +231,8 @@
   pointer-events: none;
 }
 .ship-instruction kbd {
-  background: #fffef4;
-  color: var(--ink);
+  background: #deebff;
+  color: var(--base);
   font:
     700 0.77rem Outfit,
     sans-serif;
@@ -255,7 +258,7 @@
   font-size: 0.77rem;
   color: white;
   padding: 5px 11px;
-  background: #143747ed;
+  background: #0b1329ed;
   border-radius: 20px;
 }
 .use-button {
@@ -264,6 +267,7 @@
   gap: 11px;
   border: 3px solid #fff6cf;
   border-radius: 19px;
+  color: var(--base);
   background: #ffca53;
   padding: 15px 25px;
   box-shadow:
@@ -276,7 +280,7 @@
   transition: transform 0.15s;
 }
 .use-button:hover {
-  color: var(--ink);
+  color: var(--base);
   background: #ffde77;
 }
 .touch-pad {
@@ -287,7 +291,7 @@
   inset: 0;
   z-index: 10;
   overflow: auto;
-  background: #0b3049ed;
+  background: #080e22f2;
   backdrop-filter: blur(7px);
   color: white;
   padding: 24px max(4%, (100vw - 1420px)/2);
@@ -324,7 +328,7 @@
 .map-plan span {
   position: absolute;
   transform: translate(-50%, -50%);
-  background: #0d364cf5;
+  background: #070e24f5;
   box-shadow: 0 2px 4px #19344a55;
   border-radius: 12px;
   color: white;
@@ -336,7 +340,7 @@
 }
 .map-plan .here {
   background: #ffcf63;
-  color: var(--ink);
+  color: var(--base);
 }
 .map-room-buttons {
   display: grid;
@@ -356,7 +360,7 @@
   border-radius: 10px;
 }
 .map-room-buttons button:hover {
-  background: var(--green);
+  background: var(--highlight);
 }
 .touch-pad button {
   touch-action: none;
@@ -367,7 +371,7 @@
   left: 0;
   right: 0;
   height: 65px;
-  background: var(--paper);
+  background: var(--panel);
   display: flex;
   justify-content: center;
   gap: clamp(4px, 1vw, 18px);
@@ -388,12 +392,12 @@
   border-radius: 14px;
 }
 .bottom-nav button:hover {
-  color: var(--green);
-  background: var(--mint);
+  color: var(--accent);
+  background: var(--highlight);
 }
 .bottom-nav button.active {
-  background: var(--green);
-  color: white;
+  background: var(--accent);
+  color: var(--base);
 }
 .nav-badge {
   position: absolute;
@@ -527,7 +531,7 @@
     height: 41px;
     display: grid;
     place-items: center;
-    background: #fffdf0ed;
+    background: #0b1329ee;
     border-radius: 11px;
     box-shadow: var(--float);
   }

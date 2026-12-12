@@ -2,15 +2,15 @@
 
 ## Aster Works artwork
 
-The coastal campus and characters were generated for ASPEn with the built-in OpenAI image generation tool. The new interior uses the November 2026 Aster Works illustration as its layout reference. The original workshop was generated without game artwork as input.
+The station exterior, overhead interior and project illustrations were generated with the built-in OpenAI image generation tool. The interior kept the geometry of the earlier ASPEn workshop. The original workshop was generated without game artwork as input.
+
+The crew were drawn in code in [crew.ts](packages/world/src/crew.ts). It builds portraits in six shell colors and a 12-frame walking sheet from the same vector parts. Phaser mirrors the side view when the player walks left.
 
 | Asset under `public/assets/` | Use |
 | --- | --- |
-| `coast.webp` | Campus view for project selection |
+| `orbit.webp` | Station exterior for project selection |
 | `sensor.webp`, `migration.webp`, `lab.webp`, `plans.webp` | Teaching cases and custom projects |
-| `station.webp` | Overhead campus interior, 1536 by 1024, rendered at 3× world scale |
-| `engineer.png` | Twelve transparent walking frames in three rows of four. Left-facing frames mirror the right-facing row. |
-| `team-0.webp` through `team-5.webp` | Player portrait and five resource portraits |
+| `station.webp` | Overhead station interior, 1536 by 1024, rendered at 3× world scale |
 | `aster-layout.json` | Authored floor rectangles, room bounds and station coordinates |
 | `navigation.json` | Walkability grid generated from that layout |
 

@@ -1,3 +1,4 @@
+import { walkingSheet } from "./crew";
 import Phaser from "phaser";
 import { roomName } from "@aspen/core";
 import { Navigation, type Point } from "./navigation";
@@ -79,7 +80,7 @@ export function createShip(
     preload() {
       this.load.image("ship", "/assets/station.webp");
       this.load.json("nav", "/assets/navigation.json");
-      this.load.spritesheet("engineer", "/assets/engineer.png", {
+      this.load.spritesheet("unit", walkingSheet(), {
         frameWidth: 192,
         frameHeight: 256,
       });
@@ -90,7 +91,7 @@ export function createShip(
       for (const start of [0, 4, 8]) {
         this.anims.create({
           key: `walk-${start}`,
-          frames: this.anims.generateFrameNumbers("engineer", {
+          frames: this.anims.generateFrameNumbers("unit", {
             start,
             end: start + 3,
           }),
@@ -100,11 +101,11 @@ export function createShip(
       }
       const spawn = this.nav.point(this.nav.nearest({ x: 675, y: 540 }));
       this.shadow = this.add
-        .ellipse(spawn.x, spawn.y, 105, 30, 0x502e20, 0.28)
+        .ellipse(spawn.x, spawn.y, 105, 30, 0x060b25, 0.28)
         .setDepth(9);
       this.player = this.add
-        .sprite(spawn.x, spawn.y, "engineer", 1)
-        .setDisplaySize(132, 176)
+        .sprite(spawn.x, spawn.y, "unit", 1)
+        .setDisplaySize(123, 164)
         .setOrigin(0.5, 0.97)
         .setDepth(10);
       const prompt = this.add
@@ -115,7 +116,7 @@ export function createShip(
           color: "#fffdf1",
         })
         .setOrigin(0.5);
-      const bubble = this.add.graphics().fillStyle(0x123747);
+      const bubble = this.add.graphics().fillStyle(0x0c142e);
       const width = prompt.width + 38;
       bubble.fillRoundedRect(-width / 2, -23, width, 46, 22);
       bubble.fillTriangle(-10, 21, 10, 21, 0, 32);

@@ -1,4 +1,4 @@
-> Superseded art direction, 25 November 2026: the owner requested original assets. The current build uses Aster Works, illustrated engineers, authored navigation and synthesized audio. Earlier references below to preserving the extracted map or characters are historical. See ASSET_CREDITS.md and aster-art-prompts.md.
+> Superseded art direction, 25 November 2026: the owner requested original assets. The current build uses Aster Works, original vector robots, authored navigation and synthesized audio. Earlier references below to preserving the extracted map or characters are historical. See ASSET_CREDITS.md and aster-art-prompts.md.
 
 # ASPEn implementation decisions
 

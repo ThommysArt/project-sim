@@ -1,3 +1,4 @@
+import { crewPortraits } from "../../../packages/world/src/crew";
 import { useMemo, useState } from "react";
 import {
   Download,
@@ -168,7 +169,13 @@ export function Resources({ run }: { run: RunState }) {
                   <td>
                     <img
                       className="resource-crew"
-                      src={`/assets/team-${1 + (run.project.resources.indexOf(r) % 5)}.webp`}
+                      src={
+                        crewPortraits[
+                          1 +
+                            (run.project.resources.indexOf(r) %
+                              (crewPortraits.length - 1))
+                        ]
+                      }
                       alt=""
                     />
                     <strong>{r.name}</strong>
@@ -581,7 +588,7 @@ export function Reports({
                   x="55"
                   y={275 - p * 220}
                   textAnchor="end"
-                  fill="#526971"
+                  fill="#b7c8e8"
                   fontSize="12"
                 >
                   {Math.round((maxCost * p) / 100)}
@@ -592,21 +599,21 @@ export function Reports({
           <polyline
             points={line(plan)}
             fill="none"
-            stroke="#8097a4"
+            stroke="#92a6ce"
             strokeWidth="2"
             strokeDasharray="7 5"
           />
           <polyline
             points={line(run)}
             fill="none"
-            stroke="#00786b"
+            stroke="#50e7fd"
             strokeWidth="3"
           />
           {compared && (
             <polyline
               points={line(compared)}
               fill="none"
-              stroke="#9054ab"
+              stroke="#cd9bfa"
               strokeWidth="3"
             />
           )}
@@ -616,7 +623,7 @@ export function Reports({
               x={65 + p * 830}
               y="300"
               textAnchor="middle"
-              fill="#526971"
+              fill="#b7c8e8"
               fontSize="12"
             >
               D{Math.round(maxDay * p)}
@@ -628,7 +635,7 @@ export function Reports({
               cx={65 + (p.day / maxDay) * 830}
               cy={270 - (p.spentCents / maxCost) * 220}
               r={hover === i ? 6 : 4}
-              fill="#00786b"
+              fill="#50e7fd"
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
             >
@@ -640,16 +647,16 @@ export function Reports({
         </svg>
         <div className="chart-legend">
           <span>
-            <i style={{ background: "#8097a4" }} />
+            <i style={{ background: "#92a6ce" }} />
             Baseline
           </span>
           <span>
-            <i style={{ background: "#00786b" }} />
+            <i style={{ background: "#50e7fd" }} />
             This run
           </span>
           {compared && (
             <span>
-              <i style={{ background: "#9054ab" }} />
+              <i style={{ background: "#cd9bfa" }} />
               Selected replay
             </span>
           )}

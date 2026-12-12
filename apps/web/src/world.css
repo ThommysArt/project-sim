@@ -222,7 +222,8 @@
 .ship-instruction {
   bottom: var(--pad);
   left: var(--pad);
-  gap: 9px;
+  gap: 8px 14px;
+  flex-wrap: wrap;
   background: #0b1329f5;
   color: white;
   padding: 11px 16px;
@@ -240,13 +241,8 @@
   border-radius: 6px;
   box-shadow: 0 2px #9fb6b5;
 }
-.ship-instruction kbd:not(:first-child) {
-  margin-left: 8px;
-}
-.click-tip {
-  margin-left: 5px;
-  padding-left: 13px;
-  border-left: 1px solid #fff7;
+.ship-map-overlay .menu-hints {
+  margin-top: 14px;
 }
 .ship-use {
   bottom: var(--pad);
@@ -399,6 +395,10 @@
   background: var(--accent);
   color: var(--base);
 }
+.bottom-nav .tab-step {
+  padding: 7px;
+  border-radius: 8px;
+}
 .nav-badge {
   position: absolute;
   top: 3px;
@@ -459,6 +459,15 @@
     white-space: nowrap;
     border-radius: 9px;
   }
+  .bottom-nav .tab-step {
+    flex: 0 0 auto;
+    padding: 4px 2px;
+  }
+  .tab-step kbd {
+    min-width: 16px;
+    padding-inline: 3px;
+    font-size: .65rem;
+  }
   .ship-screen {
     --pad: 12px;
     --panel-width: min(275px, 80%);
@@ -503,6 +512,15 @@
   }
   .ship-instruction,
   .ship-use > span {
+    display: none;
+  }
+  .app[data-input-mode="controller"] .ship-instruction {
+    display: flex;
+    max-width: calc(100% - 125px);
+    padding: 8px;
+    font-size: 0.68rem;
+  }
+  .app[data-input-mode="controller"] .touch-pad {
     display: none;
   }
   .ship-room {

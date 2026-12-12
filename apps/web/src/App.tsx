@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useMutation, useQuery } from "convex/react";
 import {
   Compass,
@@ -23,6 +29,7 @@ import {
   Sparkles,
   ArrowLeft,
   MapPin,
+  Map,
 } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -41,8 +48,13 @@ import {
   loadControllerSettings,
   playControllerFeedback,
   saveControllerSettings,
+  type ControllerCommand,
+  type ControllerFeedback,
   type ControllerSettings as ControllerPreferences,
 } from "../../../packages/world/src/controller";
+import type { WorldHandle } from "@aspen/world";
+import { MenuHints, NavigationHints } from "./ControlHints";
+import { useGameNavigation } from "./useGameNavigation";
 import { Ship } from "./Ship";
 import { ControllerSettings } from "./ControllerSettings";
 import { audioEnabled, setAudioEnabled, playSound } from "./audio";
@@ -90,6 +102,8 @@ export function App({ connected }: { connected: boolean }) {
     [edit, setEdit] = useState<ProjectCase | undefined>(),
     [task, setTask] = useState<Task | null>(null),
     [settings, setSettings] = useState(false),
+    [map, setMap] = useState(false),
+    [pause, setPause] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [startDate, setStartDate] = useState(today),
@@ -97,6 +111,8 @@ export function App({ connected }: { connected: boolean }) {
     [showDecision, setShowDecision] = useState(true),
     [selectedOption, setSelectedOption] = useState("");
   const [controller, setController] = useState(loadControllerSettings);
+  const app = useRef<HTMLDivElement>(null);
+  const world = useRef<WorldHandle | null>(null);
   const controllerRef = useRef(controller);
   const updateController = useCallback((settings: ControllerPreferences) => {
     controllerRef.current = settings;
@@ -121,6 +137,102 @@ export function App({ connected }: { connected: boolean }) {
   const activeEvent = run?.project.events.find(
     (e) => e.id === run.pendingEventId,
   );
+  const playing = view === "play" && !!run;
+  const overlay = settings
+    ? "settings"
+    : playing && activeEvent && showDecision
+      ? "event"
+      : playing && task
+        ? "station"
+        : inspect
+          ? "inspect"
+          : setup
+            ? "setup"
+            : playing && map && tab === "ship"
+              ? "map"
+              : playing && pause
+                ? "pause"
+                : null;
+  const roaming = playing && tab === "ship" && !overlay;
+  const openShipMap = () => {
+    setPause(false);
+    setTab("ship");
+    setMap(true);
+  };
+  const switchTab = (direction: number) => {
+    setTab((current) => {
+      const index = tabs.findIndex((entry) => entry.id === current);
+      return tabs[(index + direction + tabs.length) % tabs.length].id;
+    });
+  };
+  const goBack = (): ControllerFeedback | undefined => {
+    switch (overlay) {
+      case "settings":
+        closeSettings();
+        break;
+      case "event":
+        setShowDecision(false);
+        break;
+      case "station":
+        setTask(null);
+        break;
+      case "inspect":
+        setInspect(null);
+        break;
+      case "setup":
+        setSetup(null);
+        break;
+      case "map":
+        setMap(false);
+        break;
+      case "pause":
+        setPause(false);
+        break;
+      default:
+        if (view === "import") setView("library");
+        else if (playing && tab !== "ship") setTab("ship");
+        else if (roaming) setPause(true);
+        else return;
+    }
+    return "back";
+  };
+  const onCommand = (
+    command: ControllerCommand,
+  ): ControllerFeedback | undefined => {
+    switch (command) {
+      case "back":
+        return goBack();
+      case "menu":
+        if (overlay === "settings" || overlay === "pause") return goBack();
+        if (overlay) return;
+        if (playing) setPause(true);
+        else setSettings(true);
+        return "confirm";
+      case "map":
+        if (overlay === "map") return goBack();
+        if (!roaming) return;
+        openShipMap();
+        return "confirm";
+      case "previousTab":
+      case "nextTab":
+        if (!playing || overlay) return;
+        switchTab(command === "previousTab" ? -1 : 1);
+        return "tab";
+      case "interact":
+        if (roaming && world.current?.interact()) return "station";
+    }
+  };
+  const hints = useGameNavigation({
+    root: app,
+    settings: controller,
+    screen:
+      overlay === "setup"
+        ? `setup:${connected}`
+        : (overlay ?? (playing ? `play:${tab}` : view)),
+    roaming,
+    onMove: (x, y) => world.current?.setControllerDirection(x, y),
+    onCommand,
+  });
   useEffect(() => {
     if (records && activeId && records.some((r) => r._id === activeId))
       setView("play");
@@ -145,6 +257,9 @@ export function App({ connected }: { connected: boolean }) {
     localStorage.setItem("aspen.activeRun", id);
     setView("play");
     setTab("ship");
+    setTask(null);
+    setMap(false);
+    setPause(false);
     playSound("select");
   };
   const playRunFeedback = (before: RunState, after: RunState) => {
@@ -214,254 +329,288 @@ export function App({ connected }: { connected: boolean }) {
         return null;
     }
   };
-  return (
+  const interfaceContent = (
     <div
+      ref={app}
+      data-input-mode={hints.mode}
       className={`app ${view === "play" && tab === "ship" ? "in-ship" : ""}`}
     >
-      {view === "play" && run ? (
-        <>
-          <div
-            className={tab === "ship" ? "world-layer" : "world-layer hidden"}
-          >
-            <Ship
-              key={activeId}
-              run={run}
-              onCalendar={() => setTab("calendar")}
-              onHome={() => setView("library")}
-              onSettings={() => setSettings(true)}
-              onTask={setTask}
-              controller={controller}
-              paused={tab !== "ship" || settings || !!task || !!activeEvent}
-            />
-          </div>
-          {tab !== "ship" && (
-            <>
-              <header className="app-header">
-                <button className="brand" onClick={() => setView("library")}>
-                  <img className="brand-mark" src="/icon.svg" alt="" />
-                  <strong>ASPEn</strong>
-                </button>
-                <div className="header-section">
-                  {tabs.find((t) => t.id === tab)?.label}
-                </div>
-                <span className="header-project">{run.project.title}</span>
-                <div className="header-controls">
-                  <span
-                    className={`connection-badge ${connected ? "online" : ""}`}
-                  >
-                    {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
-                    <span>{connected ? "Local workspace" : "Connecting"}</span>
-                  </span>
-                  <button
-                    className="icon-button"
-                    onClick={() => setSettings(true)}
-                    aria-label="Settings"
-                  >
-                    <Settings size={20} />
-                  </button>
-                </div>
-              </header>
-              <main className="panel-main">{panel()}</main>
-            </>
-          )}
-          <nav className="bottom-nav" aria-label="Project views">
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                className={tab === id ? "active" : ""}
-                onClick={() => setTab(id)}
-              >
-                <Icon size={19} />
-                <span>{label}</span>
-                {id === "risks" && activeEvent && <i className="nav-badge" />}
-              </button>
-            ))}
-          </nav>
-          {activeEvent && !showDecision && (
-            <button
-              className="pending-event-button"
-              onClick={() => setShowDecision(true)}
+      <div className="game-content" inert={!!overlay && overlay !== "map"}>
+        {view === "play" && run ? (
+          <>
+            <div
+              className={tab === "ship" ? "world-layer" : "world-layer hidden"}
             >
-              <AlertTriangle size={17} />
-              Decision required: {activeEvent.title}
-            </button>
-          )}
-        </>
-      ) : view === "import" ? (
-        <>
-          <SimpleHeader
-            onHome={() => setView("library")}
-            title={edit ? "Case editor" : "Import a project"}
-          />
-          <main className="panel-main">
-            <ImportProject
-              initial={edit}
-              onCancel={() => setView("library")}
-              onDraft={async (draft) => {
-                await saveImport({ owner, draft });
-              }}
-              onSave={async (project) => {
-                await saveCase({ owner, document: project });
-                setView("library");
-              }}
-            />
-          </main>
-        </>
-      ) : (
-        <main className="library-page">
-          <div className="orbit" />
-          <header className="library-header">
-            <div className="brand">
-              <img className="brand-mark" src="/icon.svg" alt="" />
-              <strong>ASPEn</strong>
-              <span>Project simulator</span>
-            </div>
-            <div className="library-actions">
-              {!!records?.length && (
-                <a href="#saved">
-                  <FolderOpen size={18} />
-                  Saved runs
-                </a>
-              )}
-              <button
-                aria-label="Import your project"
-                onClick={() => {
-                  setEdit(undefined);
-                  setView("import");
-                }}
-              >
-                <Upload size={18} />
-                Import<span> your project</span>
-              </button>
-              <button
-                className="settings"
-                onClick={() => setSettings(true)}
-                aria-label="Local AI and settings"
-              >
-                <Settings size={21} />
-              </button>
-            </div>
-          </header>
-          <div className="library-hero">
-            <p className="eyebrow">
-              <MapPin size={16} /> ASTER WORKS
-            </p>
-            <h1>Choose a project</h1>
-            <p>
-              Lead your team, manage the budget and make decisions as the
-              project unfolds.
-            </p>
-          </div>
-          <section id="cases" className="case-library">
-            {!library || !records ? (
-              <Loading
-                text={
-                  connected
-                    ? "Loading your workspace…"
-                    : "Connecting to local Convex…"
-                }
+              <Ship
+                key={activeId}
+                run={run}
+                onCalendar={() => setTab("calendar")}
+                onHome={() => setView("library")}
+                onSettings={() => setSettings(true)}
+                onTask={setTask}
+                world={world}
+                map={overlay === "map"}
+                onMapChange={setMap}
+                paused={!roaming}
               />
-            ) : (
-              <div className="case-grid">
-                {projects.map((project, i) => {
-                  const plan = baseline(project);
+            </div>
+            {tab !== "ship" && (
+              <>
+                <header className="app-header">
+                  <button className="brand" onClick={() => setView("library")}>
+                    <img className="brand-mark" src="/icon.svg" alt="" />
+                    <strong>ASPEn</strong>
+                  </button>
+                  <div className="header-section">
+                    {tabs.find((t) => t.id === tab)?.label}
+                  </div>
+                  <span className="header-project">{run.project.title}</span>
+                  <div className="header-controls">
+                    {hints.mode === "controller" && <MenuHints />}
+                    <span
+                      className={`connection-badge ${connected ? "online" : ""}`}
+                    >
+                      {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
+                      <span>
+                        {connected ? "Local workspace" : "Connecting"}
+                      </span>
+                    </span>
+                    <button
+                      className="icon-button"
+                      onClick={() => setSettings(true)}
+                      aria-label="Settings"
+                    >
+                      <Settings size={20} />
+                    </button>
+                  </div>
+                </header>
+                <main className="panel-main">{panel()}</main>
+              </>
+            )}
+            <nav
+              className="bottom-nav"
+              aria-label="Project views"
+              inert={!!overlay}
+            >
+              <button
+                type="button"
+                className="tab-step"
+                aria-label="Previous project view"
+                onClick={() => switchTab(-1)}
+              >
+                <kbd>{hints.previousTab}</kbd>
+              </button>
+              {tabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  className={tab === id ? "active" : ""}
+                  aria-current={tab === id ? "page" : undefined}
+                  onClick={() => setTab(id)}
+                >
+                  <Icon size={19} />
+                  <span>{label}</span>
+                  {id === "risks" && activeEvent && <i className="nav-badge" />}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="tab-step"
+                aria-label="Next project view"
+                onClick={() => switchTab(1)}
+              >
+                <kbd>{hints.nextTab}</kbd>
+              </button>
+            </nav>
+            {activeEvent && !showDecision && (
+              <button
+                className="pending-event-button"
+                inert={!!overlay}
+                data-controller-start=""
+                onClick={() => setShowDecision(true)}
+              >
+                <AlertTriangle size={17} />
+                Decision required: {activeEvent.title}
+              </button>
+            )}
+          </>
+        ) : view === "import" ? (
+          <>
+            <SimpleHeader
+              onHome={() => setView("library")}
+              title={edit ? "Case editor" : "Import a project"}
+            />
+            <main className="panel-main">
+              <ImportProject
+                initial={edit}
+                onCancel={() => setView("library")}
+                onDraft={async (draft) => {
+                  await saveImport({ owner, draft });
+                }}
+                onSave={async (project) => {
+                  await saveCase({ owner, document: project });
+                  setView("library");
+                }}
+              />
+            </main>
+          </>
+        ) : (
+          <main className="library-page">
+            <div className="orbit" />
+            <header className="library-header">
+              <div className="brand">
+                <img className="brand-mark" src="/icon.svg" alt="" />
+                <strong>ASPEn</strong>
+                <span>Project simulator</span>
+              </div>
+              <div className="library-actions">
+                {!!records?.length && (
+                  <a href="#saved">
+                    <FolderOpen size={18} />
+                    Saved runs
+                  </a>
+                )}
+                <button
+                  aria-label="Import your project"
+                  onClick={() => {
+                    setEdit(undefined);
+                    setView("import");
+                  }}
+                >
+                  <Upload size={18} />
+                  Import<span> your project</span>
+                </button>
+                <button
+                  className="settings"
+                  onClick={() => setSettings(true)}
+                  aria-label="Local AI and settings"
+                >
+                  <Settings size={21} />
+                </button>
+              </div>
+            </header>
+            <div className="library-hero">
+              <p className="eyebrow">
+                <MapPin size={16} /> ASTER WORKS
+              </p>
+              <h1>Choose a project</h1>
+              <p>
+                Lead your team, manage the budget and make decisions as the
+                project unfolds.
+              </p>
+              {hints.mode === "controller" && <MenuHints canGoBack={false} />}
+            </div>
+            <section id="cases" className="case-library">
+              {!library || !records ? (
+                <Loading
+                  text={
+                    connected
+                      ? "Loading your workspace…"
+                      : "Connecting to local Convex…"
+                  }
+                />
+              ) : (
+                <div className="case-grid">
+                  {projects.map((project, i) => {
+                    const plan = baseline(project);
+                    return (
+                      <article key={project.id} className="case-card">
+                        <div className="case-art">
+                          <img src={projectArt(project.id)} alt="" />
+                          <span>
+                            {project.origin === "teaching"
+                              ? "Case " + String(i + 1).padStart(2, "0")
+                              : "Your project"}
+                          </span>
+                        </div>
+                        <div className="case-card-body">
+                          <span className="eyebrow">{project.sector}</span>
+                          <h3>{project.title}</h3>
+                          <p>
+                            {project.description ||
+                              "A project case reviewed by you."}
+                          </p>
+                          <div className="case-stats">
+                            <span>
+                              <CalendarDays size={17} />
+                              {plan.day} baseline days
+                            </span>
+                            <span>
+                              <Wallet size={17} />
+                              {money(project.budgetCents, project.currency)}
+                            </span>
+                          </div>
+                          <div className="case-card-actions">
+                            <button
+                              className="text-button"
+                              onClick={() => setInspect(project)}
+                            >
+                              <BookOpen size={15} />
+                              Review case
+                            </button>
+                            <button
+                              className="primary-button small"
+                              data-controller-start={i === 0 ? "" : undefined}
+                              onClick={() => prepareSetup(project)}
+                            >
+                              Begin
+                              <Play size={13} fill="currentColor" />
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+            {!!records?.length && (
+              <section id="saved" className="recent-runs">
+                <div className="library-section-heading">
+                  <div>
+                    <p className="eyebrow">YOUR SAVED PROGRESS</p>
+                    <h2>Resume a project</h2>
+                  </div>
+                </div>
+                {records.map((r) => {
+                  const state = r.state as RunState;
                   return (
-                    <article key={project.id} className="case-card">
-                      <div className="case-art">
-                        <img src={projectArt(project.id)} alt="" />
+                    <button
+                      className="recent-run"
+                      key={r._id}
+                      onClick={() => activate(r._id)}
+                    >
+                      <img src={projectArt(state.project.id)} alt="" />
+                      <div>
+                        <strong>{r.title}</strong>
                         <span>
-                          {project.origin === "teaching"
-                            ? "Case " + String(i + 1).padStart(2, "0")
-                            : "Your project"}
+                          {formatDate(state.startDate)} · Seed {state.seed} ·{" "}
+                          {state.status === "completed"
+                            ? "Completed"
+                            : state.pendingEventId
+                              ? "Decision pending"
+                              : `Day ${state.day}`}
                         </span>
                       </div>
-                      <div className="case-card-body">
-                        <span className="eyebrow">{project.sector}</span>
-                        <h3>{project.title}</h3>
-                        <p>
-                          {project.description ||
-                            "A project case reviewed by you."}
-                        </p>
-                        <div className="case-stats">
-                          <span>
-                            <CalendarDays size={17} />
-                            {plan.day} baseline days
-                          </span>
-                          <span>
-                            <Wallet size={17} />
-                            {money(project.budgetCents, project.currency)}
-                          </span>
-                        </div>
-                        <div className="case-card-actions">
-                          <button
-                            className="text-button"
-                            onClick={() => setInspect(project)}
-                          >
-                            <BookOpen size={15} />
-                            Review case
-                          </button>
-                          <button
-                            className="primary-button small"
-                            onClick={() => prepareSetup(project)}
-                          >
-                            Begin
-                            <Play size={13} fill="currentColor" />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
+                      <span>
+                        {money(state.spentCents, state.project.currency)}
+                      </span>
+                      <Play size={17} />
+                    </button>
                   );
                 })}
-              </div>
+              </section>
             )}
-          </section>
-          {!!records?.length && (
-            <section id="saved" className="recent-runs">
-              <div className="library-section-heading">
-                <div>
-                  <p className="eyebrow">YOUR SAVED PROGRESS</p>
-                  <h2>Resume a project</h2>
-                </div>
-              </div>
-              {records.map((r) => {
-                const state = r.state as RunState;
-                return (
-                  <button
-                    className="recent-run"
-                    key={r._id}
-                    onClick={() => activate(r._id)}
-                  >
-                    <img src={projectArt(state.project.id)} alt="" />
-                    <div>
-                      <strong>{r.title}</strong>
-                      <span>
-                        {formatDate(state.startDate)} · Seed {state.seed} ·{" "}
-                        {state.status === "completed"
-                          ? "Completed"
-                          : state.pendingEventId
-                            ? "Decision pending"
-                            : `Day ${state.day}`}
-                      </span>
-                    </div>
-                    <span>
-                      {money(state.spentCents, state.project.currency)}
-                    </span>
-                    <Play size={17} />
-                  </button>
-                );
-              })}
-            </section>
-          )}
-          <footer className="library-footer">
-            <span>ASPEn · ECE Paris · P2027-1</span>
-            <span>Local-first project simulation</span>
-            <button className="text-button" onClick={() => setSettings(true)}>
-              About and asset credits
-            </button>
-          </footer>
-        </main>
-      )}
-      {setup && (
+            <footer className="library-footer">
+              <span>ASPEn · ECE Paris · P2027-1</span>
+              <span>Local-first project simulation</span>
+              <button className="text-button" onClick={() => setSettings(true)}>
+                About and asset credits
+              </button>
+            </footer>
+          </main>
+        )}
+      </div>
+      {overlay === "setup" && setup && (
         <Modal title="Prepare your run" onClose={() => setSetup(null)}>
           <div className="setup-case">
             <img src={projectArt(setup.id)} alt="" />
@@ -498,6 +647,7 @@ export function App({ connected }: { connected: boolean }) {
           </p>
           <button
             className="primary-button full"
+            data-controller-start=""
             disabled={busy || !connected}
             onClick={() =>
               void act(async () => {
@@ -517,7 +667,7 @@ export function App({ connected }: { connected: boolean }) {
           </button>
         </Modal>
       )}
-      {inspect && (
+      {overlay === "inspect" && inspect && (
         <Modal title="Project case" wide onClose={() => setInspect(null)}>
           <img className="case-banner" src={projectArt(inspect.id)} alt="" />
           <p className="eyebrow">{inspect.sector}</p>
@@ -592,7 +742,7 @@ export function App({ connected }: { connected: boolean }) {
           </div>
         </Modal>
       )}
-      {task && run && (
+      {overlay === "station" && task && run && (
         <Modal title="Project station" onClose={() => setTask(null)}>
           <p className="eyebrow">
             <MapPin size={13} />
@@ -632,6 +782,7 @@ export function App({ connected }: { connected: boolean }) {
           </p>
           <button
             className="primary-button full"
+            data-controller-start=""
             onClick={() => {
               setTask(null);
               setTab("calendar");
@@ -641,7 +792,7 @@ export function App({ connected }: { connected: boolean }) {
           </button>
         </Modal>
       )}
-      {activeEvent && showDecision && view === "play" && (
+      {overlay === "event" && activeEvent && (
         <Modal
           title="Project event"
           wide
@@ -661,9 +812,10 @@ export function App({ connected }: { connected: boolean }) {
           <p className="event-description">{activeEvent.description}</p>
           <p className="eyebrow">CHOOSE YOUR RESPONSE</p>
           <div className="decision-options">
-            {activeEvent.options.map((option) => (
+            {activeEvent.options.map((option, index) => (
               <button
                 key={option.id}
+                data-controller-start={index === 0 ? "" : undefined}
                 className={selectedOption === option.id ? "selected" : ""}
                 onClick={() => setSelectedOption(option.id)}
               >
@@ -703,7 +855,49 @@ export function App({ connected }: { connected: boolean }) {
           </div>
         </Modal>
       )}
-      {settings && (
+      {overlay === "pause" && (
+        <Modal title="Project menu" onClose={() => setPause(false)}>
+          <div className="project-menu">
+            <button
+              className="primary-button"
+              data-controller-start=""
+              onClick={() => setPause(false)}
+            >
+              <Play size={18} /> Resume
+            </button>
+            {activeEvent && (
+              <button
+                className="secondary-button"
+                onClick={() => {
+                  setPause(false);
+                  setShowDecision(true);
+                }}
+              >
+                <AlertTriangle size={18} /> Review pending decision
+              </button>
+            )}
+            <button className="secondary-button" onClick={openShipMap}>
+              <Map size={18} /> Station map
+            </button>
+            <button
+              className="secondary-button"
+              onClick={() => setSettings(true)}
+            >
+              <Settings size={18} /> Settings
+            </button>
+            <button
+              className="secondary-button"
+              onClick={() => {
+                setPause(false);
+                setView("library");
+              }}
+            >
+              <FolderOpen size={18} /> Project library
+            </button>
+          </div>
+        </Modal>
+      )}
+      {overlay === "settings" && (
         <SettingsPanel
           onClose={closeSettings}
           connected={connected}
@@ -727,6 +921,11 @@ export function App({ connected }: { connected: boolean }) {
         </div>
       )}
     </div>
+  );
+  return (
+    <NavigationHints.Provider value={hints}>
+      {interfaceContent}
+    </NavigationHints.Provider>
   );
 }
 

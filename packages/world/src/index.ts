@@ -1,14 +1,6 @@
 import { walkingSheet } from "./crew";
 import Phaser from "phaser";
 import { roomName } from "@aspen/core";
-import {
-  connectedControllers,
-  controllerInput,
-  defaultControllerSettings,
-  playControllerFeedback,
-  selectController,
-  type ControllerSettings,
-} from "./controller";
 import { Navigation, type Point } from "./navigation";
 import { shipRooms } from "./rooms";
 export { shipRooms };
@@ -23,10 +15,12 @@ export interface WorldHandle {
   setTasks: (tasks: WorldTask[]) => void;
   setPaused: (value: boolean) => void;
   setDirection: (x: number, y: number) => void;
+  setControllerDirection: (x: number, y: number) => void;
+  interact: () => boolean;
+  setStationHint: (hint: string) => void;
   locate: (room: string) => void;
   setZoom: (zoom: number) => void;
   setAudio: (enabled: boolean) => void;
-  setController: (settings: ControllerSettings) => void;
 }
 export function createShip(
   parent: HTMLElement,
@@ -38,9 +32,8 @@ export function createShip(
   let tasks: WorldTask[] = [],
     paused = false;
   let direction = { x: 0, y: 0 };
-  let controller = defaultControllerSettings;
-  let previousPad: Gamepad | undefined;
-  let interactHeld = false;
+  let controllerDirection = { x: 0, y: 0 };
+  let stationHint = "E";
   const pressed = new Set<string>();
   let audio = true;
   const steps = [1, 2, 3].map((i) => {
@@ -54,6 +47,11 @@ export function createShip(
     ["INPUT", "TEXTAREA", "SELECT"].includes(
       document.activeElement?.tagName || "",
     );
+  const interact = () => {
+    if (paused || !scene?.nearest) return false;
+    onInteract(scene.nearest);
+    return true;
+  };
   const keyDown = (event: KeyboardEvent) => {
     if (paused || typing()) return;
     if (
@@ -63,14 +61,13 @@ export function createShip(
     )
       event.preventDefault();
     pressed.add(event.code);
-    if (event.code === "KeyE" && !event.repeat && scene?.nearest)
-      onInteract(scene.nearest);
+    if (event.code === "KeyE" && !event.repeat) interact();
   };
   const keyUp = (event: KeyboardEvent) => pressed.delete(event.code);
   const clearKeys = () => {
     pressed.clear();
     direction = { x: 0, y: 0 };
-    previousPad = undefined;
+    controllerDirection = { x: 0, y: 0 };
   };
   window.addEventListener("keydown", keyDown);
   window.addEventListener("keyup", keyUp);
@@ -79,6 +76,8 @@ export function createShip(
     nav!: Navigation;
     player!: Phaser.GameObjects.Sprite;
     label!: Phaser.GameObjects.Container;
+    stationText!: Phaser.GameObjects.Text;
+    stationBubble!: Phaser.GameObjects.Graphics;
     shadow!: Phaser.GameObjects.Ellipse;
     facing = 0;
     path: Point[] = [];
@@ -121,20 +120,21 @@ export function createShip(
         .setDisplaySize(123, 164)
         .setOrigin(0.5, 0.97)
         .setDepth(10);
-      const prompt = this.add
-        .text(0, 0, "E  ·  Use station", {
+      this.stationText = this.add
+        .text(0, 0, "", {
           fontFamily: "Outfit, sans-serif",
           fontStyle: "bold",
           fontSize: "22px",
           color: "#fffdf1",
         })
         .setOrigin(0.5);
-      const bubble = this.add.graphics().fillStyle(0x0c142e);
-      const width = prompt.width + 38;
-      bubble.fillRoundedRect(-width / 2, -23, width, 46, 22);
-      bubble.fillTriangle(-10, 21, 10, 21, 0, 32);
+      this.stationBubble = this.add.graphics();
+      this.updateStationHint();
       this.label = this.add
-        .container(spawn.x, spawn.y - 213, [bubble, prompt])
+        .container(spawn.x, spawn.y - 213, [
+          this.stationBubble,
+          this.stationText,
+        ])
         .setDepth(12)
         .setVisible(false);
       this.cameras.main.setBounds(0, 0, 4608, 3072);
@@ -160,6 +160,16 @@ export function createShip(
       );
       this.renderTasks();
       onReady();
+    }
+    updateStationHint() {
+      if (!this.stationText) return;
+      this.stationText.setText(`${stationHint}  ·  Use station`);
+      const width = this.stationText.width + 38;
+      this.stationBubble
+        .clear()
+        .fillStyle(0x0c142e)
+        .fillRoundedRect(-width / 2, -23, width, 46, 22)
+        .fillTriangle(-10, 21, 10, 21, 0, 32);
     }
     renderTasks() {
       if (!this.player) return;
@@ -204,14 +214,8 @@ export function createShip(
       let dx = 0,
         dy = 0;
       let speed = 1;
-      let interact = false;
-      const active = !paused && !typing();
-      const pad =
-        active && controller.enabled && document.hasFocus()
-          ? selectController(connectedControllers(), controller.device)
-          : undefined;
       this.nearest = null;
-      if (active) {
+      if (!paused && !typing()) {
         dx =
           Number(pressed.has("KeyD") || pressed.has("ArrowRight")) -
           Number(pressed.has("KeyA") || pressed.has("ArrowLeft")) +
@@ -220,19 +224,10 @@ export function createShip(
           Number(pressed.has("KeyS") || pressed.has("ArrowDown")) -
           Number(pressed.has("KeyW") || pressed.has("ArrowUp")) +
           direction.y;
-        if (pad) {
-          const input = controllerInput(pad, controller);
-          if (!dx && !dy && (input.x || input.y)) {
-            dx = input.x;
-            dy = input.y;
-            speed = Math.hypot(dx, dy);
-          }
-          interact =
-            input.interact &&
-            !interactHeld &&
-            previousPad?.index === pad.index &&
-            previousPad.id === pad.id;
-          interactHeld = input.interact;
+        if (!dx && !dy && (controllerDirection.x || controllerDirection.y)) {
+          dx = controllerDirection.x;
+          dy = controllerDirection.y;
+          speed = Math.hypot(dx, dy);
         }
         if (dx || dy) this.path = [];
         else if (this.path.length) {
@@ -246,7 +241,6 @@ export function createShip(
           }
         }
       }
-      previousPad = pad;
       const length = Math.hypot(dx, dy);
       if (length) {
         const distance = Math.min(
@@ -303,10 +297,6 @@ export function createShip(
         if (close) this.nearest = marker.getData("task");
       }
       this.label.setVisible(Boolean(this.nearest));
-      if (pad && interact && this.nearest) {
-        void playControllerFeedback(controller, "station", pad);
-        onInteract(this.nearest);
-      }
     }
   }
   const game = new Phaser.Game({
@@ -350,6 +340,14 @@ export function createShip(
     setDirection(x, y) {
       direction = { x, y };
     },
+    setControllerDirection(x, y) {
+      controllerDirection = { x, y };
+    },
+    interact,
+    setStationHint(hint) {
+      stationHint = hint;
+      scene?.updateStationHint();
+    },
     locate(room) {
       const target = shipRooms.find((r) => r.name === roomName(room));
       if (target && scene?.nav)
@@ -360,10 +358,6 @@ export function createShip(
     },
     setAudio(value) {
       audio = value;
-    },
-    setController(settings) {
-      controller = settings;
-      previousPad = undefined;
     },
   };
 }

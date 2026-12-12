@@ -1,5 +1,53 @@
-import { useEffect, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { X, LoaderCircle } from "lucide-react";
+import { MenuHints, useControlHints } from "./ControlHints";
+import { defaultControl, focusControl, focusTargets } from "./navigationFocus";
+
+export function useDialogFocus(
+  ref: RefObject<HTMLElement | null>,
+  active = true,
+) {
+  const { mode } = useControlHints();
+  const modeAtOpen = useRef(mode);
+  modeAtOpen.current = mode;
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!active || !dialog) return;
+    const before = document.activeElement;
+    const start =
+      modeAtOpen.current === "controller" &&
+      defaultControl(dialog, focusTargets(dialog), true);
+    if (start) focusControl(start);
+    else dialog.focus({ preventScroll: true });
+    const trap = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const targets = focusTargets(dialog);
+      const position = targets.findIndex(
+        (element) => element === document.activeElement,
+      );
+      if (
+        position < 0 ||
+        (event.shiftKey ? position === 0 : position === targets.length - 1)
+      ) {
+        event.preventDefault();
+        const target = event.shiftKey ? targets.at(-1) : targets[0];
+        target?.focus();
+      }
+    };
+    dialog.addEventListener("keydown", trap);
+    return () => {
+      dialog.removeEventListener("keydown", trap);
+      queueMicrotask(() => {
+        if (
+          document.activeElement === document.body &&
+          before instanceof HTMLElement &&
+          before.isConnected
+        )
+          before.focus({ preventScroll: true });
+      });
+    };
+  }, [active, ref]);
+}
 
 export function Modal({
   title,
@@ -12,21 +60,8 @@ export function Modal({
   onClose?: () => void;
   wide?: boolean;
 }) {
-  useEffect(() => {
-    const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose?.();
-    };
-    document.addEventListener("keydown", close);
-    const before = document.activeElement as HTMLElement | null;
-    const dialog = document.querySelector(
-      '[role="dialog"]',
-    ) as HTMLElement | null;
-    dialog?.focus();
-    return () => {
-      document.removeEventListener("keydown", close);
-      before?.focus();
-    };
-  }, [onClose]);
+  const ref = useRef<HTMLElement>(null);
+  useDialogFocus(ref);
   return (
     <div
       className="modal-scrim"
@@ -35,6 +70,7 @@ export function Modal({
       }}
     >
       <section
+        ref={ref}
         className={`modal ${wide ? "wide" : ""}`}
         role="dialog"
         aria-modal="true"
@@ -54,6 +90,7 @@ export function Modal({
           )}
         </header>
         {children}
+        <MenuHints />
       </section>
     </div>
   );

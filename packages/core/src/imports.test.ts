@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { teachingCases } from "./cases";
+import { validateCase } from "./model";
 import {
   draftRows,
   durationDays,
@@ -74,7 +76,7 @@ describe("source draft normalization", () => {
             cost: "100",
             predecessors: "",
             resources: "",
-            room: "Admin",
+            room: "Planning",
           },
         ],
         {
@@ -88,4 +90,13 @@ describe("source draft normalization", () => {
       ),
     ).toThrow(/budget/);
   });
+});
+
+it("imports a former room identifier without changing the project schedule or cost", () => {
+  const saved = structuredClone(teachingCases[0]);
+  const legacy = JSON.parse(JSON.stringify(saved));
+  legacy.tasks[0].room = "Admin";
+  const imported = validateCase(legacy);
+  expect(imported.tasks[0].room).toBe("Planning");
+  expect(imported.tasks).toEqual(saved.tasks);
 });

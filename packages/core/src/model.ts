@@ -1,21 +1,39 @@
 import { z } from "zod";
 
 export const rooms = [
-  "Cafeteria",
-  "Admin",
-  "Storage",
-  "Electrical",
-  "MedBay",
-  "Security",
-  "Reactor",
-  "Upper Engine",
-  "Lower Engine",
-  "Weapons",
-  "O2",
-  "Navigation",
-  "Shields",
-  "Communications",
+  "Commons",
+  "Planning",
+  "Stores",
+  "Power",
+  "Clinic",
+  "Observatory",
+  "Energy Lab",
+  "Fabrication",
+  "Assembly",
+  "Materials",
+  "Garden",
+  "Mission Control",
+  "Protection Lab",
+  "Signals",
 ] as const;
+// Accept saved cases from before the original-art replacement.
+export const legacyRooms: Record<string, string> = {
+  Cafeteria: "Commons",
+  Admin: "Planning",
+  Storage: "Stores",
+  Electrical: "Power",
+  MedBay: "Clinic",
+  Security: "Observatory",
+  Reactor: "Energy Lab",
+  "Upper Engine": "Fabrication",
+  "Lower Engine": "Assembly",
+  Weapons: "Materials",
+  O2: "Garden",
+  Navigation: "Mission Control",
+  Shields: "Protection Lab",
+  Communications: "Signals",
+};
+export const roomName = (name: string) => legacyRooms[name] ?? name;
 const cents = z.number().int().min(0).max(1e12);
 export const taskSchema = z.object({
   id: z.string().trim().min(1).max(80),
@@ -24,7 +42,11 @@ export const taskSchema = z.object({
   costCents: cents,
   predecessors: z.array(z.string()).default([]),
   resources: z.array(z.string()).default([]),
-  room: z.enum(rooms).default("Admin"),
+  room: z.preprocess(
+    (value) =>
+      typeof value === "string" ? (legacyRooms[value] ?? value) : value,
+    z.enum(rooms).default("Planning"),
+  ),
   description: z.string().default(""),
   notBeforeDate: z.string().date().optional(),
 });

@@ -1,37 +1,29 @@
-# Asset sources and ownership
+# Asset provenance
 
-Among Us artwork, characters, maps, animation frames and audio are owned by Innersloth LLC. ASPEn is an unaffiliated educational prototype. Public archive availability does not transfer ownership of the original game art.
+## Aster Works artwork
 
-## Ship and character artwork
+The station exterior, overhead interior and project illustrations were generated with the built-in OpenAI image generation tool. The interior kept the geometry of the earlier ASPEn workshop. The original workshop was generated without game artwork as input.
 
-Files in `public/assets` were retrieved from the public [Infinity-DJ-Gaming/among-us-browser-game archive](https://github.com/Infinity-DJ-Gaming/among-us-browser-game/tree/8d338e03fad2d13535e4573645fd4c08b5631214) at commit `8d338e03fad2d13535e4573645fd4c08b5631214`:
+The crew were drawn in code in [crew.ts](packages/world/src/crew.ts). It builds portraits in six shell colors and a 12-frame walking sheet from the same vector parts. Phaser mirrors the side view when the player walks left.
 
-| Local file | Archive file |
+| Asset under `public/assets/` | Use |
 | --- | --- |
-| `skeld.png` | `assets-skeld.png` |
-| `navigation.json` | `assets-map.json` |
-| `crew-{cyan,red,lime,yellow}.png` | `assets-crew-{color}-idle.png` |
-| `crew-{cyan,red,lime,yellow}-walk.png` | `assets-crew-{color}-modern.png` |
+| `orbit.webp` | Station exterior for project selection |
+| `sensor.webp`, `migration.webp`, `lab.webp`, `plans.webp` | Teaching cases and custom projects |
+| `station.webp` | Overhead station interior, 1536 by 1024, rendered at 3× world scale |
+| `aster-layout.json` | Authored floor rectangles, room bounds and station coordinates |
+| `navigation.json` | Walkability grid generated from that layout |
 
-The archive attributes the underlying game art to Innersloth and extracted assets to [itsssskye/amongus-assets](https://github.com/itsssskye/amongus-assets). The walk sheets contain an idle cell and twelve original walking-art frames in 96 by 112 pixel cells. The archive's recommended 24 FPS is a presentation recommendation, not proof of native Unity clip timing.
+The [generation prompts](docs%20and%20research/aster-art-prompts.md) document the images and original workshop reference. Generation does not establish legal clearance or exclusive rights.
 
-The navigation mask is a browser reconstruction supplied by that archive. It is not original native collision geometry. ASPEn's navigation and rendering code is implemented in this repository; no claim of exact physics parity follows from use of the original artwork.
+## Audio and navigation
 
-## Audio
+All shipped WAV files are synthesized by `node scripts/generate-world-assets.mjs`. Selection and completion sounds use decaying sine tones, footsteps use short mechanical pulses, and workshop ambience uses an eight-second harmonic hum. No sampled game recordings remain. The script also rebuilds navigation from `aster-layout.json`.
 
-Original game clips were retrieved from [itsssskye/amongus-assets](https://github.com/itsssskye/amongus-assets/tree/17fd05308dac23f89a82c3e92b433da603cc7267/Assets/AudioClip), commit `17fd05308dac23f89a82c3e92b433da603cc7267`:
-
-- `AMB_Cafeteria.ogg`
-- `FootstepMetal01.wav`, `FootstepMetal02.wav`, `FootstepMetal03.wav`
-- `UI_Select.wav`
-- `taskcomplete.wav`
-
-Playback cadence and volume are application settings, not independently verified original game parameters. Audio can be disabled in the local workspace settings.
+The former map, crew sprites, walk sheets, audio recordings and traced navigation mask have been removed from the current tree. Existing saved room identifiers are accepted through an alias table; visible station names use Aster Works terminology.
 
 ## Fonts and interface symbols
 
-Barlow and Barlow Condensed are locally cached from Google Fonts. Their [upstream license](https://github.com/google/fonts/blob/main/ofl/barlow/OFL.txt) and [Barlow Condensed license](https://github.com/google/fonts/blob/main/ofl/barlowcondensed/OFL.txt) are SIL Open Font License 1.1. Lucide symbols use the library's ISC license. The small ASPEn favicon is repository-authored SVG.
+Outfit and DM Sans are locally hosted variable fonts from Fontsource. The SIL Open Font License 1.1 accompanies [Outfit](public/fonts/outfit-LICENSE.txt) and [DM Sans](public/fonts/dm-sans-LICENSE.txt). Lucide symbols use the library's ISC license. The ASPEn favicon is repository-authored SVG.
 
-## Distribution
-
-Consult [Innersloth's published content policy](https://www.innersloth.com/fan-creation-policy/) before distributing original game artwork. The current implementation is a local educational build, without a published Site or claim of endorsement.
+This replacement changes the current tree. Older Git commits may still contain the removed assets.

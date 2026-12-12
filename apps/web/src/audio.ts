@@ -16,7 +16,7 @@ export function playSound(name: "select" | "complete") {
 }
 export function shipAmbience(active: boolean) {
   if (!ambience) {
-    ambience = new Audio("/assets/audio/cafeteria.ogg");
+    ambience = new Audio("/assets/audio/workshop.wav");
     ambience.loop = true;
     ambience.volume = 0.06;
   }

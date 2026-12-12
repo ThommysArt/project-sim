@@ -4,6 +4,7 @@ import { seededValue } from "../../packages/core/src/engine";
 type ControllerTestState = {
   axes: number[];
   buttons: number[];
+  tap: number | null;
   vibration: GamepadEffectParameters[];
 };
 
@@ -18,32 +19,37 @@ async function addController(page: Page) {
     const state = (window.testController = {
       axes: [0, 0, 0, 0],
       buttons: [],
+      tap: null as number | null,
       vibration: [],
     });
     Object.defineProperty(navigator, "getGamepads", {
-      value: () => [
-        {
-          id: "DualSense Wireless Controller",
-          index: 0,
-          connected: true,
-          mapping: "standard",
-          axes: state.axes,
-          buttons: Array.from({ length: 17 }, (_, index) => ({
-            pressed: state.buttons.includes(index),
-            value: Number(state.buttons.includes(index)),
-          })),
-          vibrationActuator: {
-            effects: ["dual-rumble"],
-            playEffect: (
-              _effect: string,
-              parameters: GamepadEffectParameters,
-            ) => {
-              state.vibration.push(parameters);
-              return Promise.resolve("complete");
+      value: () => {
+        const pressed = state.tap === null ? state.buttons : [state.tap];
+        state.tap = null;
+        return [
+          {
+            id: "DualSense Wireless Controller",
+            index: 0,
+            connected: true,
+            mapping: "standard",
+            axes: state.axes,
+            buttons: Array.from({ length: 17 }, (_, index) => ({
+              pressed: pressed.includes(index),
+              value: Number(pressed.includes(index)),
+            })),
+            vibrationActuator: {
+              effects: ["dual-rumble"],
+              playEffect: (
+                _effect: string,
+                parameters: GamepadEffectParameters,
+              ) => {
+                state.vibration.push(parameters);
+                return Promise.resolve("complete");
+              },
             },
           },
-        },
-      ],
+        ];
+      },
     });
   });
   const press = (...buttons: number[]) =>
@@ -54,10 +60,19 @@ async function addController(page: Page) {
         requestAnimationFrame(() => requestAnimationFrame(() => done())),
       );
     }, buttons);
-  const tap = async (button: number) => {
-    await press(button);
-    await press();
-  };
+  const tap = (button: number) =>
+    page.evaluate(async (button) => {
+      // One sampled frame keeps a tap from becoming a repeat on a slow renderer.
+      window.testController.tap = button;
+      await new Promise<void>((done) => {
+        const settle = () => {
+          if (window.testController.tap === null)
+            requestAnimationFrame(() => done());
+          else requestAnimationFrame(settle);
+        };
+        requestAnimationFrame(settle);
+      });
+    }, button);
   const pulses = () =>
     page.evaluate(() =>
       window.testController.vibration.map((pulse) => pulse.duration),

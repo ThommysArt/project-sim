@@ -1,93 +1,8 @@
 import Phaser from "phaser";
 import { roomName } from "@aspen/core";
 import { Navigation, type Point } from "./navigation";
-
-export const shipRooms = [
-  {
-    name: "Commons",
-    x: 675,
-    y: 540,
-    box: [225, 165, 900, 540],
-  },
-  {
-    name: "Planning",
-    x: 1785,
-    y: 540,
-    box: [1335, 165, 900, 540],
-  },
-  {
-    name: "Stores",
-    x: 2835,
-    y: 540,
-    box: [2385, 165, 900, 540],
-  },
-  {
-    name: "Power",
-    x: 3930,
-    y: 540,
-    box: [3480, 165, 900, 540],
-  },
-  {
-    name: "Clinic",
-    x: 675,
-    y: 1230,
-    box: [225, 915, 900, 540],
-  },
-  {
-    name: "Observatory",
-    x: 1785,
-    y: 1230,
-    box: [1335, 915, 900, 540],
-  },
-  {
-    name: "Energy Lab",
-    x: 2835,
-    y: 1230,
-    box: [2385, 915, 900, 540],
-  },
-  {
-    name: "Fabrication",
-    x: 3930,
-    y: 1230,
-    box: [3480, 915, 900, 540],
-  },
-  {
-    name: "Assembly",
-    x: 675,
-    y: 1950,
-    box: [225, 1620, 900, 540],
-  },
-  {
-    name: "Materials",
-    x: 1785,
-    y: 1950,
-    box: [1335, 1620, 900, 540],
-  },
-  {
-    name: "Garden",
-    x: 2835,
-    y: 1950,
-    box: [2385, 1620, 900, 540],
-  },
-  {
-    name: "Mission Control",
-    x: 3930,
-    y: 1950,
-    box: [3480, 1620, 900, 540],
-  },
-  {
-    name: "Protection Lab",
-    x: 675,
-    y: 2700,
-    box: [225, 2340, 900, 540],
-  },
-  {
-    name: "Signals",
-    x: 1785,
-    y: 2700,
-    box: [1335, 2340, 900, 540],
-  },
-];
+import { shipRooms } from "./rooms";
+export { shipRooms };
 export interface WorldTask {
   id: string;
   room: string;
@@ -149,8 +64,9 @@ export function createShip(
   class ShipScene extends Phaser.Scene {
     nav!: Navigation;
     player!: Phaser.GameObjects.Sprite;
-    label!: Phaser.GameObjects.Text;
-    legs: Phaser.GameObjects.Image[] = [];
+    label!: Phaser.GameObjects.Container;
+    shadow!: Phaser.GameObjects.Ellipse;
+    facing = 0;
     path: Point[] = [];
     markers: Phaser.GameObjects.Container[] = [];
     room = "";
@@ -161,77 +77,54 @@ export function createShip(
       scene = this;
     }
     preload() {
-      this.load.image("ship", "/assets/aster-works.png");
+      this.load.image("ship", "/assets/station.webp");
       this.load.json("nav", "/assets/navigation.json");
-      for (const color of ["cyan", "red", "yellow", "lime"])
-        this.load.image(color, `/assets/robot-${color}.png`);
+      this.load.spritesheet("engineer", "/assets/engineer.png", {
+        frameWidth: 192,
+        frameHeight: 256,
+      });
     }
     create() {
       this.nav = new Navigation(this.cache.json.get("nav"));
       this.add.image(0, 0, "ship").setOrigin(0).setScale(3);
-      for (const room of shipRooms) {
-        this.add
-          .text(room.x, room.y + 90, room.name.toUpperCase(), {
-            fontFamily: "Arial",
-            fontSize: "22px",
-            color: "#32454a",
-            backgroundColor: "#e1d3b8",
-            padding: { x: 10, y: 5 },
-          })
-          .setOrigin(0.5)
-          .setAlpha(0.8);
+      for (const start of [0, 4, 8]) {
+        this.anims.create({
+          key: `walk-${start}`,
+          frames: this.anims.generateFrameNumbers("engineer", {
+            start,
+            end: start + 3,
+          }),
+          frameRate: 8,
+          repeat: -1,
+        });
       }
       const spawn = this.nav.point(this.nav.nearest({ x: 675, y: 540 }));
+      this.shadow = this.add
+        .ellipse(spawn.x, spawn.y, 105, 30, 0x502e20, 0.28)
+        .setDepth(9);
       this.player = this.add
-        .sprite(spawn.x, spawn.y, "cyan", 0)
-        .setDisplaySize(88, 160)
-        .setOrigin(0.5, 0.98)
+        .sprite(spawn.x, spawn.y, "engineer", 1)
+        .setDisplaySize(132, 176)
+        .setOrigin(0.5, 0.97)
         .setDepth(10);
-      // Split the generated robot at the apron hem to articulate its legs.
-      const source = this.textures
-        .get("cyan")
-        .getSourceImage() as HTMLImageElement;
-      const seam = 232;
-      this.player.setCrop(0, 0, source.width, seam);
-      for (let side = 0; side < 2; side++) {
-        const half = Math.floor(source.width / 2);
-        const texture = this.textures.createCanvas(
-          `robot-leg-${side}`,
-          half,
-          source.height - seam,
-        )!;
-        texture.context.drawImage(
-          source,
-          side * half,
-          seam,
-          half,
-          source.height - seam,
-          0,
-          0,
-          half,
-          source.height - seam,
-        );
-        texture.refresh();
-        this.legs.push(
-          this.add
-            .image(spawn.x, spawn.y, `robot-leg-${side}`)
-            .setOrigin(0.5, 0)
-            .setDisplaySize(44, 44)
-            .setDepth(9.5),
-        );
-      }
-      this.label = this.add
-        .text(spawn.x, spawn.y - 185, "You", {
-          fontFamily: "Arial",
-          fontSize: "25px",
-          color: "#ffffff",
-          stroke: "#111421",
-          strokeThickness: 5,
+      const prompt = this.add
+        .text(0, 0, "E  ·  Use station", {
+          fontFamily: "Outfit, sans-serif",
+          fontStyle: "bold",
+          fontSize: "22px",
+          color: "#fffdf1",
         })
-        .setOrigin(0.5)
-        .setDepth(12);
+        .setOrigin(0.5);
+      const bubble = this.add.graphics().fillStyle(0x123747);
+      const width = prompt.width + 38;
+      bubble.fillRoundedRect(-width / 2, -23, width, 46, 22);
+      bubble.fillTriangle(-10, 21, 10, 21, 0, 32);
+      this.label = this.add
+        .container(spawn.x, spawn.y - 213, [bubble, prompt])
+        .setDepth(12)
+        .setVisible(false);
       this.cameras.main.setBounds(0, 0, 4608, 3072);
-      this.cameras.main.setZoom(this.scale.width > 1000 ? 0.7 : 0.55);
+      this.cameras.main.setZoom(this.scale.width > 1000 ? 0.63 : 0.55);
       this.cameras.main.startFollow(this.player, true, 0.16, 0.16);
       this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
         if (paused) return;
@@ -266,15 +159,14 @@ export function createShip(
         if (!room) continue;
         const nearest = this.nav.point(this.nav.nearest(room));
         const ring = this.add
-          .circle(0, 0, 33, 0x0c1018, 0.65)
-          .setStrokeStyle(3, 0xffe866);
+          .circle(0, 0, 32, 0xffcb54)
+          .setStrokeStyle(5, 0xfff9e3);
         const mark = this.add
-          .text(0, -4, "!", {
-            fontFamily: "Arial Black",
-            fontSize: "48px",
-            color: "#ffe866",
-            stroke: "#111111",
-            strokeThickness: 4,
+          .text(0, -2, "!", {
+            fontFamily: "Outfit, sans-serif",
+            fontSize: "47px",
+            fontStyle: "bold",
+            color: "#11394b",
           })
           .setOrigin(0.5);
         const marker = this.add
@@ -332,36 +224,25 @@ export function createShip(
           (dy / length) * distance,
         );
         this.player.setPosition(next.x, next.y);
-        if (Math.abs(dx) > 0.1) this.player.setFlipX(dx < 0);
+
         if (Math.hypot(next.x - before.x, next.y - before.y) > 0.1) {
           walking = true;
-          this.player.setAngle(Math.sin(this.clock / 85) * 1.5);
-          this.player.setDisplaySize(88, 160 + Math.sin(this.clock / 42) * 3);
+          this.facing = Math.abs(dx) > Math.abs(dy) ? 4 : dy < 0 ? 8 : 0;
+          this.player.setFlipX(this.facing === 4 && dx < 0);
+          this.player.play(`walk-${this.facing}`, true);
           if (audio && this.clock - lastStep > 260) {
             lastStep = this.clock;
             const sound = steps[stepIndex++ % steps.length];
             sound.currentTime = 0;
             void sound.play().catch(() => {});
           }
-        } else {
-          this.player.setAngle(0).setDisplaySize(88, 160);
         }
-      } else {
-        this.player.setAngle(0).setDisplaySize(88, 160);
       }
-      const stride = walking ? Math.sin(this.clock / 85) : 0;
-      this.legs.forEach((leg, side) => {
-        const sign = side === 0 ? -1 : 1;
-        const facing = this.player.flipX ? -1 : 1;
-        leg
-          .setPosition(
-            this.player.x + sign * facing * 22,
-            this.player.y - 41 - Math.max(0, stride * sign) * 8,
-          )
-          .setFlipX(this.player.flipX)
-          .setAngle(stride * sign * facing * 12);
-      });
-      this.label.setPosition(this.player.x, this.player.y - 185);
+      if (!walking && (!this.path.length || paused)) {
+        this.player.stop().setFrame(this.facing + 1);
+      }
+      this.shadow.setPosition(this.player.x, this.player.y);
+      this.label.setPosition(this.player.x, this.player.y - 213);
       const room =
         shipRooms.find(
           (r) =>
@@ -382,8 +263,10 @@ export function createShip(
             marker.x,
             marker.y,
           ) < 155;
+        marker.setVisible(!close);
         if (close) this.nearest = marker.getData("task");
       }
+      this.label.setVisible(Boolean(this.nearest));
     }
   }
   const game = new Phaser.Game({

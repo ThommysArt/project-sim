@@ -9,10 +9,13 @@ import {
   ArrowRight,
   LocateFixed,
   ClipboardList,
+  MapPin,
+  ChevronUp,
   Home,
 } from "lucide-react";
 import { type RunState, type Task, money, workingDate } from "@aspen/core";
 import { roomName } from "@aspen/core";
+import { shipRooms } from "../../../packages/world/src/rooms";
 import type { WorldHandle } from "@aspen/world";
 import { formatDate } from "./ui";
 import { audioEnabled, shipAmbience } from "./audio";
@@ -40,7 +43,7 @@ export function Ship({
   const [room, setRoom] = useState("Commons"),
     [ready, setReady] = useState(false),
     [map, setMap] = useState(false),
-    [showTasks, setShowTasks] = useState(true);
+    [showTasks, setShowTasks] = useState(() => window.innerWidth > 760);
   useEffect(() => {
     let disposed = false;
     import("@aspen/world").then(({ createShip }) => {
@@ -109,7 +112,8 @@ export function Ship({
       {!ready && <div className="ship-loading">Boarding Aster Works…</div>}
       <div className="ship-top">
         <div className="progress-shell">
-          <span>PROJECT PROGRESS</span>
+          <img src="/assets/team-0.webp" alt="" />
+          <span>Project progress</span>
           <div className="progress-track">
             <i
               style={{
@@ -122,7 +126,11 @@ export function Ship({
           </b>
         </div>
         <div className="ship-round-controls">
-          <button onClick={() => setMap(true)} aria-label="Ship map">
+          <button
+            onClick={() => setMap(true)}
+            aria-label="Station map"
+            title="Station map"
+          >
             <Map />
           </button>
           <button onClick={onSettings} aria-label="Settings">
@@ -136,10 +144,12 @@ export function Ship({
       <aside className={`ship-tasks ${showTasks ? "" : "collapsed"}`}>
         <button
           className="task-heading"
+          aria-expanded={showTasks}
           onClick={() => setShowTasks(!showTasks)}
         >
           <ClipboardList size={20} />
           <span>{run.project.title}</span>
+          <ChevronUp size={18} />
         </button>
         {showTasks && (
           <>
@@ -178,7 +188,10 @@ export function Ship({
         <span>Use station</span>
         <span className="click-tip">Click the floor to walk</span>
       </div>
-      <div className="ship-room">{room}</div>
+      <div className="ship-room">
+        <MapPin size={18} />
+        {room}
+      </div>
       <div className="ship-use">
         <span>Advance project time</span>
         <button onClick={onCalendar} className="use-button">
@@ -216,15 +229,29 @@ export function Ship({
         <div className="ship-map-overlay">
           <header>
             <h2>Aster Works</h2>
-            <button className="game-button" onClick={() => setMap(false)}>
+            <button className="secondary-button" onClick={() => setMap(false)}>
               Close map
             </button>
           </header>
           <div className="map-image-wrap">
-            <img
-              src="/assets/aster-works.png"
-              alt="Full layout of Aster Works"
-            />
+            <div className="map-plan">
+              <img
+                src="/assets/station.webp"
+                alt="Full layout of Aster Works"
+              />
+              {shipRooms.map((station) => (
+                <span
+                  key={station.name}
+                  className={room === station.name ? "here" : ""}
+                  style={{
+                    left: (station.x / 4608) * 100 + "%",
+                    top: (station.y / 3072) * 100 + "%",
+                  }}
+                >
+                  {station.name}
+                </span>
+              ))}
+            </div>
             <div className="map-room-buttons">
               {run.project.tasks
                 .filter((t) => run.activities[t.id].status !== "done")

@@ -22,8 +22,16 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   });
   await expect(page.locator(".ship-canvas canvas")).toBeVisible();
   await page.screenshot({ path: "/tmp/aspen-ship.png" });
+  await page.getByRole("button", { name: "Station map" }).click();
+  await expect(page.locator(".map-plan .here")).toHaveText("Commons");
+  await expect(page.locator(".map-plan img")).toHaveJSProperty(
+    "complete",
+    true,
+  );
+  await page.getByRole("button", { name: "Close map" }).click();
+  // Clinic is directly south of Commons on the existing Aster Works grid.
   await page.keyboard.down("s");
-  await expect(page.locator(".ship-room")).toHaveText("Stores", {
+  await expect(page.locator(".ship-room")).toHaveText("Clinic", {
     timeout: 15000,
   });
   await page.keyboard.up("s");

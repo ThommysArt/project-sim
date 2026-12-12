@@ -61,7 +61,7 @@ The early XtremeDistil classifier missed two of six basic labels and is not used
 | --- | --- |
 | `apps/web` | React interface, calendar, imports, reports and game overlays |
 | `packages/core` | Shared schemas, reviewed cases, deterministic simulation, import normalization |
-| `packages/world` | Phaser rendering, animation, movement and ship navigation |
+| `packages/world` | Phaser rendering, animation, movement and campus navigation |
 | `convex` | Persistent cases/runs/imports and server-authoritative simulation mutations |
 | `services/inference` | Local file parsing, OCR, specialist model inference and HTTP API |
 | `tests` | Browser and backend integration checks, isolated evaluation fixtures |
@@ -79,7 +79,7 @@ The backend and browser checks require the local services to be running. Automat
 
 ## World artwork and movement
 
-Aster Works is an original orbital workshop with sixteen rooms, fourteen project stations and four generated workshop robots. Movement supports keyboard, touch, click routes, camera follow and station interactions. Navigation follows authored floor rectangles aligned with the new map. Robot legs animate procedurally. All audio is synthesized locally from source in `scripts/generate-world-assets.mjs`.
+Aster Works is an illustrated coastal engineering campus with sixteen rooms and fourteen project stations. Movement supports keyboard, touch, click routes, camera follow and station interactions. Navigation follows authored floor rectangles aligned with the new map. The engineer has hand-drawn-style front, side and rear walking cycles. All audio is synthesized locally from source in `scripts/generate-world-assets.mjs`.
 
 Run `node scripts/generate-world-assets.mjs` to rebuild collision data and WAV files. Existing project files using former room identifiers remain importable through aliases. Asset provenance and generation prompts are recorded in [ASSET_CREDITS.md](ASSET_CREDITS.md).
 

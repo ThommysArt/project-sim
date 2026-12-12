@@ -2,18 +2,19 @@
 
 ## Aster Works artwork
 
-The map and four workshop robots were generated for ASPEn on 25 November 2026 with the built-in OpenAI image generation tool. No former game assets were supplied as reference images. The map uses a new rectangular workshop layout; the robots have separate monitor heads, articulated limbs, tool aprons and boots.
+The coastal campus and characters were generated for ASPEn with the built-in OpenAI image generation tool. The new interior uses the November 2026 Aster Works illustration as its layout reference. The original workshop was generated without game artwork as input.
 
-| Asset | Use |
+| Asset under `public/assets/` | Use |
 | --- | --- |
-| `public/assets/aster-works.png` | Original 1536 by 1024 overhead workshop, rendered at 3× world scale |
-| `public/assets/robot-{cyan,red,yellow,lime}.png` | Four transparent robot cutouts, extracted from the generated sheet and resized to 320px tall |
-| `public/assets/aster-layout.json` | Authored floor rectangles, room bounds and station coordinates |
-| `public/assets/navigation.json` | Walkability grid generated from that layout |
+| `coast.webp` | Campus view for project selection |
+| `sensor.webp`, `migration.webp`, `lab.webp`, `plans.webp` | Teaching cases and custom projects |
+| `station.webp` | Overhead campus interior, 1536 by 1024, rendered at 3× world scale |
+| `engineer.png` | Twelve transparent walking frames in three rows of four. Left-facing frames mirror the right-facing row. |
+| `team-0.webp` through `team-5.webp` | Player portrait and five resource portraits |
+| `aster-layout.json` | Authored floor rectangles, room bounds and station coordinates |
+| `navigation.json` | Walkability grid generated from that layout |
 
-The sprite filenames retain color keys for application compatibility. Visible robot colors are teal, coral, ochre and sage. Robot movement articulates the legs cut from the generated artwork and adds a small body sway. No extracted animation frames are used.
-
-Final generation prompts and the transparency edit are recorded in [the art prompts](docs%20and%20research/aster-art-prompts.md). The generated images are new project artwork, not a legal clearance or a claim that AI output has exclusive copyright protection.
+The [generation prompts](docs%20and%20research/aster-art-prompts.md) document the images and original workshop reference. Generation does not establish legal clearance or exclusive rights.
 
 ## Audio and navigation
 
@@ -23,6 +24,6 @@ The former map, crew sprites, walk sheets, audio recordings and traced navigatio
 
 ## Fonts and interface symbols
 
-Barlow and Barlow Condensed are locally cached from Google Fonts. Their [upstream license](https://github.com/google/fonts/blob/main/ofl/barlow/OFL.txt) and [Barlow Condensed license](https://github.com/google/fonts/blob/main/ofl/barlowcondensed/OFL.txt) are SIL Open Font License 1.1. Lucide symbols use the library's ISC license. The ASPEn favicon is repository-authored SVG.
+Outfit and DM Sans are locally hosted variable fonts from Fontsource. The SIL Open Font License 1.1 accompanies [Outfit](public/fonts/outfit-LICENSE.txt) and [DM Sans](public/fonts/dm-sans-LICENSE.txt). Lucide symbols use the library's ISC license. The ASPEn favicon is repository-authored SVG.
 
 This replacement changes the current tree. Older Git commits may still contain the removed assets.

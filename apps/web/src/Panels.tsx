@@ -168,7 +168,7 @@ export function Resources({ run }: { run: RunState }) {
                   <td>
                     <img
                       className="resource-crew"
-                      src={`/assets/robot-${["cyan", "red", "lime", "yellow"][run.project.resources.indexOf(r) % 4]}.png`}
+                      src={`/assets/team-${1 + (run.project.resources.indexOf(r) % 5)}.webp`}
                       alt=""
                     />
                     <strong>{r.name}</strong>
@@ -581,7 +581,7 @@ export function Reports({
                   x="55"
                   y={275 - p * 220}
                   textAnchor="end"
-                  fill="#9ba9ba"
+                  fill="#526971"
                   fontSize="12"
                 >
                   {Math.round((maxCost * p) / 100)}
@@ -592,21 +592,21 @@ export function Reports({
           <polyline
             points={line(plan)}
             fill="none"
-            stroke="#8c9aaa"
+            stroke="#8097a4"
             strokeWidth="2"
             strokeDasharray="7 5"
           />
           <polyline
             points={line(run)}
             fill="none"
-            stroke="#49f3ae"
+            stroke="#00786b"
             strokeWidth="3"
           />
           {compared && (
             <polyline
               points={line(compared)}
               fill="none"
-              stroke="#d9b1ff"
+              stroke="#9054ab"
               strokeWidth="3"
             />
           )}
@@ -616,7 +616,7 @@ export function Reports({
               x={65 + p * 830}
               y="300"
               textAnchor="middle"
-              fill="#9ba9ba"
+              fill="#526971"
               fontSize="12"
             >
               D{Math.round(maxDay * p)}
@@ -628,7 +628,7 @@ export function Reports({
               cx={65 + (p.day / maxDay) * 830}
               cy={270 - (p.spentCents / maxCost) * 220}
               r={hover === i ? 6 : 4}
-              fill="#49f3ae"
+              fill="#00786b"
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
             >
@@ -640,16 +640,16 @@ export function Reports({
         </svg>
         <div className="chart-legend">
           <span>
-            <i style={{ background: "#8c9aaa" }} />
+            <i style={{ background: "#8097a4" }} />
             Baseline
           </span>
           <span>
-            <i style={{ background: "#49f3ae" }} />
+            <i style={{ background: "#00786b" }} />
             This run
           </span>
           {compared && (
             <span>
-              <i style={{ background: "#d9b1ff" }} />
+              <i style={{ background: "#9054ab" }} />
               Selected replay
             </span>
           )}

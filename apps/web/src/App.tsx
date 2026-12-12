@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import {
-  Rocket,
+  Compass,
   CalendarDays,
   ClipboardList,
   Users,
@@ -42,7 +42,7 @@ import { audioEnabled, setAudioEnabled, playSound } from "./audio";
 import { Calendar } from "./Calendar";
 import { Activities, Resources, Budget, Risks, Reports } from "./Panels";
 import { ImportProject } from "./ImportProject";
-import { Modal, Loading, today, download, formatDate } from "./ui";
+import { Modal, projectArt, Loading, today, download, formatDate } from "./ui";
 
 type Tab =
   | "ship"
@@ -52,8 +52,8 @@ type Tab =
   | "budget"
   | "risks"
   | "reports";
-const tabs: { id: Tab; label: string; icon: typeof Rocket }[] = [
-  { id: "ship", label: "Aster Works", icon: Rocket },
+const tabs: { id: Tab; label: string; icon: typeof Compass }[] = [
+  { id: "ship", label: "Aster Works", icon: Compass },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "activities", label: "Activities", icon: ClipboardList },
   { id: "resources", label: "Resources", icon: Users },
@@ -214,9 +214,7 @@ export function App({ connected }: { connected: boolean }) {
             <>
               <header className="app-header">
                 <button className="brand" onClick={() => setView("library")}>
-                  <span className="brand-mark">
-                    <Rocket size={21} />
-                  </span>
+                  <img className="brand-mark" src="/icon.svg" alt="" />
                   <strong>ASPEn</strong>
                 </button>
                 <div className="header-section">
@@ -286,191 +284,163 @@ export function App({ connected }: { connected: boolean }) {
           </main>
         </>
       ) : (
-        <>
-          <SimpleHeader
-            onHome={() => setView("library")}
-            title="Project simulator"
-            actions={
+        <main className="library-page">
+          <div className="coast" />
+          <header className="library-header">
+            <div className="brand">
+              <img className="brand-mark" src="/icon.svg" alt="" />
+              <strong>ASPEn</strong>
+              <span>Project simulator</span>
+            </div>
+            <div className="library-actions">
+              {!!records?.length && (
+                <a href="#saved">
+                  <FolderOpen size={18} />
+                  Saved runs
+                </a>
+              )}
               <button
-                className="icon-button"
+                aria-label="Import your project"
+                onClick={() => {
+                  setEdit(undefined);
+                  setView("import");
+                }}
+              >
+                <Upload size={18} />
+                Import<span> your project</span>
+              </button>
+              <button
+                className="settings"
                 onClick={() => setSettings(true)}
                 aria-label="Local AI and settings"
               >
                 <Settings size={21} />
               </button>
-            }
-          />
-          <main className="library-page">
-            <div className="library-hero">
-              <div className="library-hero-copy">
-                <p className="eyebrow">
-                  ACCELERATED SIMULATED PROJECT FOR ENGINEERING
-                </p>
-                <h1>
-                  Choose a project.
-                  <br />
-                  Take the lead.
-                </h1>
-                <p>
-                  Load an approved teaching case or import your own project
-                  schedule. Advance the calendar, make decisions and compare
-                  your runs.
-                </p>
-                <div className="button-row">
-                  <button
-                    className="primary-button"
-                    onClick={() => {
-                      setEdit(undefined);
-                      setView("import");
-                    }}
-                  >
-                    <Upload size={17} />
-                    Import your project
-                  </button>
-                  <a href="#cases" className="secondary-button">
-                    Choose a teaching case
-                  </a>
-                </div>
-                <div className="hero-note">
-                  <span className="tiny-green-line" />
-                  Automatic activities · You control the calendar
-                </div>
-              </div>
-              <div className="hero-ship">
-                <img
-                  src="/assets/aster-works.png"
-                  alt="Aster Works spaceship"
-                />
-                <span className="hero-ship-label">
-                  ASTER WORKS <small>PROJECT OPERATIONS</small>
-                </span>
-              </div>
             </div>
-            <section id="cases" className="case-library">
-              <div className="library-section-heading">
-                <div>
-                  <p className="eyebrow">CHOOSE YOUR NEXT PROJECT</p>
-                  <h2>Ready to begin</h2>
-                </div>
-                <span>Three approved prototype teaching cases</span>
-              </div>
-              {!library || !records ? (
-                <Loading
-                  text={
-                    connected
-                      ? "Loading your workspace…"
-                      : "Connecting to local Convex…"
-                  }
-                />
-              ) : (
-                <div className="case-grid">
-                  {projects.map((project, i) => {
-                    const plan = baseline(project);
-                    return (
-                      <article key={project.id} className="case-card">
-                        <div className={`case-art art-${i % 3}`}>
-                          <img
-                            src={`/assets/robot-${["cyan", "lime", "yellow"][i % 3]}.png`}
-                            alt=""
-                          />
-                          <span className="case-art-line" />
-                          <span>{project.sector}</span>
-                        </div>
-                        <div className="case-card-body">
-                          <span className="eyebrow">
-                            {project.origin === "teaching"
-                              ? "TEACHING CASE"
-                              : "YOUR PROJECT"}
-                          </span>
-                          <h3>{project.title}</h3>
-                          <p>
-                            {project.description ||
-                              "A project case reviewed by you."}
-                          </p>
-                          <div className="case-stats">
-                            <span>
-                              <ClockIcon />
-                              {plan.day} baseline days
-                            </span>
-                            <span>
-                              {money(project.budgetCents, project.currency)}{" "}
-                              budget
-                            </span>
-                          </div>
-                          <div className="case-card-actions">
-                            <button
-                              className="text-button"
-                              onClick={() => setInspect(project)}
-                            >
-                              <BookOpen size={15} />
-                              Review case
-                            </button>
-                            <button
-                              className="primary-button small"
-                              onClick={() => prepareSetup(project)}
-                            >
-                              Begin
-                              <Play size={13} fill="currentColor" />
-                            </button>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-            {!!records?.length && (
-              <section className="recent-runs">
-                <div className="library-section-heading">
-                  <div>
-                    <p className="eyebrow">YOUR SAVED PROGRESS</p>
-                    <h2>Resume a project</h2>
-                  </div>
-                </div>
-                {records.map((r) => {
-                  const state = r.state as RunState;
+          </header>
+          <div className="library-hero">
+            <p className="eyebrow">
+              <MapPin size={16} /> ASTER WORKS
+            </p>
+            <h1>Choose a project</h1>
+            <p>
+              Lead your team, manage the budget and make decisions as the
+              project unfolds.
+            </p>
+          </div>
+          <section id="cases" className="case-library">
+            {!library || !records ? (
+              <Loading
+                text={
+                  connected
+                    ? "Loading your workspace…"
+                    : "Connecting to local Convex…"
+                }
+              />
+            ) : (
+              <div className="case-grid">
+                {projects.map((project, i) => {
+                  const plan = baseline(project);
                   return (
-                    <button
-                      className="recent-run"
-                      key={r._id}
-                      onClick={() => activate(r._id)}
-                    >
-                      <img src="/assets/robot-cyan.png" alt="" />
-                      <div>
-                        <strong>{r.title}</strong>
+                    <article key={project.id} className="case-card">
+                      <div className="case-art">
+                        <img src={projectArt(project.id)} alt="" />
                         <span>
-                          {formatDate(state.startDate)} · Seed {state.seed} ·{" "}
-                          {state.status === "completed"
-                            ? "Completed"
-                            : state.pendingEventId
-                              ? "Decision pending"
-                              : `Day ${state.day}`}
+                          {project.origin === "teaching"
+                            ? "Case " + String(i + 1).padStart(2, "0")
+                            : "Your project"}
                         </span>
                       </div>
-                      <span>
-                        {money(state.spentCents, state.project.currency)}
-                      </span>
-                      <Play size={17} />
-                    </button>
+                      <div className="case-card-body">
+                        <span className="eyebrow">{project.sector}</span>
+                        <h3>{project.title}</h3>
+                        <p>
+                          {project.description ||
+                            "A project case reviewed by you."}
+                        </p>
+                        <div className="case-stats">
+                          <span>
+                            <CalendarDays size={17} />
+                            {plan.day} baseline days
+                          </span>
+                          <span>
+                            <Wallet size={17} />
+                            {money(project.budgetCents, project.currency)}
+                          </span>
+                        </div>
+                        <div className="case-card-actions">
+                          <button
+                            className="text-button"
+                            onClick={() => setInspect(project)}
+                          >
+                            <BookOpen size={15} />
+                            Review case
+                          </button>
+                          <button
+                            className="primary-button small"
+                            onClick={() => prepareSetup(project)}
+                          >
+                            Begin
+                            <Play size={13} fill="currentColor" />
+                          </button>
+                        </div>
+                      </div>
+                    </article>
                   );
                 })}
-              </section>
+              </div>
             )}
-            <footer className="library-footer">
-              <span>ASPEn · ECE Paris · P2027-1</span>
-              <span>Local-first project simulation</span>
-              <button className="text-button" onClick={() => setSettings(true)}>
-                About and asset credits
-              </button>
-            </footer>
-          </main>
-        </>
+          </section>
+          {!!records?.length && (
+            <section id="saved" className="recent-runs">
+              <div className="library-section-heading">
+                <div>
+                  <p className="eyebrow">YOUR SAVED PROGRESS</p>
+                  <h2>Resume a project</h2>
+                </div>
+              </div>
+              {records.map((r) => {
+                const state = r.state as RunState;
+                return (
+                  <button
+                    className="recent-run"
+                    key={r._id}
+                    onClick={() => activate(r._id)}
+                  >
+                    <img src={projectArt(state.project.id)} alt="" />
+                    <div>
+                      <strong>{r.title}</strong>
+                      <span>
+                        {formatDate(state.startDate)} · Seed {state.seed} ·{" "}
+                        {state.status === "completed"
+                          ? "Completed"
+                          : state.pendingEventId
+                            ? "Decision pending"
+                            : `Day ${state.day}`}
+                      </span>
+                    </div>
+                    <span>
+                      {money(state.spentCents, state.project.currency)}
+                    </span>
+                    <Play size={17} />
+                  </button>
+                );
+              })}
+            </section>
+          )}
+          <footer className="library-footer">
+            <span>ASPEn · ECE Paris · P2027-1</span>
+            <span>Local-first project simulation</span>
+            <button className="text-button" onClick={() => setSettings(true)}>
+              About and asset credits
+            </button>
+          </footer>
+        </main>
       )}
       {setup && (
         <Modal title="Prepare your run" onClose={() => setSetup(null)}>
           <div className="setup-case">
-            <img src="/assets/robot-cyan.png" alt="" />
+            <img src={projectArt(setup.id)} alt="" />
             <div>
               <p className="eyebrow">{setup.sector}</p>
               <h3>{setup.title}</h3>
@@ -518,13 +488,14 @@ export function App({ connected }: { connected: boolean }) {
               })
             }
           >
-            <Rocket size={18} />
+            <Compass size={18} />
             {busy ? "Starting…" : "Board Aster Works"}
           </button>
         </Modal>
       )}
       {inspect && (
         <Modal title="Project case" wide onClose={() => setInspect(null)}>
+          <img className="case-banner" src={projectArt(inspect.id)} alt="" />
           <p className="eyebrow">{inspect.sector}</p>
           <h3 className="case-detail-title">{inspect.title}</h3>
           <p>{inspect.description}</p>
@@ -744,9 +715,7 @@ function SimpleHeader({
   return (
     <header className="app-header">
       <button className="brand" onClick={onHome}>
-        <span className="brand-mark">
-          <Rocket size={21} />
-        </span>
+        <img className="brand-mark" src="/icon.svg" alt="" />
         <strong>ASPEn</strong>
       </button>
       <span className="header-section">{title}</span>
@@ -754,9 +723,6 @@ function SimpleHeader({
       {actions}
     </header>
   );
-}
-function ClockIcon() {
-  return <CalendarDays size={15} />;
 }
 function SettingsPanel({
   onClose,
@@ -846,7 +812,7 @@ function SettingsPanel({
             setAudioEnabled(e.target.checked);
           }}
         />
-        Ship ambience, footsteps and interface sounds
+        Station ambience, footsteps and interface sounds
       </label>
       <h3 className="subheading">Simulation conventions</h3>
       <p>
@@ -862,8 +828,8 @@ function SettingsPanel({
       </p>
       <h3 className="subheading">Credits and fidelity</h3>
       <p>
-        Aster Works and its workshop robots were generated for ASPEn.
-        Navigation, robot motion and synthesized audio are authored in this
+        Aster Works and its engineers were generated for ASPEn. Navigation,
+        character animation and synthesized audio are authored in this
         repository. Asset prompts and provenance are recorded in
         ASSET_CREDITS.md.
       </p>

@@ -1,0 +1,540 @@
+.world-layer {
+  position: fixed;
+  inset: 0 0 65px;
+  background: #1f736d;
+}
+.world-layer.hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+.ship-screen,
+.ship-canvas {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.ship-canvas canvas {
+  display: block;
+}
+.ship-screen {
+  --pad: 24px;
+  --panel-width: 310px;
+  --float: 0 3px 0 #12344536, 0 6px 21px #082a3a38;
+}
+.ship-loading {
+  position: absolute;
+  inset: 0;
+  background: var(--sand);
+  display: grid;
+  place-items: center;
+}
+.ship-top {
+  position: absolute;
+  inset: var(--pad) var(--pad) auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.progress-shell,
+.ship-round-controls button,
+.ship-tasks,
+.ship-room,
+.ship-instruction,
+.use-button {
+  background: var(--paper);
+  box-shadow: var(--float);
+}
+.progress-shell {
+  border-radius: 40px;
+  padding: 6px 22px 6px 6px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 52px 1fr auto;
+  gap: 0 12px;
+  width: var(--panel-width);
+}
+.progress-shell img {
+  grid-row: span 2;
+  width: 52px;
+  border-radius: 50%;
+}
+.progress-shell span,
+.progress-shell b {
+  font:
+    650 0.96rem Outfit,
+    sans-serif;
+  padding-top: 5px;
+}
+.progress-shell b {
+  grid-row: 1;
+  grid-column: 3;
+  color: var(--green);
+}
+.progress-track {
+  grid-column: 2/4;
+  height: 10px;
+  border-radius: 10px;
+  background: #e1ebe4;
+  box-shadow: inset 0 2px 3px #1f3a4b20;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.progress-track i {
+  display: block;
+  height: 100%;
+  background: #10a681;
+}
+.ship-round-controls {
+  pointer-events: auto;
+  display: flex;
+  gap: 12px;
+}
+.ship-round-controls button {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: transform 0.15s;
+}
+.ship-round-controls button:hover,
+.use-button:hover {
+  transform: translateY(-2px);
+  color: var(--green);
+}
+.ship-tasks {
+  position: absolute;
+  left: var(--pad);
+  top: calc(var(--pad) + 82px);
+  max-height: calc(100% - 205px);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  border-radius: 21px;
+  width: var(--panel-width);
+  background: #fffef6f5;
+  backdrop-filter: blur(9px);
+}
+.task-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 17px 16px 6px;
+  text-align: left;
+  font:
+    650 1.03rem/1.2 Outfit,
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.task-heading span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.task-heading svg:first-child {
+  color: var(--green);
+}
+.collapsed .task-heading {
+  padding-bottom: 17px;
+}
+.collapsed .task-heading svg:last-child {
+  transform: rotate(180deg);
+}
+.ship-day {
+  font-size: 0.77rem;
+  color: var(--muted);
+  padding: 3px 16px 13px;
+}
+.task-list {
+  overflow: auto;
+  padding: 6px 8px;
+  border-block: 1px solid var(--line);
+  min-height: 44px;
+}
+.task-list button {
+  display: flex;
+  text-align: left;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.84rem;
+  font-weight: 550;
+  padding: 9px 8px;
+  border-radius: 9px;
+}
+.task-list button:hover {
+  background: var(--mint);
+}
+.task-list small {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.task-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.6px solid #88a09c;
+  flex-shrink: 0;
+}
+.active .task-dot {
+  background: #ffc54b;
+  border-color: #ab651c;
+}
+.done .task-dot {
+  background: var(--green);
+  border-color: var(--green);
+}
+.task-list .done {
+  color: var(--green);
+}
+.task-list-foot {
+  padding: 13px 16px;
+  color: var(--muted);
+  font-size: 0.77rem;
+  font-weight: 600;
+}
+.ship-instruction,
+.ship-room,
+.ship-use {
+  position: absolute;
+  display: flex;
+  align-items: center;
+}
+.ship-room {
+  top: var(--pad);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 7px;
+  border-radius: 30px;
+  font:
+    650 1.05rem Outfit,
+    sans-serif;
+  padding: 12px 21px;
+}
+.ship-room svg {
+  color: var(--green);
+}
+.ship-instruction {
+  bottom: var(--pad);
+  left: var(--pad);
+  gap: 9px;
+  background: #103448ef;
+  color: white;
+  padding: 11px 16px;
+  font-size: 0.8rem;
+  border-radius: 15px;
+  pointer-events: none;
+}
+.ship-instruction kbd {
+  background: #fffef4;
+  color: var(--ink);
+  font:
+    700 0.77rem Outfit,
+    sans-serif;
+  padding: 4px 7px;
+  border-radius: 6px;
+  box-shadow: 0 2px #9fb6b5;
+}
+.ship-instruction kbd:not(:first-child) {
+  margin-left: 8px;
+}
+.click-tip {
+  margin-left: 5px;
+  padding-left: 13px;
+  border-left: 1px solid #fff7;
+}
+.ship-use {
+  bottom: var(--pad);
+  right: var(--pad);
+  flex-direction: column;
+  gap: 8px;
+}
+.ship-use > span {
+  font-size: 0.77rem;
+  color: white;
+  padding: 5px 11px;
+  background: #143747ed;
+  border-radius: 20px;
+}
+.use-button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: 3px solid #fff6cf;
+  border-radius: 19px;
+  background: #ffca53;
+  padding: 15px 25px;
+  box-shadow:
+    0 4px #b26d28,
+    var(--float);
+  font:
+    700 1rem Outfit,
+    sans-serif;
+  letter-spacing: 0.04em;
+  transition: transform 0.15s;
+}
+.use-button:hover {
+  color: var(--ink);
+  background: #ffde77;
+}
+.touch-pad {
+  display: none;
+}
+.ship-map-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: auto;
+  background: #0b3049ed;
+  backdrop-filter: blur(7px);
+  color: white;
+  padding: 24px max(4%, (100vw - 1420px)/2);
+}
+.ship-map-overlay header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.ship-map-overlay h2 {
+  margin: 0;
+  font-size: 1.9rem;
+}
+.ship-map-overlay p {
+  font-size: 0.9rem;
+  margin: 14px 0 0;
+}
+.map-image-wrap {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.map-plan {
+  position: relative;
+  width: min(100%, (100dvh - 235px) * 1.5);
+  min-width: 0;
+}
+.map-plan img {
+  display: block;
+  width: 100%;
+  border-radius: 18px;
+}
+.map-plan span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #0d364cf5;
+  box-shadow: 0 2px 4px #19344a55;
+  border-radius: 12px;
+  color: white;
+  font:
+    600 clamp(0.63rem, 1vw, 0.92rem) Outfit,
+    sans-serif;
+  padding: 0.2em 0.6em;
+  white-space: nowrap;
+}
+.map-plan .here {
+  background: #ffcf63;
+  color: var(--ink);
+}
+.map-room-buttons {
+  display: grid;
+  gap: 8px;
+  max-height: calc(100dvh - 235px);
+  overflow: auto;
+  flex: 1 0 270px;
+}
+.map-room-buttons button {
+  display: flex;
+  gap: 10px;
+  text-align: left;
+  align-items: center;
+  background: #fff2;
+  font-size: 0.85rem;
+  padding: 13px;
+  border-radius: 10px;
+}
+.map-room-buttons button:hover {
+  background: var(--green);
+}
+.touch-pad button {
+  touch-action: none;
+}
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 65px;
+  background: var(--paper);
+  display: flex;
+  justify-content: center;
+  gap: clamp(4px, 1vw, 18px);
+  align-items: center;
+  z-index: 12;
+  border-top: 1px solid var(--line);
+}
+.bottom-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  position: relative;
+  font-size: 0.91rem;
+  font-weight: 650;
+  color: var(--muted);
+  padding: 12px clamp(8px, 1.4vw, 25px);
+  border-radius: 14px;
+}
+.bottom-nav button:hover {
+  color: var(--green);
+  background: var(--mint);
+}
+.bottom-nav button.active {
+  background: var(--green);
+  color: white;
+}
+.nav-badge {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef7846;
+}
+@media (max-width: 1050px) {
+  .ship-screen {
+    --pad: 15px;
+    --panel-width: 265px;
+  }
+  .bottom-nav button {
+    gap: 5px;
+    font-size: 0.8rem;
+    padding: 12px 8px;
+  }
+  .task-heading {
+    font-size: 0.95rem;
+  }
+}
+@media (max-width: 900px), (max-height: 520px) {
+  .map-image-wrap {
+    flex-direction: column;
+    gap: 15px;
+  }
+  .map-plan {
+    width: 100%;
+  }
+  .map-room-buttons {
+    width: 100%;
+    flex: auto;
+    max-height: none;
+  }
+  .map-plan span {
+    font-size: clamp(8px, 2vw, 13px);
+  }
+  .ship-map-overlay {
+    padding: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .world-layer {
+    bottom: 62px;
+  }
+  .bottom-nav {
+    height: 62px;
+    gap: 0;
+  }
+  .bottom-nav button {
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    padding: 8px 0;
+    font-size: clamp(0.45rem, 2.1vw, 0.72rem);
+    white-space: nowrap;
+    border-radius: 9px;
+  }
+  .ship-screen {
+    --pad: 12px;
+    --panel-width: min(275px, 80%);
+  }
+  .ship-round-controls {
+    gap: 6px;
+  }
+  .ship-round-controls button {
+    width: 37px;
+    height: 37px;
+  }
+  .ship-round-controls svg {
+    width: 19px;
+  }
+  .progress-shell {
+    width: min(55vw, 230px);
+    grid-template-columns: 35px 1fr auto;
+    gap: 0 6px;
+    padding: 5px 12px 5px 5px;
+  }
+  .progress-shell img {
+    width: 35px;
+  }
+  .progress-shell span,
+  .progress-shell b {
+    font-size: clamp(0.64rem, 2.9vw, 0.8rem);
+    padding-top: 1px;
+  }
+  .progress-track {
+    height: 7px;
+    margin-bottom: 4px;
+  }
+  .ship-tasks {
+    top: 68px;
+    max-height: calc(100% - 186px);
+    border-radius: 15px;
+  }
+  .task-heading,
+  .collapsed .task-heading {
+    padding: 12px;
+    font-size: 0.87rem;
+  }
+  .ship-instruction,
+  .ship-use > span {
+    display: none;
+  }
+  .ship-room {
+    top: auto;
+    bottom: 110px;
+    font-size: 0.82rem;
+    padding: 7px 12px;
+  }
+  .use-button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.74rem;
+    padding: 11px;
+    border-radius: 16px;
+  }
+  .touch-pad {
+    display: grid;
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    grid-template-columns: repeat(3, 41px);
+    gap: 4px;
+  }
+  .touch-pad button {
+    width: 41px;
+    height: 41px;
+    display: grid;
+    place-items: center;
+    background: #fffdf0ed;
+    border-radius: 11px;
+    box-shadow: var(--float);
+  }
+  .touch-pad button:first-child {
+    grid-column: 2;
+  }
+  .touch-pad button:not(:first-child) {
+    grid-row: 2;
+  }
+}

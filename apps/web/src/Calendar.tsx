@@ -16,7 +16,7 @@ import {
   money,
   type RunState,
 } from "@aspen/core";
-import { formatDate } from "./ui";
+import { formatDate, projectArt } from "./ui";
 
 export function Calendar({
   run,
@@ -146,7 +146,7 @@ export function Calendar({
           <h3>{formatDate(selected, { day: "numeric", month: "long" })}</h3>
           <p className="calendar-year">{selected.slice(0, 4)}</p>
           <div className="calendar-emblem">
-            <img src="/assets/robot-cyan.png" alt="Teal workshop robot" />
+            <img src={projectArt(run.project.id)} alt="" />
           </div>
           <h4>{run.project.title}</h4>
           <span className="sector">{run.project.sector}</span>

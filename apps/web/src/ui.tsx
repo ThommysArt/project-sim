@@ -91,3 +91,16 @@ export const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+
+export function projectArt(id: string) {
+  switch (id) {
+    case "sensor-prototype":
+      return "/assets/sensor.webp";
+    case "service-migration":
+      return "/assets/migration.webp";
+    case "laboratory-installation":
+      return "/assets/lab.webp";
+    default:
+      return "/assets/plans.webp";
+  }
+}

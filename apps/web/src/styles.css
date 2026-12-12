@@ -1417,6 +1417,65 @@ td small {
   font-size: 0.83rem;
   margin-bottom: 30px;
 }
+.controller-settings {
+  padding-bottom: 23px;
+  margin-bottom: 23px;
+  border-bottom: 1px solid var(--line);
+}
+.controller-settings h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.controller-settings h4 {
+  margin: 20px 0 0;
+}
+.controller-options,
+.controller-bindings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+}
+.controller-options {
+  margin: 14px 0;
+  align-items: start;
+}
+.controller-options > label {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.controller-options label > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.controller-options input[type="range"] {
+  width: 100%;
+  margin: 6px 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.controller-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.controller-bindings button {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  gap: 4px;
+}
+.controller-bindings button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.controller-bindings button span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
 .model-status {
   display: grid;
   grid-template-columns: 1fr auto;

@@ -113,7 +113,7 @@
   margin: 0 0 17px;
   color: var(--ink);
 }
-.library-hero p:last-child {
+.library-hero p:last-of-type {
   font-size: clamp(1rem, 1.36vw, 1.24rem);
   max-width: min(38vw, 460px);
   font-weight: 500;
@@ -121,6 +121,9 @@
   margin: 0;
   color: var(--muted);
   text-wrap: pretty;
+}
+.library-hero .menu-hints {
+  margin-top: 12px;
 }
 .case-grid {
   display: grid;
@@ -313,7 +316,7 @@
   .library-page {
     padding-inline: 3.5%;
   }
-  .library-hero p:last-child {
+  .library-hero p:last-of-type {
     max-width: 40vw;
   }
   .case-stats {

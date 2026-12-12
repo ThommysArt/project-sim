@@ -1851,6 +1851,8 @@ td small {
     gap: 18px;
   }
   .calendar-grid {
+    /* Keep the calendar actions above the fixed navigation on short screens. */
+    contain: size;
     grid-template-rows: repeat(6, minmax(54px, 1fr));
     min-height: 350px;
     gap: 4px;

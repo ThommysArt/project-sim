@@ -18,6 +18,7 @@ import { type RunState, type Task, money, workingDate } from "@aspen/core";
 import { roomName } from "@aspen/core";
 import { shipRooms } from "../../../packages/world/src/rooms";
 import type { WorldHandle } from "@aspen/world";
+import type { ControllerSettings } from "../../../packages/world/src/controller";
 import { formatDate } from "./ui";
 import { audioEnabled, shipAmbience } from "./audio";
 
@@ -27,6 +28,7 @@ export function Ship({
   onHome,
   onSettings,
   onTask,
+  controller,
   paused,
 }: {
   run: RunState;
@@ -34,6 +36,7 @@ export function Ship({
   onHome: () => void;
   onSettings: () => void;
   onTask: (task: Task) => void;
+  controller: ControllerSettings;
   paused: boolean;
 }) {
   const parent = useRef<HTMLDivElement>(null),
@@ -90,6 +93,7 @@ export function Ship({
     () => world.current?.setPaused(paused || map),
     [paused, map, ready],
   );
+  useEffect(() => world.current?.setController(controller), [controller, ready]);
   useEffect(() => {
     world.current?.setAudio(audioEnabled());
     shipAmbience(!paused && ready);
@@ -108,7 +112,7 @@ export function Ship({
       <div
         ref={parent}
         className="ship-canvas"
-        aria-label="Aster Works. Move with WASD or arrow keys; click the floor to walk; press E near a project station."
+        aria-label="Aster Works. Use WASD, arrow keys, or a controller to move. Click the floor to walk. Press E or the bottom face button near a project station."
       />
       {!ready && <div className="ship-loading">Boarding Aster Works…</div>}
       <div className="ship-top">

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import {
   Compass,
@@ -37,7 +37,14 @@ import {
   type ImportDraft,
 } from "@aspen/core";
 import { roomName } from "@aspen/core";
+import {
+  loadControllerSettings,
+  playControllerFeedback,
+  saveControllerSettings,
+  type ControllerSettings as ControllerPreferences,
+} from "../../../packages/world/src/controller";
 import { Ship } from "./Ship";
+import { ControllerSettings } from "./ControllerSettings";
 import { audioEnabled, setAudioEnabled, playSound } from "./audio";
 import { Calendar } from "./Calendar";
 import { Activities, Resources, Budget, Risks, Reports } from "./Panels";
@@ -89,6 +96,14 @@ export function App({ connected }: { connected: boolean }) {
     [seed, setSeed] = useState("42"),
     [showDecision, setShowDecision] = useState(true),
     [selectedOption, setSelectedOption] = useState("");
+  const [controller, setController] = useState(loadControllerSettings);
+  const controllerRef = useRef(controller);
+  const updateController = useCallback((settings: ControllerPreferences) => {
+    controllerRef.current = settings;
+    setController(settings);
+    saveControllerSettings(settings);
+  }, []);
+  const closeSettings = useCallback(() => setSettings(false), []);
   const library = useQuery(api.projects.library, { owner }),
     records = useQuery(api.projects.runs, { owner });
   const start = useMutation(api.projects.startRun),
@@ -132,6 +147,13 @@ export function App({ connected }: { connected: boolean }) {
     setTab("ship");
     playSound("select");
   };
+  const playRunFeedback = (before: RunState, after: RunState) => {
+    const entries = after.log.slice(before.log.length);
+    if (entries.some((entry) => entry.type === "risk"))
+      void playControllerFeedback(controllerRef.current, "risk");
+    else if (entries.some((entry) => entry.type === "event"))
+      void playControllerFeedback(controllerRef.current, "event");
+  };
   const advanceTo = (targetDay: number) => {
     if (!record || !run) return;
     void act(async () => {
@@ -141,6 +163,7 @@ export function App({ connected }: { connected: boolean }) {
         expectedVersion: run.version,
         targetDay,
       });
+      playRunFeedback(run, next);
       if (next.status === "completed") playSound("complete");
     });
   };
@@ -207,6 +230,7 @@ export function App({ connected }: { connected: boolean }) {
               onHome={() => setView("library")}
               onSettings={() => setSettings(true)}
               onTask={setTask}
+              controller={controller}
               paused={tab !== "ship" || settings || !!task || !!activeEvent}
             />
           </div>
@@ -662,13 +686,14 @@ export function App({ connected }: { connected: boolean }) {
               disabled={!selectedOption || busy}
               onClick={() =>
                 void act(async () => {
-                  await decide({
+                  const next = await decide({
                     owner,
                     id: record!._id,
                     expectedVersion: run!.version,
                     eventId: activeEvent.id,
                     optionId: selectedOption,
                   });
+                  playRunFeedback(run!, next);
                   setShowDecision(false);
                 })
               }
@@ -680,8 +705,10 @@ export function App({ connected }: { connected: boolean }) {
       )}
       {settings && (
         <SettingsPanel
-          onClose={() => setSettings(false)}
+          onClose={closeSettings}
           connected={connected}
+          controller={controller}
+          onControllerChange={updateController}
         />
       )}
       {error && (
@@ -727,9 +754,13 @@ function SimpleHeader({
 function SettingsPanel({
   onClose,
   connected,
+  controller,
+  onControllerChange,
 }: {
   onClose: () => void;
   connected: boolean;
+  controller: ControllerPreferences;
+  onControllerChange: (settings: ControllerPreferences) => void;
 }) {
   const [sound, setSound] = useState(audioEnabled),
     [health, setHealth] = useState<any>(null),
@@ -759,7 +790,8 @@ function SettingsPanel({
     }
   };
   return (
-    <Modal title="Local workspace" wide onClose={onClose}>
+    <Modal title="Settings" wide onClose={onClose}>
+      <ControllerSettings settings={controller} onChange={onControllerChange} />
       <div className="settings-status">
         <span className={connected ? "positive" : "negative"}>
           {connected ? "Convex connected" : "Convex disconnected"}

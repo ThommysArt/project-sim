@@ -32,6 +32,10 @@ Convex creates the ignored `.env.local` deployment configuration. Keep it local.
 5. Resolve an event to resume project time. Reports retain its causes and effects.
 6. Replay the frozen case with the same seed and compare actual outcomes. Export the case, run, history CSV or generated charter.
 
+Connect a controller and press a button with ASPEn focused. Move around Aster Works with the left stick or D-pad and use a nearby station with the bottom face button (Cross on PS5 DualSense). Controllers with the browser's standard layout work with these defaults. If your controller uses a different layout, open **Settings → Controller** and bind each action by pressing a button or moving an axis.
+
+Controller settings are saved in this browser. You can choose a device, adjust the stick dead zone, and turn vibration down or off. Use **Test vibration** to check feedback on your setup. Stations give a short pulse, project events give a longer alert, and realized risks use a stronger pulse when the browser exposes dual rumble for the connected device.
+
 The reviewed teaching cases are sensor prototype delivery, service data migration and laboratory workstation installation. Their assumptions are in [the approved case specification](docs%20and%20research/case-proposals.md) and in the app. They are teaching exercises; external domain validation remains pending.
 
 ## Bring project data

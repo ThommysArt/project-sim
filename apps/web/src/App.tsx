@@ -344,7 +344,6 @@ export function App({ connected }: { connected: boolean }) {
               <Ship
                 key={activeId}
                 run={run}
-                onCalendar={() => setTab("calendar")}
                 onHome={() => setView("library")}
                 onSettings={() => setSettings(true)}
                 onTask={setTask}

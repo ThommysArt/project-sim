@@ -40,8 +40,7 @@
 .ship-round-controls button,
 .ship-tasks,
 .ship-room,
-.ship-instruction,
-.use-button {
+.ship-instruction {
   background: #0e1831f7;
   border: 1px solid #586c91;
   box-shadow: var(--float);
@@ -101,8 +100,7 @@
   place-items: center;
   transition: transform 0.15s;
 }
-.ship-round-controls button:hover,
-.use-button:hover {
+.ship-round-controls button:hover {
   transform: translateY(-2px);
   color: var(--accent);
 }
@@ -199,8 +197,7 @@
   font-weight: 600;
 }
 .ship-instruction,
-.ship-room,
-.ship-use {
+.ship-room {
   position: absolute;
   display: flex;
   align-items: center;
@@ -243,41 +240,6 @@
 }
 .ship-map-overlay .menu-hints {
   margin-top: 14px;
-}
-.ship-use {
-  bottom: var(--pad);
-  right: var(--pad);
-  flex-direction: column;
-  gap: 8px;
-}
-.ship-use > span {
-  font-size: 0.77rem;
-  color: white;
-  padding: 5px 11px;
-  background: #0b1329ed;
-  border-radius: 20px;
-}
-.use-button {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  border: 3px solid #fff6cf;
-  border-radius: 19px;
-  color: var(--base);
-  background: #ffca53;
-  padding: 15px 25px;
-  box-shadow:
-    0 4px #b26d28,
-    var(--float);
-  font:
-    700 1rem Outfit,
-    sans-serif;
-  letter-spacing: 0.04em;
-  transition: transform 0.15s;
-}
-.use-button:hover {
-  color: var(--base);
-  background: #ffde77;
 }
 .touch-pad {
   display: none;
@@ -510,8 +472,7 @@
     padding: 12px;
     font-size: 0.87rem;
   }
-  .ship-instruction,
-  .ship-use > span {
+  .ship-instruction {
     display: none;
   }
   .app[data-input-mode="controller"] .ship-instruction {
@@ -528,13 +489,6 @@
     bottom: 110px;
     font-size: 0.82rem;
     padding: 7px 12px;
-  }
-  .use-button {
-    flex-direction: column;
-    gap: 4px;
-    font-size: 0.74rem;
-    padding: 11px;
-    border-radius: 16px;
   }
   .touch-pad {
     display: grid;

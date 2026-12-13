@@ -21,6 +21,15 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     timeout: 30000,
   });
   await expect(page.locator(".ship-canvas canvas")).toBeVisible();
+  const assembly = page
+    .locator(".task-list button")
+    .filter({ hasText: /^Assemble prototype/ });
+  await expect(assembly).toContainText(
+    "Depends on Obtain components, Implement firmware",
+  );
+  await expect(page.locator(".task-list button").first()).toContainText(
+    "No dependencies",
+  );
   await page.screenshot({ path: "/tmp/aspen-ship.png" });
   await page.getByRole("button", { name: "Station map" }).click();
   await expect(page.locator(".map-plan .here")).toHaveText("Commons");
@@ -62,6 +71,9 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await expect(page.locator(".report-metrics")).toContainText("6,800");
   await page.screenshot({ path: "/tmp/aspen-report.png", fullPage: true });
   await page.reload();
+  await expect(assembly).toContainText(
+    "Obtain components (complete), Implement firmware (complete)",
+  );
   await expect(page.locator(".ship-canvas canvas")).toBeVisible({
     timeout: 30000,
   });

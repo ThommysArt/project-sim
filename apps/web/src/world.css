@@ -168,6 +168,16 @@
 .task-list button:hover {
   background: var(--highlight);
 }
+.task-summary {
+  overflow-wrap: anywhere;
+}
+.task-dependencies {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
 .task-list small {
   margin-left: auto;
   color: var(--muted);

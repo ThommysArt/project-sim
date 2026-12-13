@@ -52,6 +52,9 @@ export function Ship({
   const parent = useRef<HTMLDivElement>(null),
     mapDialog = useRef<HTMLDivElement>(null),
     callbacks = useRef({ onTask, run });
+  const taskNames = new globalThis.Map(
+    run.project.tasks.map((t) => [t.id, t.name]),
+  );
   const hints = useControlHints();
   useDialogFocus(mapDialog, map);
   callbacks.current = { onTask, run };
@@ -182,7 +185,23 @@ export function Ship({
                     onClick={() => onTask(t)}
                   >
                     <span className="task-dot" />
-                    <span>{t.name}</span>
+                    <span className="task-summary">
+                      {t.name}
+                      <span className="task-dependencies">
+                        {t.predecessors.length
+                          ? "Depends on "
+                          : "No dependencies"}
+                        {t.predecessors
+                          .map(
+                            (id) =>
+                              taskNames.get(id) +
+                              (run.activities[id].status === "done"
+                                ? " (complete)"
+                                : ""),
+                          )
+                          .join(", ")}
+                      </span>
+                    </span>
                     <small>
                       {run.activities[t.id].status === "done"
                         ? "Complete"

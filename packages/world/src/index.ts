@@ -9,6 +9,7 @@ export interface WorldTask {
   room: string;
   name: string;
   status: string;
+  decision?: boolean;
 }
 export interface WorldHandle {
   destroy: () => void;
@@ -173,20 +174,23 @@ export function createShip(
     }
     renderTasks() {
       if (!this.player) return;
-      this.markers.forEach((m) => m.destroy());
+      this.markers.forEach((m) => {
+        this.tweens.killTweensOf(m);
+        m.destroy();
+      });
       this.markers = [];
       const unique = new Set<string>();
       for (const task of tasks.filter((t) => t.status !== "done")) {
-        if (unique.has(task.room)) continue;
-        unique.add(task.room);
+        if (unique.has(roomName(task.room))) continue;
+        unique.add(roomName(task.room));
         const room = shipRooms.find((r) => r.name === roomName(task.room));
         if (!room) continue;
         const nearest = this.nav.point(this.nav.nearest(room));
         const ring = this.add
-          .circle(0, 0, 32, 0xffcb54)
+          .circle(0, 0, 32, task.decision ? 0xffcb54 : 0x78deff)
           .setStrokeStyle(5, 0xfff9e3);
         const mark = this.add
-          .text(0, -2, "!", {
+          .text(0, -2, task.decision ? "!" : "i", {
             fontFamily: "Outfit, sans-serif",
             fontSize: "47px",
             fontStyle: "bold",
@@ -197,13 +201,14 @@ export function createShip(
           .container(nearest.x, nearest.y, [ring, mark])
           .setDepth(9);
         marker.setData("task", task.id);
-        this.tweens.add({
-          targets: marker,
-          alpha: { from: 0.7, to: 1 },
-          duration: 700,
-          yoyo: true,
-          repeat: -1,
-        });
+        if (task.decision)
+          this.tweens.add({
+            targets: marker,
+            alpha: { from: 0.7, to: 1 },
+            duration: 700,
+            yoyo: true,
+            repeat: -1,
+          });
         this.markers.push(marker);
       }
     }

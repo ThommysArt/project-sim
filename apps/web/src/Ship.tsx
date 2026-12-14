@@ -7,7 +7,6 @@ import {
   type RefObject,
 } from "react";
 import {
-  CalendarDays,
   Map,
   Settings,
   ArrowUp,
@@ -30,7 +29,6 @@ import { audioEnabled, shipAmbience } from "./audio";
 
 export function Ship({
   run,
-  onCalendar,
   onHome,
   onSettings,
   onTask,
@@ -40,7 +38,6 @@ export function Ship({
   paused,
 }: {
   run: RunState;
-  onCalendar: () => void;
   onHome: () => void;
   onSettings: () => void;
   onTask: (task: Task) => void;
@@ -234,13 +231,6 @@ export function Ship({
         <div className="ship-room">
           <MapPin size={18} />
           {room}
-        </div>
-        <div className="ship-use">
-          <span>Advance project time</span>
-          <button onClick={onCalendar} className="use-button">
-            <CalendarDays />
-            <strong>CALENDAR</strong>
-          </button>
         </div>
         <div className="touch-pad">
           {[

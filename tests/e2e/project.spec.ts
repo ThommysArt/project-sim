@@ -44,7 +44,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     timeout: 15000,
   });
   await page.keyboard.up("s");
-  await page.getByRole("button", { name: "CALENDAR", exact: true }).click();
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
   await page.screenshot({ path: "/tmp/aspen-calendar.png" });
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -112,7 +112,7 @@ test("CSV import: review missing values, save, and run", async ({ page }) => {
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Begin", exact: true }).click();
   await page.getByRole("button", { name: "Board Aster Works" }).click();
-  await page.getByRole("button", { name: "CALENDAR", exact: true }).click();
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.locator(".report-metrics")).toContainText("300");
@@ -129,7 +129,10 @@ test("mobile case selection and calendar fit the viewport", async ({
     .getByRole("button", { name: "Begin", exact: true })
     .click();
   await page.getByRole("button", { name: "Board Aster Works" }).click();
-  await page.getByRole("button", { name: "CALENDAR", exact: true }).click();
+  await expect(
+    page.locator(".ship-screen").getByRole("button", { name: /calendar/i }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(".calendar-grid")).toBeVisible();
   await page.screenshot({ path: "/tmp/aspen-mobile.png", fullPage: true });
   expect(

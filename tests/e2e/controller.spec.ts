@@ -125,7 +125,7 @@ test("controller bindings, station input and project feedback", async ({
   await expect(page.locator(".ship-room")).toHaveText("Clinic");
   await press();
 
-  await page.getByRole("button", { name: "CALENDAR", exact: true }).click();
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
   const proceed = page.getByRole("button", { name: "Continue", exact: true });
   await proceed.click();
   await expect.poll(pulses).toEqual([85, 210]);

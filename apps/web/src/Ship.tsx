@@ -1,3 +1,4 @@
+import { stationTasks } from "../../../packages/world/src/stations";
 import { crewPortraits } from "../../../packages/world/src/crew";
 import {
   useEffect,
@@ -71,15 +72,7 @@ export function Ship({
           );
           if (task) callbacks.current.onTask(task);
         },
-        () => {
-          setReady(true);
-          world.current?.setTasks(
-            callbacks.current.run.project.tasks.map((t) => ({
-              ...t,
-              status: callbacks.current.run.activities[t.id].status,
-            })),
-          );
-        },
+        () => setReady(true),
       );
     });
     return () => {
@@ -89,14 +82,8 @@ export function Ship({
     };
   }, []);
   useEffect(() => {
-    if (ready)
-      world.current?.setTasks(
-        run.project.tasks.map((t) => ({
-          ...t,
-          status: run.activities[t.id].status,
-        })),
-      );
-  }, [run, ready]);
+    if (ready) world.current?.setTasks(stationTasks(run));
+  }, [run, ready, world]);
   useLayoutEffect(
     () => world.current?.setPaused(paused),
     [paused, ready, world],

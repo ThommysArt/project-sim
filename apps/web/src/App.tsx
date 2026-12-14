@@ -783,10 +783,13 @@ export function App({ connected }: { connected: boolean }) {
             data-controller-start=""
             onClick={() => {
               setTask(null);
-              setTab("calendar");
+              if (activeEvent?.taskId === task.id) setShowDecision(true);
+              else setTab("calendar");
             }}
           >
-            Open project calendar
+            {activeEvent?.taskId === task.id
+              ? "Review pending decision"
+              : "Open project calendar"}
           </button>
         </Modal>
       )}

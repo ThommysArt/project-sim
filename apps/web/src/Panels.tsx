@@ -468,19 +468,31 @@ export function Reports({
   const explain = async () => {
     setLoading(true);
     try {
-      const response = await fetch("/local-api/debrief", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          summary,
-          log: run.log,
-          projectTitle: run.original.title,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.detail || "Local analysis failed.");
-      setDebrief(data.text);
+      const lines = [
+        run.original.title,
+        `Forecast completion: ${summary.forecastDays} working days. Baseline: ${summary.baselineDays} days.`,
+        `Schedule slippage: ${summary.slippage} working days. Escaped defects recorded: ${summary.escapedDefects}.`,
+      ];
+      const events = run.log.filter((entry) =>
+        ["event", "decision", "risk"].includes(entry.type),
+      );
+      let available = true;
+      for (const entry of events) {
+        lines.push(`Day ${entry.day}: ${entry.message}`);
+        if (entry.type === "event" && available) {
+          try {
+            const { inference } = await import("./imports/inference");
+            const label = await inference().classifyEvent(entry.message);
+            lines.push("Suggested category for review: " + label);
+          } catch {
+            available = false;
+            lines.push("Local classification unavailable.");
+          }
+        }
+      }
+      if (!events.length)
+        lines.push("No event decisions have been recorded yet.");
+      setDebrief(lines.join("\n\n"));
     } catch (error) {
       setDebrief(error instanceof Error ? error.message : String(error));
     } finally {
@@ -679,8 +691,9 @@ export function Reports({
         <div>
           <h3>Decision debrief</h3>
           <p>
-            Review recorded causes and optional local model classification. All
-            figures come from the simulation.
+            Review recorded causes and optional local model classification (297
+            MB on first use, plus the WASM runtime). All figures come from the
+            simulation.
           </p>
         </div>
         <button

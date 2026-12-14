@@ -155,21 +155,3 @@ export const replay = mutation({
     });
   },
 });
-export const saveImport = mutation({
-  args: { owner: v.string(), draft: v.any() },
-  handler: async (ctx, args) => {
-    ownerKey(args.owner);
-    if (
-      !args.draft?.source?.filename ||
-      JSON.stringify(args.draft).length > 800000
-    )
-      throw new Error(
-        "Import draft is missing a source or is too large to store.",
-      );
-    return ctx.db.insert("imports", {
-      owner: args.owner,
-      draft: args.draft,
-      createdAt: Date.now(),
-    });
-  },
-});

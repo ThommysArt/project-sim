@@ -63,16 +63,6 @@ if (!configured) {
   );
   shutdown(1);
 } else {
-  if (!(await reachable("http://127.0.0.1:8765/health")))
-    launch("uv", [
-      "run",
-      "--project",
-      "services/inference",
-      "--extra",
-      "ai",
-      "python",
-      "services/inference/server.py",
-    ]);
   if (!(await reachable("http://127.0.0.1:5173")))
     launch("pnpm", ["exec", "vite", "--host", "127.0.0.1", "--port", "5173"]);
   console.log(

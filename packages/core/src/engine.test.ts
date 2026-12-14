@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { teachingCases } from "./cases";
 import {
   createRun,
+  dependenciesMet,
   advanceRun,
   chooseDecision,
   baseline,
@@ -83,6 +84,35 @@ describe("approved teaching cases", () => {
   });
 });
 describe("simulation invariants", () => {
+  it.each(["C", "D"])(
+    "keeps assembly blocked until the last day of %s is complete",
+    (last) => {
+      const project = structuredClone(teachingCases[0]);
+      project.tasks.find((t) => t.id === last)!.duration++;
+      const start = createRun(project, "2026-11-24");
+      expect(
+        project.tasks
+          .filter((task) => dependenciesMet(start, task))
+          .map((t) => t.id),
+      ).toEqual(["A"]);
+      const assembly = project.tasks.find((t) => t.id === "E")!;
+      const before = advanceRun(start, 10, { ignoreEvents: true });
+      expect(before.activities[last].worked).toBe(5);
+      expect(before.activities[last === "C" ? "D" : "C"].status).toBe("done");
+      expect(dependenciesMet(before, assembly)).toBe(false);
+      const complete = advanceRun(before, 11, { ignoreEvents: true });
+      expect(dependenciesMet(complete, assembly)).toBe(true);
+      expect(complete.activities.E.worked).toBe(0);
+      const final = advanceRun(complete, 30, { ignoreEvents: true });
+      expect(final.activities.E.startDay).toBe(12);
+      for (const task of project.tasks)
+        for (const id of task.predecessors) {
+          expect(final.activities[task.id].startDay!).toBeGreaterThan(
+            final.activities[id].finishDay!,
+          );
+        }
+    },
+  );
   it("stops before a decision activity progresses", () => {
     const run = advanceRun(createRun(teachingCases[0], "2026-11-24"), 1000);
     expect(run.day).toBe(5);

@@ -43,7 +43,7 @@ import {
   type Task,
   type ImportDraft,
 } from "@aspen/core";
-import { roomName } from "@aspen/core";
+import { dependenciesMet, roomName } from "@aspen/core";
 import {
   loadControllerSettings,
   playControllerFeedback,
@@ -774,7 +774,11 @@ export function App({ connected }: { connected: boolean }) {
             <dt>Resources</dt>
             <dd>{task.resources.join(", ") || "Unassigned"}</dd>
             <dt>Status</dt>
-            <dd>{run.activities[task.id]?.status}</dd>
+            <dd>
+              {dependenciesMet(run, task)
+                ? run.activities[task.id]?.status
+                : "Blocked until all predecessors are complete"}
+            </dd>
           </dl>
           <p className="muted">
             This activity progresses automatically when you advance the calendar

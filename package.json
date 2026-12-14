@@ -16,8 +16,15 @@
     "test:backend": "node tests/integration/backend.mjs"
   },
   "dependencies": {
+    "@e965/xlsx": "0.20.3",
+    "@huggingface/tokenizers": "0.2.0",
+    "comlink": "^4.4.2",
     "convex": "1.51.0",
+    "jsonc-parser": "^3.3.1",
     "lucide-react": "1.79.0",
+    "onnxruntime-web": "1.31.1",
+    "papaparse": "^5.7.1",
+    "pdfjs-dist": "^6.5.438",
     "phaser": "3.90.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -26,6 +33,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.0.0",
+    "@types/papaparse": "^5.5.3",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",

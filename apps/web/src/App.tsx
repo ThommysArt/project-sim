@@ -41,7 +41,6 @@ import {
   type ProjectCase,
   type RunState,
   type Task,
-  type ImportDraft,
 } from "@aspen/core";
 import { roomName } from "@aspen/core";
 import {
@@ -126,8 +125,7 @@ export function App({ connected }: { connected: boolean }) {
     advance = useMutation(api.projects.advance),
     decide = useMutation(api.projects.decide),
     replay = useMutation(api.projects.replay),
-    saveCase = useMutation(api.projects.saveCase),
-    saveImport = useMutation(api.projects.saveImport);
+    saveCase = useMutation(api.projects.saveCase);
   const record = records?.find((r) => r._id === activeId),
     run = record?.state as RunState | undefined;
   const projects = [
@@ -443,9 +441,6 @@ export function App({ connected }: { connected: boolean }) {
               <ImportProject
                 initial={edit}
                 onCancel={() => setView("library")}
-                onDraft={async (draft) => {
-                  await saveImport({ owner, draft });
-                }}
                 onSave={async (project) => {
                   await saveCase({ owner, document: project });
                   setView("library");
@@ -962,26 +957,15 @@ function SettingsPanel({
   onControllerChange: (settings: ControllerPreferences) => void;
 }) {
   const [sound, setSound] = useState(audioEnabled),
-    [health, setHealth] = useState<any>(null),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
-  const check = () =>
-    fetch("/local-api/health")
-      .then((r) => r.json())
-      .then(setHealth)
-      .catch(() => setHealth({ status: "offline" }));
-  useEffect(() => {
-    void check();
-  }, []);
   const prepare = async () => {
     setBusy(true);
     setMessage("Preparing the small local extraction model…");
     try {
-      const r = await fetch("/local-api/models/prepare", { method: "POST" });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.detail || "Model preparation failed.");
-      setMessage(data.message);
-      await check();
+      const { inference } = await import("./imports/inference");
+      await inference().warmup();
+      setMessage("GLiNER is ready in this tab.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
     } finally {
@@ -995,13 +979,6 @@ function SettingsPanel({
         <span className={connected ? "positive" : "negative"}>
           {connected ? "Convex connected" : "Convex disconnected"}
         </span>
-        <span className={health?.status === "ready" ? "positive" : "negative"}>
-          {health?.status === "ready"
-            ? "Local import service ready"
-            : health
-              ? "Import service offline"
-              : "Checking local service…"}
-        </span>
       </div>
       <h3>Small specialist AI</h3>
       <p>
@@ -1011,20 +988,14 @@ function SettingsPanel({
       <div className="model-status">
         <strong>GLiNER2.5 Small</strong>
         <span>Structured extraction · CPU · 74M parameters</span>
-        <span>
-          {health?.extraction_loaded ? "Loaded locally" : "Loads on demand"}
-        </span>
+        <span>297 MB on first use, plus the WASM runtime</span>
       </div>
       <div className="model-status">
         <strong>PaddleOCR</strong>
         <span>Tiny text detection and recognition · CPU</span>
-        <span>{health?.ocr_loaded ? "Loaded locally" : "Loads on demand"}</span>
+        <span>6.3 MB for images and scans</span>
       </div>
-      <button
-        className="secondary-button"
-        disabled={busy || health?.status !== "ready"}
-        onClick={prepare}
-      >
+      <button className="secondary-button" disabled={busy} onClick={prepare}>
         <Sparkles size={16} />
         {busy ? "Preparing…" : "Prepare local extraction model"}
       </button>
@@ -1053,9 +1024,9 @@ function SettingsPanel({
       </p>
       <h3 className="subheading">Local data</h3>
       <p>
-        Cases and runs persist in the local Convex deployment. This browser’s
-        workspace key identifies its records. This is a single-user development
-        workspace, without production account authentication.
+        Cases and runs persist in the configured Convex deployment. This
+        browser’s workspace key identifies its records. This is a single-user
+        development workspace, without production account authentication.
       </p>
       <h3 className="subheading">Credits and fidelity</h3>
       <p>

@@ -26,12 +26,10 @@ import { roomName } from "@aspen/core";
 
 export function ImportProject({
   onSave,
-  onDraft,
   onCancel,
   initial,
 }: {
   onSave: (project: ProjectCase) => Promise<void>;
-  onDraft: (draft: ImportDraft) => Promise<void>;
   onCancel: () => void;
   initial?: ProjectCase;
 }) {
@@ -40,7 +38,7 @@ export function ImportProject({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [sheet, setSheet] = useState(""),
-    [useAi, setUseAi] = useState(true),
+    [useAi, setUseAi] = useState(false),
     [plannedStartDate, setPlannedStartDate] = useState(
       initial?.plannedStartDate || "",
     ),
@@ -80,13 +78,18 @@ export function ImportProject({
     );
   const readFile = async (candidate: File) => {
     setFile(candidate);
+    setDraft(null);
     setError("");
     setBusy(true);
     setReviewed(false);
     try {
+      if (candidate.size > 25 * 1024 * 1024)
+        throw Error("Files are limited to 25 MiB.");
       if (candidate.name.toLowerCase().endsWith(".json")) {
         try {
-          const full = validateCase(JSON.parse(await candidate.text()));
+          const full = validateCase(
+            (await import("./imports/json")).parseJson(await candidate.text()),
+          );
           if (teachingCases.some((c) => c.id === full.id))
             full.id = crypto.randomUUID();
           setRules(full.events);
@@ -98,18 +101,8 @@ export function ImportProject({
           /* Table-shaped JSON is handled by the structured importer below. */
         }
       }
-      const data = new FormData();
-      data.append("file", candidate);
-      data.append("use_ai", String(useAi));
-      if (sheet) data.append("sheet", sheet);
-      const response = await fetch("/local-api/imports", {
-        method: "POST",
-        body: data,
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.detail || "The file could not be imported.");
-      const imported = result as ImportDraft;
+      const { importProject } = await import("./imports");
+      const imported = await importProject(candidate, sheet, useAi);
       setDraft(imported);
       setRows(draftRows(imported, hours));
       const dates = draftRows(imported, hours)
@@ -120,7 +113,6 @@ export function ImportProject({
       setTitle(candidate.name.replace(/\.[^.]+$/, ""));
       setStep(2);
       setAdvanced(false);
-      await onDraft(imported);
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -197,7 +189,7 @@ export function ImportProject({
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
-              if (e.dataTransfer.files[0])
+              if (!busy && e.dataTransfer.files[0])
                 void readFile(e.dataTransfer.files[0]);
             }}
           >
@@ -217,11 +209,15 @@ export function ImportProject({
               hidden
               accept=".json,.csv,.xlsx,.xls,.pod,.xml,.pdf,.png,.jpg,.jpeg,.webp"
               onChange={(e) => {
-                if (e.target.files?.[0]) void readFile(e.target.files[0]);
+                const selected = e.currentTarget.files?.[0];
+                // Allow the same file to be picked again after changing import options.
+                e.currentTarget.value = "";
+                if (selected) void readFile(selected);
               }}
             />
             <small>
-              Files stay on this computer. Maximum file size: 25 MiB.
+              Files and drafts stay in this tab. Only reviewed cases are saved
+              to Convex. Maximum file size: 25 MiB.
             </small>
           </div>
           <div className="import-options">
@@ -236,10 +232,14 @@ export function ImportProject({
             <label className="checkbox-label">
               <input
                 type="checkbox"
+                disabled={busy}
                 checked={useAi}
                 onChange={(e) => setUseAi(e.target.checked)}
               />
-              <span>Use local specialist extraction for PDFs and images</span>
+              <span>
+                Use local extraction for PDFs and images (up to 303 MB of models
+                on first use, plus the WASM runtime)
+              </span>
             </label>
           </div>
           <div className="import-format-notes">
@@ -270,7 +270,12 @@ export function ImportProject({
           </div>
           <button
             className="secondary-button"
+            disabled={busy}
             onClick={() => {
+              setFile(null);
+              setDraft(null);
+              setReviewed(false);
+              setAdvanced(false);
               setStep(2);
               setRows([
                 {

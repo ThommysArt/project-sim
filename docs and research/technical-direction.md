@@ -15,11 +15,15 @@ The owner clarified on 25 November that exact native physics is not critically i
 | apps/web | React case selection, import review/editor, calendar, decisions, data views, reports and export |
 | packages/core | Zod contracts, approved teaching cases, deterministic engine, date helpers and import normalization |
 | packages/world | Phaser rendering, original walk artwork, keyboard/touch/click movement, camera and navigation |
-| convex | Local persistent cases/runs/imports, workspace isolation, version guards and server-authoritative commands |
-| services/inference | Python structured import, native PDF text, tiny OCR, source-backed GLiNER proposals and debrief classification |
+| convex | Reviewed cases and runs, workspace isolation, version guards and server-authoritative commands |
+| services/inference | Optional Python reference pipeline for offline comparison |
 | tests | Browser workflows, backend integration and isolated extraction fixtures |
 
-The app's loopback Python service is called through the local Vite proxy. The reviewed draft then goes to local Convex. This local build does not need a cloud job worker. A hosted Convex deployment cannot contact a user's localhost directly; future hosting would need a deliberate local-worker protocol and production authentication.
+## Delivery decision for ISS-03
+
+Use the website for both the MVP and final submission. This follows the browser-based direction in charter v2.0 §3, so the interface decision requires no desktop change request. Build with Vite and configure Convex for reviewed cases and runs. Drafts and source evidence stay in tab memory. Closing the editor discards them. Existing saved drafts are unaffected. Production account authentication remains separate work.
+
+Browser imports use TypeScript, PDF.js and a dedicated ONNX Runtime Web worker. WASM runs without WebGPU or cross-origin isolation. Models are optional and downloaded on demand. Allow roughly 303 MB plus the runtime for both specialists. The 20–50 MB estimate in issue #7 was too low. This cost and device memory are the main tradeoffs for avoiding an installer and hosted inference.
 
 ## Simulation rules
 
@@ -31,7 +35,7 @@ Continue advances to a chosen working day or the next decision/completion. It st
 
 ## Local AI and extraction
 
-GLiNER2.5 Small is pinned to b5d42bf7dc7d01c40304ae4ed43c2f13c325a75b. It supplies extractive activity proposals and category suggestions on CPU. Proposed values must match literal source spans. Conservative field filters and per-line records reduce cross-line errors; they do not establish general extraction accuracy. Missing IDs and unsupported relationships stay unresolved for review.
+The browser uses revision 5e2e3f51adfb0eeb7c1f83464400b4d498d41659 of nicolasembleton/gliner2.5-small-v1-onnx. The Python comparison model remains pinned to b5d42bf7dc7d01c40304ae4ed43c2f13c325a75b. It supplies extractive activity proposals and category suggestions on CPU. Proposed values must match literal source spans. Conservative field filters and per-line records reduce cross-line errors; they do not establish general extraction accuracy. Missing IDs and unsupported relationships stay unresolved for review.
 
 PaddleOCR PP-OCRv6 tiny detection and recognition run through RapidOCR 3.10's ONNX conversion. Original Paddle-format Hugging Face artifacts remain in the model registry. The active ONNX models are obtained from RapidAI's versioned conversion mirror. OCR and native aligned columns support conservative table grouping. SLANet is downloaded but not active. The earlier XtremeDistil model failed two basic category fixtures and is not used in the app. No general-purpose 4B/9B LLM is loaded.
 
@@ -41,4 +45,10 @@ Debriefs format recorded engine facts and label model category suggestions separ
 
 See the root README for current commands and format limits. The automated suite includes approved baseline and decision paths, seeded outcomes, resource contention, earliest dates, native/legacy file parsing, source preservation, table grouping, backend workspace isolation, version guards, persistence, replay, mobile layout and a small OCR-to-review fixture.
 
-The extracted Skeld artwork, walking frames and audio are integrated. The browser movement/collision implementation is authorized; exact Unity timing, dynamic occlusion and audio mixing are not claimed. Asset provenance is in ASSET_CREDITS.md. The current build is local and has not been published.
+The extracted Skeld artwork, walking frames and audio are integrated. The browser movement/collision implementation is authorized; exact Unity timing, dynamic occlusion and audio mixing are not claimed. Asset provenance is in ASSET_CREDITS.md. Vercel builds the website from the repository root.
+
+### Browser extraction smoke check
+
+Run `pnpm test:e2e --grep "table image"` against the website with Convex running. The activity test uses the authored `tests/fixtures/printed-project.png` image. Chromium on Linux recovered both names, durations, costs and resource names (8 of 8 fields) and left missing IDs empty. The production build repeated the same result with external HTTPS requests blocked after caching the models. A fresh Chromium profile took about one minute including downloads. A cached run took about 21 seconds including browser startup, navigation and model initialization. This single clean image gives no accuracy estimate for arbitrary student documents or performance guarantee for mobile devices.
+
+The TypeScript adapter follows the [revision 5 graph protocol](https://github.com/Pastel-Org/gliner2.5-onnx-webgpu/tree/9f8173223d84bb65e6952d070137a990f93ef298/packages/gliner25). It uses the best scoring valid span per field within a line. Multiple activities on one line may need manual separation.

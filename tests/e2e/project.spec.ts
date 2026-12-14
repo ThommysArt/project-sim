@@ -130,22 +130,69 @@ test("mobile case selection and calendar fit the viewport", async ({
 test("table image: tiny OCR and local extraction produce reviewable source-backed rows", async ({
   page,
 }) => {
+  test.setTimeout(210000);
   await page.goto("/");
   await page.getByRole("button", { name: "Import your project" }).click();
+  await page.getByLabel(/Use local extraction/).check();
   await page
     .locator("input[type=file]")
     .setInputFiles("tests/fixtures/printed-project.png");
   await expect(page.getByLabel("Activity 1 name")).toHaveValue(
     "Design electronics",
-    { timeout: 60000 },
+    { timeout: 180000 },
   );
   await expect(page.getByLabel("Activity 2 name")).toHaveValue(
     "Build prototype",
   );
   await expect(page.getByLabel("Activity 1 duration")).toHaveValue("3");
   await expect(page.getByLabel("Activity 1 cost")).toHaveValue("900");
+  await expect(page.getByLabel("Activity 2 cost")).toHaveValue("600");
+  await expect(page.getByLabel("Activity 2 duration")).toHaveValue("2");
+  await expect(page.getByLabel("Activity 1 resources")).toHaveValue("Engineer");
+  await expect(page.getByLabel("Activity 2 resources")).toHaveValue(
+    "Technician",
+  );
   await expect(page.getByLabel("Activity 1 ID")).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "Save reviewed case" }),
   ).toBeDisabled();
+});
+
+test("native PDF review works without specialist downloads", async ({
+  page,
+}) => {
+  await page.setContent("<p>Confirm project requirements</p>");
+  const buffer = await page.pdf();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Import your project" }).click();
+  await expect(page.getByLabel(/Use local extraction/)).not.toBeChecked();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "project.pdf",
+      mimeType: "application/pdf",
+      buffer,
+    });
+  await expect(page.locator(".source-review")).toContainText(
+    "Confirm project requirements",
+  );
+});
+
+test("ProjectLibre reads only embedded XML and keeps predecessor IDs", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Import your project" }).click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "example.pod",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(`prefix@@@@@@@@@@ProjectLibreSeparator_MSXML@@@@@@@@@@
+    <Project xmlns="http://schemas.microsoft.com/project"><Tasks>
+    <Task><UID>4</UID><Name>Design</Name><Duration>PT8H</Duration></Task>
+    <Task><UID>5</UID><Name>Build</Name><Duration>PT16H</Duration>
+    <PredecessorLink><PredecessorUID>4</PredecessorUID><Type>1</Type></PredecessorLink></Task>
+    </Tasks></Project>`),
+  });
+  await expect(page.getByLabel("Activity 2 predecessors")).toHaveValue("4");
+  await expect(page.getByLabel("Activity 2 duration")).toHaveValue("2");
 });

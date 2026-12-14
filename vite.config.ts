@@ -5,6 +5,10 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
     plugins: [react()],
+    optimizeDeps: {
+      include: ["@huggingface/tokenizers", "onnxruntime-web/wasm"],
+    },
+    worker: { format: "es" },
     resolve: {
       alias: {
         "@aspen/core": path.resolve("packages/core/src/index.ts"),
@@ -19,12 +23,6 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "127.0.0.1",
       port: 5173,
-      proxy: {
-        "/local-api": {
-          target: "http://127.0.0.1:8765",
-          rewrite: (p) => p.replace(/^\/local-api/, ""),
-        },
-      },
     },
     build: { outDir: "dist", chunkSizeWarningLimit: 1700 },
   };

@@ -37,12 +37,12 @@ The recorded run matched four of six simple fixture labels. It missed a resource
 
 ## Image and PDF extraction
 
-Run the local HTTP service with `pnpm dev:inference`, or start the full app with `pnpm dev`.
+Run the optional reference HTTP service with `pnpm dev:inference`. The website has a separate browser implementation.
 
 GLiNER2.5 Small loads on demand from its pinned Hugging Face revision. PaddleOCR PP-OCRv6 tiny detection/recognition run through RapidOCR's ONNX CPU conversion. Source page text, OCR boxes and extracted literal spans remain attached to review drafts. The native Paddle artifacts in `docs and research/ocr-model-artifacts.json` are retained for provenance; the active ONNX files are cached by RapidOCR. SLANet is downloaded but not active.
 
 Native PDF text is preferred. Image-only pages are rasterized with `pdftoppm` and read with tiny OCR when AI extraction is selected. Aligned native text or OCR boxes may reconstruct simple table rows. Otherwise GLiNER makes conservative per-line activity proposals. Extraction is limited to the first 20 pages and 120 lines per page, with a visible limit notice. Missing values are not filled from general knowledge.
 
-The HTTP service binds to `127.0.0.1:8765`. Vite proxies `/local-api` to it. Endpoints are `/health`, `/imports`, `/models/prepare` and `/debrief`. The app uses this loopback service; no hosted inference is called. First model setup requires downloads, after which cached models run locally.
+The HTTP service binds to `127.0.0.1:8765`. Endpoints are `/health`, `/imports`, `/models/prepare` and `/debrief`. Use these endpoints directly for reference comparisons. First model setup requires downloads, after which cached models run locally.
 
 A simple printed-text fixture recovered two activity names, durations and costs after noisy cross-line extraction was corrected. This is not evidence of general table/PDF accuracy. Manual correction is required, especially for resources, dependencies, row boundaries and numbers.

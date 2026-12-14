@@ -20,7 +20,7 @@ import {
   Home,
 } from "lucide-react";
 import { type RunState, type Task, money, workingDate } from "@aspen/core";
-import { roomName } from "@aspen/core";
+import { dependenciesMet, roomName } from "@aspen/core";
 import { shipRooms } from "../../../packages/world/src/rooms";
 import type { WorldHandle } from "@aspen/world";
 import { formatDate, useDialogFocus } from "./ui";
@@ -202,7 +202,9 @@ export function Ship({
                     <small>
                       {run.activities[t.id].status === "done"
                         ? "Complete"
-                        : `${run.activities[t.id].worked}/${t.duration}d`}
+                        : !dependenciesMet(run, t)
+                          ? "Blocked"
+                          : `${run.activities[t.id].worked}/${t.duration}d`}
                     </small>
                   </button>
                 ))}

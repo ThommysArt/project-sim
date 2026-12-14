@@ -20,7 +20,7 @@ import {
   type RunState,
   type Task,
 } from "@aspen/core";
-import { roomName } from "@aspen/core";
+import { dependenciesMet, roomName } from "@aspen/core";
 import { download } from "./ui";
 
 export function Activities({
@@ -99,6 +99,7 @@ export function Activities({
                         />
                       </div>
                       <small>
+                        {!dependenciesMet(run, t) && "Blocked · "}
                         {a.worked}/{t.duration} working days
                       </small>
                     </td>

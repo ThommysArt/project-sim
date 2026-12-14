@@ -1,6 +1,7 @@
 import {
   validateCase,
   type Effects,
+  type Task,
   type ProjectCase,
   type RunState,
 } from "./model";
@@ -74,6 +75,10 @@ export function createRun(
     deferredEffects: [],
   };
 }
+export function dependenciesMet(run: RunState, task: Task) {
+  return task.predecessors.every((id) => run.activities[id]?.status === "done");
+}
+
 export function advanceRun(
   input: RunState,
   targetDay: number,
@@ -93,7 +98,7 @@ export function advanceRun(
       (t) =>
         run.activities[t.id].status === "waiting" &&
         run.activities[t.id].releaseDay <= run.day + 1 &&
-        t.predecessors.every((id) => run.activities[id]?.status === "done"),
+        dependenciesMet(run, t),
     );
     const due = run.deferredEffects.filter((e) =>
       ready.some((t) => t.id === e.taskId),

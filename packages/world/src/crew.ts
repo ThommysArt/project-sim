@@ -38,8 +38,8 @@ function head(view: View, color: number) {
     </g>`;
 }
 
-function frame(view: View, step: number) {
-  const [paint, shade, light] = shells[0];
+function frame(view: View, step: number, color: number) {
+  const [paint, shade, light] = shells[color];
   const side = view === "side";
   const feet = [-1, 1].map((sign) => {
     const stride = sign * step;
@@ -68,7 +68,7 @@ function frame(view: View, step: number) {
       <path d="M74 163h44" stroke="${light}" stroke-width="8"/>
       <rect x="79" y="158" width="34" height="14" rx="6" fill="#62f3ff" stroke-width="5"/>
       ${arms[1]}
-      ${head(view, 0)}
+      ${head(view, color)}
     </g>`;
 }
 
@@ -81,7 +81,7 @@ export const crewPortraits = shells.map((_, i) =>
   svg(192, 192, `<g transform="translate(0 13)">${head("front", i)}</g>`),
 );
 
-export function walkingSheet() {
+export function walkingSheet(color = 0) {
   const views: View[] = ["front", "side", "back"];
   return svg(
     768,
@@ -91,7 +91,7 @@ export function walkingSheet() {
         [1, 0, -1, 0]
           .map(
             (step, col) =>
-              `<g transform="translate(${col * 192} ${row * 256})">${frame(view, step)}</g>`,
+              `<g transform="translate(${col * 192} ${row * 256})">${frame(view, step, color)}</g>`,
           )
           .join(""),
       )

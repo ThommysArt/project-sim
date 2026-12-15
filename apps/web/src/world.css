@@ -231,6 +231,27 @@
 .ship-room svg {
   color: var(--accent);
 }
+.ship-room .room-status {
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid #ffffff26;
+  border-radius: 999px;
+  padding: 0.25em 0.8em;
+}
+.ship-room .room-status.active {
+  color: #9adcff;
+  border-color: #78deff55;
+}
+.ship-room .room-status.done {
+  color: #8ce8b4;
+  border-color: #7be3ae55;
+}
+.ship-room .room-status.locked {
+  color: #9aa7cc;
+}
 .ship-instruction {
   bottom: var(--pad);
   left: var(--pad);
@@ -315,6 +336,10 @@
   background: #ffcf63;
   color: var(--base);
 }
+.map-plan .sealed {
+  opacity: 0.5;
+  filter: grayscale(0.7);
+}
 .map-room-buttons {
   display: grid;
   gap: 8px;
@@ -334,6 +359,9 @@
 }
 .map-room-buttons button:hover {
   background: var(--highlight);
+}
+.map-room-buttons button.locked {
+  opacity: 0.55;
 }
 .touch-pad button {
   touch-action: none;

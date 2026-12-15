@@ -1,4 +1,8 @@
-import { stationTasks } from "../../../packages/world/src/stations";
+import {
+  roomBoard,
+  stationTasks,
+  type RoomStatus,
+} from "../../../packages/world/src/stations";
 import { crewPortraits } from "../../../packages/world/src/crew";
 import {
   useEffect,
@@ -85,8 +89,47 @@ export function Ship({
       world.current = null;
     };
   }, []);
+  const board = roomBoard(run);
+  const states = Object.fromEntries(
+    Object.entries(board).map(([name, entry]) => [name, entry.status]),
+  ) as Record<string, RoomStatus>;
+  const roomStatus = states[room] || "open";
+  const statusLabel: Record<RoomStatus, string> = {
+    open: "",
+    active: "In progress",
+    locked: "Sealed",
+    done: "Complete",
+  };
   useEffect(() => {
-    if (ready) world.current?.setTasks(stationTasks(run));
+    if (!ready) return;
+    const stations = stationTasks(run);
+    world.current?.setTasks(stations);
+    world.current?.setRooms(board);
+    const alarmTask = stations.find((t) => t.decision);
+    world.current?.setAlarm(alarmTask ? alarmTask.room : null);
+    const steam = new Set<string>();
+    for (const t of run.project.tasks) {
+      const activity = run.activities[t.id];
+      if (activity.status !== "done" && activity.blockedDays >= 2)
+        steam.add(roomName(t.room));
+    }
+    const sparks = new Set<string>();
+    if (run.escapedDefects > 0) {
+      let added = 0;
+      for (const r of shipRooms) {
+        if (added >= 3) break;
+        const status = board[r.name]?.status || "open";
+        if (status === "active") {
+          sparks.add(r.name);
+          added++;
+        }
+      }
+    }
+    world.current?.setHazards({
+      overBudget: run.spentCents > run.project.budgetCents,
+      steam: [...steam],
+      sparks: [...sparks],
+    });
   }, [run, ready, world]);
   useLayoutEffect(
     () => world.current?.setPaused(paused),
@@ -237,6 +280,11 @@ export function Ship({
         <div className="ship-room">
           <MapPin size={18} />
           {room}
+          {statusLabel[roomStatus] && (
+            <span className={`room-status ${roomStatus}`}>
+              {statusLabel[roomStatus]}
+            </span>
+          )}
         </div>
         <div className="touch-pad">
           {[
@@ -289,35 +337,45 @@ export function Ship({
                 src="/assets/station.webp"
                 alt="Full layout of Aster Works"
               />
-              {shipRooms.map((station) => (
-                <span
-                  key={station.name}
-                  className={room === station.name ? "here" : ""}
-                  style={{
-                    left: (station.x / 4608) * 100 + "%",
-                    top: (station.y / 3072) * 100 + "%",
-                  }}
-                >
-                  {station.name}
-                </span>
-              ))}
+              {shipRooms.map((station) => {
+                const status = states[station.name] || "open";
+                return (
+                  <span
+                    key={station.name}
+                    className={`${room === station.name ? "here" : ""} ${status === "locked" || status === "done" ? "sealed" : ""}`}
+                    style={{
+                      left: (station.x / 4608) * 100 + "%",
+                      top: (station.y / 3072) * 100 + "%",
+                    }}
+                  >
+                    {station.name}
+                    {status === "locked" && " · sealed"}
+                    {status === "done" && " · done"}
+                  </span>
+                );
+              })}
             </div>
             <div className="map-room-buttons">
               {run.project.tasks
                 .filter((t) => run.activities[t.id].status !== "done")
-                .map((t, index) => (
-                  <button
-                    key={t.id}
-                    data-controller-start={index === 0 ? "" : undefined}
-                    onClick={() => {
-                      onMapChange(false);
-                      world.current?.locate(t.room);
-                    }}
-                  >
-                    <LocateFixed size={15} />
-                    {roomName(t.room)} · {t.name}
-                  </button>
-                ))}
+                .map((t, index) => {
+                  const locked = states[roomName(t.room)] === "locked";
+                  return (
+                    <button
+                      key={t.id}
+                      className={locked ? "locked" : ""}
+                      data-controller-start={index === 0 ? "" : undefined}
+                      onClick={() => {
+                        onMapChange(false);
+                        world.current?.locate(t.room);
+                      }}
+                    >
+                      <LocateFixed size={15} />
+                      {roomName(t.room)} · {t.name}
+                      {locked ? " (sealed)" : ""}
+                    </button>
+                  );
+                })}
             </div>
           </div>
           <p>

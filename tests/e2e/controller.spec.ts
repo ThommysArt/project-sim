@@ -116,13 +116,21 @@ test("controller bindings, station input and project feedback", async ({
   const task = page.getByRole("dialog", { name: "Project station" });
   await expect(task).toBeVisible();
   await expect(
-    task.getByRole("heading", { name: "Complete customer acceptance" }),
+    task.getByRole("heading", { name: "Agree requirements and acceptance checks" }),
   ).toBeVisible();
   await expect.poll(pulses).toEqual([85]);
   await task.getByRole("button", { name: "Close", exact: true }).click();
   await expect(task).not.toBeVisible();
+  // Sealed rooms are physically closed: walking south leaves Planning through
+  // its open door and enters Observatory, an always-open room.
   await press(13);
-  await expect(page.locator(".ship-room")).toHaveText("Clinic");
+  await expect(page.locator(".ship-room")).toContainText("Observatory", {
+    timeout: 15000,
+  });
+  await press(12);
+  await expect(page.locator(".ship-room")).toContainText("Planning", {
+    timeout: 15000,
+  });
   await press();
 
   await page.getByRole("button", { name: "Calendar", exact: true }).click();

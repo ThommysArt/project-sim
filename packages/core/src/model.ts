@@ -34,13 +34,21 @@ export const legacyRooms: Record<string, string> = {
   Communications: "Signals",
 };
 export const roomName = (name: string) => legacyRooms[name] ?? name;
+export const predecessorLinkSchema = z.preprocess(
+  (value) => (typeof value === "string" ? { id: value } : value),
+  z.object({
+    id: z.string().trim().min(1).max(80),
+    lagDays: z.number().min(0).max(3650).default(0),
+  }),
+);
+export type PredecessorLink = z.infer<typeof predecessorLinkSchema>;
 const cents = z.number().int().min(0).max(1e12);
 export const taskSchema = z.object({
   id: z.string().trim().min(1).max(80),
   name: z.string().trim().min(1).max(240),
   duration: z.number().int().min(1).max(3650),
   costCents: cents,
-  predecessors: z.array(z.string()).default([]),
+  predecessors: z.array(predecessorLinkSchema).default([]),
   resources: z.array(z.string()).default([]),
   room: z.preprocess(
     (value) =>
@@ -59,7 +67,7 @@ export const effectsSchema = z.object({
         durationDelta: z.number().int().default(0),
         costDeltaCents: z.number().int().default(0),
         waitDays: z.number().int().min(0).default(0),
-        predecessors: z.array(z.string()).optional(),
+        predecessors: z.array(predecessorLinkSchema).optional(),
       }),
     )
     .default([]),
@@ -136,9 +144,9 @@ export function validateCase(value: unknown): ProjectCase {
     taskIds.add(t.id);
   }
   for (const t of project.tasks) {
-    for (const id of t.predecessors)
-      if (!taskIds.has(id))
-        throw new Error(`${t.name}: predecessor ${id} does not exist.`);
+    for (const link of t.predecessors)
+      if (!taskIds.has(link.id))
+        throw new Error(`${t.name}: predecessor ${link.id} does not exist.`);
     for (const id of t.resources)
       if (!resourceIds.has(id))
         throw new Error(`${t.name}: resource ${id} does not exist.`);
@@ -152,7 +160,9 @@ export function validateCase(value: unknown): ProjectCase {
       throw new Error("Activity dependencies contain a cycle.");
     if (checked.has(id)) return;
     stack.add(id);
-    project.tasks.find((t) => t.id === id)!.predecessors.forEach(visit);
+    project.tasks
+      .find((t) => t.id === id)!
+      .predecessors.forEach((link) => visit(link.id));
     stack.delete(id);
     checked.add(id);
   };

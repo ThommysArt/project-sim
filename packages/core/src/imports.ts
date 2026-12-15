@@ -23,6 +23,7 @@ export interface TaskRow {
   duration: string;
   cost: string;
   predecessors: string;
+  predecessorLags?: Record<string, number>;
   resources: string;
   resourceCapacities?: Record<string, number>;
   room: Task["room"];
@@ -96,39 +97,65 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
   );
   const isMilestone = (task: (typeof draft.tasks)[number]) =>
     String(task.fields.milestone ?? "") === "1";
-  const flagLink = (task: (typeof draft.tasks)[number], predecessor: any) => {
-    const type = scalar(predecessor.Type),
-      lag = scalar(predecessor.LinkLag),
-      uid = scalar(predecessor.PredecessorUID);
-    if ((type && type !== "1") || (lag && Number(lag) !== 0))
+  // MSPDI LagFormat values for working-time minutes/hours/days/weeks and their
+  // estimated variants. Elapsed and percent formats cannot be mapped to working
+  // days and stay review issues.
+  const supportedLagFormats = new Set([
+    "",
+    "3",
+    "5",
+    "7",
+    "9",
+    "11",
+    "35",
+    "37",
+    "39",
+    "41",
+    "43",
+  ]);
+  const linkDetails = (task: (typeof draft.tasks)[number], link: any) => {
+    const type = scalar(link.Type),
+      lag = scalar(link.LinkLag),
+      format = scalar(link.LagFormat),
+      uid = scalar(link.PredecessorUID);
+    // LinkLag is stored in tenths of a minute regardless of LagFormat.
+    const tenths = lag.trim() === "" ? 0 : Number(lag);
+    const lagMinutes = Number.isFinite(tenths) ? tenths / 10 : NaN;
+    const lagDays = lagMinutes / (hoursPerDay * 60);
+    const unsupported =
+      (type && type !== "1") ||
+      !Number.isFinite(lagDays) ||
+      lagDays < 0 ||
+      (lagMinutes !== 0 && !supportedLagFormats.has(format));
+    if (unsupported)
       addDraftIssue(
         draft,
         "predecessors",
-        `Predecessor ${uid || "unknown"} uses link type ${type || "1"} with lag ${lag || "0"}; imported as finish-to-start without lag. Review required.`,
+        `Predecessor ${uid || "unknown"} uses link type ${type || "1"} with lag ${lag || "0"}${format ? ` (${format})` : ""}; imported as finish-to-start without lag. Review required.`,
         task.source,
       );
+    return { id: uid, lagDays: unsupported ? 0 : Math.max(0, lagDays) };
   };
-  const predecessorIds = (
+  const predecessorLinks = (
     task: (typeof draft.tasks)[number],
     seen = new Set<string>(),
-  ): string[] => {
+  ): { id: string; lagDays: number }[] => {
     const links = Array.isArray(task.fields.predecessors)
       ? task.fields.predecessors
       : [];
     return links.flatMap((link: any) => {
-      flagLink(task, link);
-      const id = scalar(link.PredecessorUID);
+      const { id, lagDays } = linkDetails(task, link);
       if (!id || seen.has(id)) return [];
       seen.add(id);
       const target = byId.get(id);
-      if (!target || !isMilestone(target)) return [id];
+      if (!target || !isMilestone(target)) return [{ id, lagDays }];
       addDraftIssue(
         draft,
         "predecessors",
         `Milestone ${scalar(target.fields.name) || id} was excluded; successor links use its predecessors.`,
         target.source,
       );
-      return predecessorIds(target, seen);
+      return predecessorLinks(target, seen);
     });
   };
   return draft.tasks
@@ -141,10 +168,21 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
       const f = t.fields;
       let pred = scalar(f.predecessors);
       let assigned = "";
+      let predecessorLags: Record<string, number> | undefined;
       let resourceCapacities: Record<string, number> | undefined;
       if (["pod", "xml"].includes(draft.source.format)) {
-        if (Array.isArray(f.predecessors))
-          pred = [...new Set(predecessorIds(t))].join(", ");
+        if (Array.isArray(f.predecessors)) {
+          const lags = new Map<string, number>();
+          for (const link of predecessorLinks(t))
+            lags.set(link.id, Math.max(lags.get(link.id) ?? 0, link.lagDays));
+          pred = [...lags.keys()].join(", ");
+          const kept = Object.fromEntries(
+            [...lags]
+              .filter(([, days]) => days > 0)
+              .map(([id, days]) => [id, Number(days.toFixed(4))]),
+          );
+          if (Object.keys(kept).length) predecessorLags = kept;
+        }
         const assignedResources = assignments
           .filter((a) => scalar(a.TaskUID) === scalar(f.id))
           .map((a) => {
@@ -179,6 +217,7 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
         duration: durationDays(f.duration, f.duration_unit, hoursPerDay),
         cost,
         predecessors: pred,
+        ...(predecessorLags ? { predecessorLags } : {}),
         resources: assigned,
         ...(resourceCapacities ? { resourceCapacities } : {}),
         room: "Planning",
@@ -256,7 +295,8 @@ export function projectFromRows(
       predecessors: r.predecessors
         .split(",")
         .map((s) => s.trim())
-        .filter(Boolean),
+        .filter(Boolean)
+        .map((id) => ({ id, lagDays: r.predecessorLags?.[id] ?? 0 })),
       resources: r.resources
         .split(",")
         .map((s) => s.trim())

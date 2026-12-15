@@ -75,8 +75,19 @@ export function createRun(
     deferredEffects: [],
   };
 }
-export function dependenciesMet(run: RunState, task: Task) {
-  return task.predecessors.every((id) => run.activities[id]?.status === "done");
+export function dependenciesMet(
+  run: RunState,
+  task: Task,
+  day = run.day + 1,
+) {
+  return task.predecessors.every((link) => {
+    const activity = run.activities[link.id];
+    return (
+      activity?.status === "done" &&
+      activity.finishDay !== null &&
+      day >= activity.finishDay + 1 + link.lagDays
+    );
+  });
 }
 
 export function advanceRun(

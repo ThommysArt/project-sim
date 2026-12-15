@@ -90,7 +90,11 @@ export function Activities({
                       </span>
                       <strong>{t.name}</strong>
                     </td>
-                    <td>{t.predecessors.join(", ") || "None"}</td>
+                    <td>
+                      {t.predecessors
+                        .map((p) => (p.lagDays ? `${p.id} (+${p.lagDays}d)` : p.id))
+                        .join(", ") || "None"}
+                    </td>
                     <td>{t.resources.join(", ") || "Unassigned"}</td>
                     <td>
                       <div className="inline-progress">

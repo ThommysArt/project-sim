@@ -87,10 +87,10 @@ describe("simulation invariants", () => {
   it("keeps checks behind assembly and acceptance behind successful checks", () => {
     const project = teachingCases[0];
     expect(project.tasks.find((t) => t.id === "F")!.predecessors).toEqual([
-      "E",
+      { id: "E", lagDays: 0 },
     ]);
     expect(project.tasks.find((t) => t.id === "G")!.predecessors).toEqual([
-      "F",
+      { id: "F", lagDays: 0 },
     ]);
     let run = createRun(project, "2026-11-24");
     while (run.status !== "completed") {
@@ -155,9 +155,9 @@ describe("simulation invariants", () => {
       const final = advanceRun(complete, 30, { ignoreEvents: true });
       expect(final.activities.E.startDay).toBe(12);
       for (const task of project.tasks)
-        for (const id of task.predecessors) {
+        for (const link of task.predecessors) {
           expect(final.activities[task.id].startDay!).toBeGreaterThan(
-            final.activities[id].finishDay!,
+            final.activities[link.id].finishDay!,
           );
         }
     },
@@ -230,6 +230,49 @@ describe("simulation invariants", () => {
     run = chooseDecision(run, "e", "x");
     expect(() => advanceRun(run, 1000)).toThrow(/duration|Too small/);
   });
+  it("honors finish-to-start lag in working days", () => {
+    const project = validateCase({
+      id: "lagged",
+      title: "Lagged",
+      currency: "USD",
+      budgetCents: 1000000,
+      deadlineDays: 30,
+      resources: [{ id: "R", name: "R", capacity: 2 }],
+      tasks: [
+        {
+          id: "A",
+          name: "A",
+          duration: 2,
+          costCents: 100,
+          predecessors: [],
+          resources: ["R"],
+          room: "Planning",
+        },
+        {
+          id: "B",
+          name: "B",
+          duration: 2,
+          costCents: 100,
+          predecessors: [{ id: "A", lagDays: 3 }],
+          resources: [],
+          room: "Planning",
+        },
+        {
+          id: "C",
+          name: "C",
+          duration: 1,
+          costCents: 100,
+          predecessors: ["A"],
+          resources: [],
+          room: "Planning",
+        },
+      ],
+    });
+    const run = baseline(project);
+    expect(run.activities.A.finishDay).toBe(2);
+    expect(run.activities.C.startDay).toBe(3);
+    expect(run.activities.B.startDay).toBe(6);
+  });
   it("stops before a decision activity progresses", () => {
     const run = advanceRun(createRun(teachingCases[0], "2026-11-24"), 1000);
     expect(run.day).toBe(2);
@@ -269,7 +312,7 @@ describe("simulation invariants", () => {
   });
   it("rejects dependency cycles and missing resources", () => {
     const p = structuredClone(teachingCases[0]);
-    p.tasks[0].predecessors = ["G"];
+    p.tasks[0].predecessors = [{ id: "G", lagDays: 0 }];
     expect(() => validateCase(p)).toThrow(/cycle/);
     p.tasks[0].predecessors = [];
     p.tasks[0].resources = ["missing"];

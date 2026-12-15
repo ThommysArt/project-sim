@@ -181,9 +181,10 @@ export function Ship({
                           : "No dependencies"}
                         {t.predecessors
                           .map(
-                            (id) =>
-                              taskNames.get(id) +
-                              (run.activities[id].status === "done"
+                            (link) =>
+                              taskNames.get(link.id) +
+                              (link.lagDays ? ` (+${link.lagDays}d)` : "") +
+                              (run.activities[link.id].status === "done"
                                 ? " (complete)"
                                 : ""),
                           )

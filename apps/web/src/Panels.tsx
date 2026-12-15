@@ -20,7 +20,7 @@ import {
   type RunState,
   type Task,
 } from "@aspen/core";
-import { dependenciesMet, roomName } from "@aspen/core";
+import { dependenciesMet, linkLabel, roomName } from "@aspen/core";
 import { download } from "./ui";
 
 export function Activities({
@@ -91,9 +91,8 @@ export function Activities({
                       <strong>{t.name}</strong>
                     </td>
                     <td>
-                      {t.predecessors
-                        .map((p) => (p.lagDays ? `${p.id} (+${p.lagDays}d)` : p.id))
-                        .join(", ") || "None"}
+                      {t.predecessors.map((p) => linkLabel(p)).join(", ") ||
+                        "None"}
                     </td>
                     <td>{t.resources.join(", ") || "Unassigned"}</td>
                     <td>

@@ -39,7 +39,7 @@ import {
   type RunState,
   type Task,
 } from "@aspen/core";
-import { dependenciesMet, roomName } from "@aspen/core";
+import { dependenciesMet, linkLabel, roomName } from "@aspen/core";
 import {
   loadControllerSettings,
   playControllerFeedback,
@@ -706,9 +706,8 @@ export function App({
                     <td>{t.duration}</td>
                     <td>{money(t.costCents, inspect.currency)}</td>
                     <td>
-                      {t.predecessors
-                        .map((p) => (p.lagDays ? `${p.id} (+${p.lagDays}d)` : p.id))
-                        .join(", ") || "None"}
+                      {t.predecessors.map((p) => linkLabel(p)).join(", ") ||
+                        "None"}
                     </td>
                   </tr>
                 ))}
@@ -770,12 +769,13 @@ export function App({
             <dt>Predecessors</dt>
             <dd>
               {task.predecessors
-                .map((link) => {
-                  const name =
+                .map((link) =>
+                  linkLabel(
+                    link,
                     run.project.tasks.find((t) => t.id === link.id)?.name ||
-                    link.id;
-                  return link.lagDays ? `${name} (+${link.lagDays}d lag)` : name;
-                })
+                      link.id,
+                  ),
+                )
                 .join(", ") || "None"}
             </dd>
             <dt>Resources</dt>

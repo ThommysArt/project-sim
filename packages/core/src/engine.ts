@@ -82,11 +82,30 @@ export function dependenciesMet(
 ) {
   return task.predecessors.every((link) => {
     const activity = run.activities[link.id];
-    return (
-      activity?.status === "done" &&
-      activity.finishDay !== null &&
-      day >= activity.finishDay + 1 + link.lagDays
-    );
+    if (!activity || activity.startDay === null) return false;
+    const pred = run.project.tasks.find((t) => t.id === link.id);
+    if (!pred) return false;
+    const start = activity.startDay;
+    const finish =
+      activity.status === "done" && activity.finishDay !== null
+        ? activity.finishDay
+        : start + pred.duration - 1;
+    const lag = link.lagDays;
+    let earliest: number;
+    switch (link.type) {
+      case "SS":
+        earliest = start + lag;
+        break;
+      case "FF":
+        earliest = finish + lag - task.duration + 1;
+        break;
+      case "SF":
+        earliest = start + lag - task.duration + 1;
+        break;
+      default:
+        earliest = finish + 1 + lag;
+    }
+    return day >= earliest;
   });
 }
 
@@ -147,29 +166,43 @@ export function advanceRun(
     for (const task of run.project.tasks)
       if (run.activities[task.id].status === "active")
         for (const r of task.resources) usage[r] = (usage[r] || 0) + 1;
-    for (const task of ready) {
-      const activity = run.activities[task.id];
-      if (activity.releaseDay > day) continue;
-      if (
-        task.resources.some(
-          (id) =>
-            (usage[id] || 0) >=
-            (run.project.resources.find((r) => r.id === id)?.capacity || 1),
+    // Typed links can make a task start on the same day its predecessor does
+    // (SS/FF/SF and leads), so activation repeats until no task can start.
+    const blockedToday = new Set<string>();
+    let activated = true;
+    while (activated) {
+      activated = false;
+      for (const task of run.project.tasks) {
+        const activity = run.activities[task.id];
+        if (
+          activity.status !== "waiting" ||
+          activity.releaseDay > day ||
+          !dependenciesMet(run, task, day)
         )
-      ) {
-        activity.blockedDays++;
-        continue;
+          continue;
+        if (
+          task.resources.some(
+            (id) =>
+              (usage[id] || 0) >=
+              (run.project.resources.find((r) => r.id === id)?.capacity || 1),
+          )
+        ) {
+          blockedToday.add(task.id);
+          continue;
+        }
+        activity.status = "active";
+        activity.startDay = day;
+        for (const r of task.resources) usage[r] = (usage[r] || 0) + 1;
+        activated = true;
+        run.log.push({
+          day,
+          type: "start",
+          message: `${task.name} started.`,
+          taskId: task.id,
+        });
       }
-      activity.status = "active";
-      activity.startDay = day;
-      for (const r of task.resources) usage[r] = (usage[r] || 0) + 1;
-      run.log.push({
-        day,
-        type: "start",
-        message: `${task.name} started.`,
-        taskId: task.id,
-      });
     }
+    for (const id of blockedToday) run.activities[id].blockedDays++;
     for (const task of run.project.tasks) {
       const activity = run.activities[task.id];
       if (activity.status !== "active") continue;

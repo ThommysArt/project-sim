@@ -87,10 +87,10 @@ describe("simulation invariants", () => {
   it("keeps checks behind assembly and acceptance behind successful checks", () => {
     const project = teachingCases[0];
     expect(project.tasks.find((t) => t.id === "F")!.predecessors).toEqual([
-      { id: "E", lagDays: 0 },
+      { id: "E", type: "FS", lagDays: 0 },
     ]);
     expect(project.tasks.find((t) => t.id === "G")!.predecessors).toEqual([
-      { id: "F", lagDays: 0 },
+      { id: "F", type: "FS", lagDays: 0 },
     ]);
     let run = createRun(project, "2026-11-24");
     while (run.status !== "completed") {
@@ -273,6 +273,65 @@ describe("simulation invariants", () => {
     expect(run.activities.C.startDay).toBe(3);
     expect(run.activities.B.startDay).toBe(6);
   });
+  it("honors start-to-start, finish-to-finish, and lead links", () => {
+    const project = validateCase({
+      id: "typed",
+      title: "Typed links",
+      currency: "USD",
+      budgetCents: 1000000,
+      deadlineDays: 30,
+      resources: [],
+      tasks: [
+        {
+          id: "A",
+          name: "A",
+          duration: 4,
+          costCents: 100,
+          predecessors: [],
+          resources: [],
+          room: "Planning",
+        },
+        {
+          id: "B",
+          name: "B",
+          duration: 2,
+          costCents: 100,
+          predecessors: [{ id: "A", type: "SS", lagDays: 1 }],
+          resources: [],
+          room: "Planning",
+        },
+        {
+          id: "C",
+          name: "C",
+          duration: 3,
+          costCents: 100,
+          predecessors: [{ id: "B", type: "FF", lagDays: 1 }],
+          resources: [],
+          room: "Planning",
+        },
+        {
+          id: "D",
+          name: "D",
+          duration: 1,
+          costCents: 100,
+          predecessors: [{ id: "A", type: "FS", lagDays: -2 }],
+          resources: [],
+          room: "Planning",
+        },
+      ],
+    });
+    const run = baseline(project);
+    // A runs days 1-4. SS+1 lets B start on day 2 and finish on day 3.
+    expect(run.activities.A.startDay).toBe(1);
+    expect(run.activities.B.startDay).toBe(2);
+    expect(run.activities.B.finishDay).toBe(3);
+    // FF+1 requires C to finish on day 4, so with duration 3 it starts day 2.
+    expect(run.activities.C.startDay).toBe(2);
+    expect(run.activities.C.finishDay).toBe(4);
+    // FS-2 is a two-day lead: D may start on day 3, before A completes.
+    expect(run.activities.D.startDay).toBe(3);
+    expect(run.activities.D.finishDay).toBe(3);
+  });
   it("stops before a decision activity progresses", () => {
     const run = advanceRun(createRun(teachingCases[0], "2026-11-24"), 1000);
     expect(run.day).toBe(2);
@@ -312,7 +371,7 @@ describe("simulation invariants", () => {
   });
   it("rejects dependency cycles and missing resources", () => {
     const p = structuredClone(teachingCases[0]);
-    p.tasks[0].predecessors = [{ id: "G", lagDays: 0 }];
+    p.tasks[0].predecessors = [{ id: "G", type: "FS", lagDays: 0 }];
     expect(() => validateCase(p)).toThrow(/cycle/);
     p.tasks[0].predecessors = [];
     p.tasks[0].resources = ["missing"];

@@ -21,7 +21,7 @@ import {
   Home,
 } from "lucide-react";
 import { type RunState, type Task, money, workingDate } from "@aspen/core";
-import { dependenciesMet, roomName } from "@aspen/core";
+import { dependenciesMet, linkLabel, roomName } from "@aspen/core";
 import { shipRooms } from "../../../packages/world/src/rooms";
 import type { WorldHandle } from "@aspen/world";
 import { formatDate, useDialogFocus } from "./ui";
@@ -182,8 +182,7 @@ export function Ship({
                         {t.predecessors
                           .map(
                             (link) =>
-                              taskNames.get(link.id) +
-                              (link.lagDays ? ` (+${link.lagDays}d)` : "") +
+                              linkLabel(link, taskNames.get(link.id)) +
                               (run.activities[link.id].status === "done"
                                 ? " (complete)"
                                 : ""),

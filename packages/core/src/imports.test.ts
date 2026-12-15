@@ -45,7 +45,7 @@ describe("source draft normalization", () => {
     expect(row.startDate).toBe("2026-12-04");
     expect(row.cost).toBe("900");
   });
-  it("maps POD assignments and flags unsupported links for review", () => {
+  it("maps POD assignments and preserves typed links with lag", () => {
     const source = draft(
       {
         id: "1",
@@ -63,21 +63,16 @@ describe("source draft normalization", () => {
     const row = draftRows(source)[0];
     expect(row.resources).toBe("Engineer");
     expect(row.predecessors).toBe("2");
+    expect(row.predecessorLinks).toEqual({
+      "2": { type: "SS", lagDays: 1 },
+    });
     expect(
-      source.issues.filter(
-        (issue) =>
-          issue.field === "predecessors" &&
-          issue.message.includes("link type 3"),
-      ),
-    ).toHaveLength(1);
+      source.issues.filter((issue) => issue.field === "predecessors"),
+    ).toHaveLength(0);
     draftRows(source);
     expect(
-      source.issues.filter(
-        (issue) =>
-          issue.field === "predecessors" &&
-          issue.message.includes("link type 3"),
-      ),
-    ).toHaveLength(1);
+      source.issues.filter((issue) => issue.field === "predecessors"),
+    ).toHaveLength(0);
   });
   it("bypasses XML milestones and preserves declared resource capacities", () => {
     const source = draft({}, "xml", {
@@ -142,7 +137,7 @@ describe("source draft normalization", () => {
       { id: "Crew", name: "Crew", capacity: 3 },
     ]);
     expect(project.tasks.find((task) => task.id === "3")!.predecessors).toEqual(
-      [{ id: "1", lagDays: 0 }],
+      [{ id: "1", type: "FS", lagDays: 0 }],
     );
   });
   it("preserves working-time finish-to-start lag from XML links", () => {
@@ -187,7 +182,7 @@ describe("source draft normalization", () => {
     const rows = draftRows(source);
     const row = rows.find((r) => r.id === "1")!;
     expect(row.predecessors).toBe("2");
-    expect(row.predecessorLags).toEqual({ "2": 2 });
+    expect(row.predecessorLinks).toEqual({ "2": { type: "FS", lagDays: 2 } });
     expect(
       source.issues.filter((issue) => issue.field === "predecessors"),
     ).toHaveLength(0);
@@ -201,13 +196,36 @@ describe("source draft normalization", () => {
     });
     expect(
       project.tasks.find((task) => task.id === "1")!.predecessors,
-    ).toEqual([{ id: "2", lagDays: 2 }]);
+    ).toEqual([{ id: "2", type: "FS", lagDays: 2 }]);
   });
-  it("flags elapsed, percent, and negative lags for review", () => {
+  it("preserves negative lag as a lead", () => {
+    const source = draft(
+      {
+        id: "1",
+        name: "Design",
+        duration: "PT8H0M0S",
+        cost: "50",
+        predecessors: [
+          {
+            PredecessorUID: ["2"],
+            Type: ["1"],
+            LinkLag: ["-9600"],
+            LagFormat: ["7"],
+          },
+        ],
+      },
+      "xml",
+    );
+    const row = draftRows(source)[0];
+    expect(row.predecessorLinks).toEqual({ "2": { type: "FS", lagDays: -2 } });
+    expect(
+      source.issues.filter((issue) => issue.field === "predecessors"),
+    ).toHaveLength(0);
+  });
+  it("flags elapsed and percent lags for review", () => {
     for (const [lagFormat, linkLag] of [
       ["8", "9600"],
       ["19", "500"],
-      ["7", "-9600"],
     ]) {
       const source = draft(
         {
@@ -225,7 +243,7 @@ describe("source draft normalization", () => {
         "xml",
       );
       const row = draftRows(source)[0];
-      expect(row.predecessorLags).toBeUndefined();
+      expect(row.predecessorLinks).toBeUndefined();
       expect(
         source.issues.some(
           (issue) =>

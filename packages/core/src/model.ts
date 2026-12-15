@@ -34,14 +34,25 @@ export const legacyRooms: Record<string, string> = {
   Communications: "Signals",
 };
 export const roomName = (name: string) => legacyRooms[name] ?? name;
+export const linkTypes = ["FS", "SS", "FF", "SF"] as const;
+export type LinkType = (typeof linkTypes)[number];
 export const predecessorLinkSchema = z.preprocess(
   (value) => (typeof value === "string" ? { id: value } : value),
   z.object({
     id: z.string().trim().min(1).max(80),
-    lagDays: z.number().min(0).max(3650).default(0),
+    type: z.enum(linkTypes).default("FS"),
+    lagDays: z.number().min(-3650).max(3650).default(0),
   }),
 );
 export type PredecessorLink = z.infer<typeof predecessorLinkSchema>;
+export function linkLabel(link: PredecessorLink, name = link.id) {
+  if (link.type === "FS" && link.lagDays === 0) return name;
+  const lag =
+    link.lagDays === 0
+      ? ""
+      : `${link.lagDays > 0 ? "+" : ""}${link.lagDays}d`;
+  return `${name} ${link.type}${lag}`;
+}
 const cents = z.number().int().min(0).max(1e12);
 export const taskSchema = z.object({
   id: z.string().trim().min(1).max(80),

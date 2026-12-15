@@ -142,8 +142,98 @@ describe("source draft normalization", () => {
       { id: "Crew", name: "Crew", capacity: 3 },
     ]);
     expect(project.tasks.find((task) => task.id === "3")!.predecessors).toEqual(
-      ["1"],
+      [{ id: "1", lagDays: 0 }],
     );
+  });
+  it("preserves working-time finish-to-start lag from XML links", () => {
+    const source = draft(
+      {
+        id: "1",
+        name: "Design",
+        duration: "PT8H0M0S",
+        cost: "50",
+        predecessors: [
+          {
+            PredecessorUID: ["2"],
+            Type: ["1"],
+            LinkLag: ["9600"],
+            LagFormat: ["7"],
+          },
+        ],
+      },
+      "xml",
+    );
+    source.tasks.push({
+      source: {},
+      raw: {
+        id: "2",
+        name: "Foundation",
+        duration: "PT8H0M0S",
+        cost: "50",
+        summary: "0",
+        milestone: "0",
+        predecessors: [],
+      },
+      fields: {
+        id: "2",
+        name: "Foundation",
+        duration: "PT8H0M0S",
+        cost: "50",
+        summary: "0",
+        milestone: "0",
+        predecessors: [],
+      },
+    });
+    const rows = draftRows(source);
+    const row = rows.find((r) => r.id === "1")!;
+    expect(row.predecessors).toBe("2");
+    expect(row.predecessorLags).toEqual({ "2": 2 });
+    expect(
+      source.issues.filter((issue) => issue.field === "predecessors"),
+    ).toHaveLength(0);
+    const project = projectFromRows(rows, {
+      id: "lag-test",
+      title: "Lag test",
+      description: "",
+      currency: "USD",
+      budget: "1000",
+      deadline: "10",
+    });
+    expect(
+      project.tasks.find((task) => task.id === "1")!.predecessors,
+    ).toEqual([{ id: "2", lagDays: 2 }]);
+  });
+  it("flags elapsed, percent, and negative lags for review", () => {
+    for (const [lagFormat, linkLag] of [
+      ["8", "9600"],
+      ["19", "500"],
+      ["7", "-9600"],
+    ]) {
+      const source = draft(
+        {
+          id: "1",
+          name: "Design",
+          predecessors: [
+            {
+              PredecessorUID: ["2"],
+              Type: ["1"],
+              LinkLag: [linkLag],
+              LagFormat: [lagFormat],
+            },
+          ],
+        },
+        "xml",
+      );
+      const row = draftRows(source)[0];
+      expect(row.predecessorLags).toBeUndefined();
+      expect(
+        source.issues.some(
+          (issue) =>
+            issue.field === "predecessors" &&
+            issue.message.includes("finish-to-start without lag"),
+        ),
+      ).toBe(true);
+    }
   });
   it("requires explicit budget and duration before a draft can run", () => {
     expect(() =>

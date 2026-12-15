@@ -705,7 +705,11 @@ export function App({
                     </td>
                     <td>{t.duration}</td>
                     <td>{money(t.costCents, inspect.currency)}</td>
-                    <td>{t.predecessors.join(", ") || "None"}</td>
+                    <td>
+                      {t.predecessors
+                        .map((p) => (p.lagDays ? `${p.id} (+${p.lagDays}d)` : p.id))
+                        .join(", ") || "None"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -766,10 +770,12 @@ export function App({
             <dt>Predecessors</dt>
             <dd>
               {task.predecessors
-                .map(
-                  (id) =>
-                    run.project.tasks.find((t) => t.id === id)?.name || id,
-                )
+                .map((link) => {
+                  const name =
+                    run.project.tasks.find((t) => t.id === link.id)?.name ||
+                    link.id;
+                  return link.lagDays ? `${name} (+${link.lagDays}d lag)` : name;
+                })
                 .join(", ") || "None"}
             </dd>
             <dt>Resources</dt>

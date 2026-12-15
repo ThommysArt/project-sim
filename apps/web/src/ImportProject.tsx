@@ -54,7 +54,12 @@ export function ImportProject({
           name: t.name,
           duration: String(t.duration),
           cost: String(t.costCents / 100),
-          predecessors: t.predecessors.join(", "),
+          predecessors: t.predecessors.map((p) => p.id).join(", "),
+          predecessorLags: Object.fromEntries(
+            t.predecessors
+              .filter((p) => p.lagDays > 0)
+              .map((p) => [p.id, p.lagDays]),
+          ),
           resources: t.resources.join(", "),
           resourceCapacities: Object.fromEntries(
             initial.resources
@@ -138,7 +143,7 @@ export function ImportProject({
       const fidelityNotes = [
         ...(draft?.source.format === "xml" || draft?.source.format === "pod"
           ? [
-              "Microsoft Project XML/POD milestones, non-FS links, lags, calendars, and constraints were approximated to finish-to-start whole working days.",
+              "Microsoft Project XML/POD milestones, non-FS links, leads, elapsed or percent lags, calendars, and constraints were approximated to finish-to-start whole working days.",
             ]
           : []),
         ...(draft?.issues.some((issue) => issue.field === "predecessors")
@@ -161,7 +166,7 @@ export function ImportProject({
               assumptions: [
                 "Imported and reviewed by the user.",
                 "Whole working days, Monday to Friday, no holidays.",
-                "Dependencies are finish-to-start without lag; source calendars, date constraints and rate-based costs require explicit conversion.",
+                "Dependencies are finish-to-start; working-day lags are preserved where the source provides them. Source calendars, date constraints and rate-based costs require explicit conversion.",
                 "Fixed work-package costs accrue over productive days. Waiting incurs no idle wages.",
                 ...fidelityNotes,
               ],
@@ -355,7 +360,12 @@ export function ImportProject({
                           name: t.name,
                           duration: String(t.duration),
                           cost: String(t.costCents / 100),
-                          predecessors: t.predecessors.join(", "),
+                          predecessors: t.predecessors.map((p) => p.id).join(", "),
+                          predecessorLags: Object.fromEntries(
+                            t.predecessors
+                              .filter((p) => p.lagDays > 0)
+                              .map((p) => [p.id, p.lagDays]),
+                          ),
                           resources: t.resources.join(", "),
                           resourceCapacities: Object.fromEntries(
                             full.resources

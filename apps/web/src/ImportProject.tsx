@@ -130,6 +130,18 @@ export function ImportProject({
         throw new Error(
           "Confirm the reviewed values and calendar assumptions before saving.",
         );
+      const fidelityNotes = [
+        ...(draft?.source.format === "xml" || draft?.source.format === "pod"
+          ? [
+              "Microsoft Project XML/POD milestones, non-FS links, lags, calendars, and constraints were approximated to finish-to-start whole working days.",
+            ]
+          : []),
+        ...(draft?.issues.some((issue) => issue.field === "predecessors")
+          ? [
+              "Some source predecessor/link values require review; unresolved references were left for correction.",
+            ]
+          : []),
+      ];
       const project = advanced
         ? validateCase(JSON.parse(json))
         : validateCase({
@@ -146,6 +158,7 @@ export function ImportProject({
                 "Whole working days, Monday to Friday, no holidays.",
                 "Dependencies are finish-to-start without lag; source calendars, date constraints and rate-based costs require explicit conversion.",
                 "Fixed work-package costs accrue over productive days. Waiting incurs no idle wages.",
+                ...fidelityNotes,
               ],
             }),
             events: rules,

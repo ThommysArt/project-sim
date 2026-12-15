@@ -57,12 +57,12 @@ test("the world stays drawn through completion, tab switches, resize, and reload
   await expectWorldDrawn(page);
   await page.reload();
   await expectWorldDrawn(page);
-  // Completed projects still have a world to explore: every task room is
-  // sealed, but the player can keep walking south into Materials, a room the
-  // project never used.
+  // Completed projects still have a world to explore: every task department is
+  // sealed, but the player can keep walking south into the Open Space, a
+  // department the project never used.
   await page.keyboard.down("s");
   try {
-    await expect(page.locator(".ship-room")).toContainText("Materials", {
+    await expect(page.locator(".ship-room")).toContainText("Open Space", {
       timeout: 15000,
     });
   } finally {

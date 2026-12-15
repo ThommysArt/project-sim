@@ -78,11 +78,11 @@ Run the browser checks with `pnpm dev` running. Backend tests use simulated iden
 
 ## World artwork and movement
 
-Aster Works is an orbital facility with sixteen rooms and fourteen project stations. Movement supports keyboard, touch, click routes, camera follow and station interactions. Navigation follows authored floor rectangles aligned with the new map. The crew use vector artwork shared between the roster and the front, side and rear walking cycles. All audio is synthesized locally from source in `scripts/generate-world-assets.mjs`.
+Aster Works is a futuristic corporate headquarters with eight departments: an executive suite, open-plan workspace, project control center, finance, client meeting room, engineering lab, HR and a break room. Movement supports keyboard, touch, click routes, camera follow and station interactions. Navigation follows authored floor rectangles aligned with the new map. The crew use vector artwork shared between the roster and the front, side and rear walking cycles. All audio is synthesized locally from source in `scripts/generate-world-assets.mjs`.
 
 The world uses Phaser's Canvas 2D renderer to keep the scene independent of WebGL context limits across browser tabs. Completed projects remain explorable after their task markers disappear.
 
-Run `node scripts/generate-world-assets.mjs` to rebuild collision data and WAV files. Existing project files using former room identifiers remain importable through aliases. Asset provenance and generation prompts are recorded in [ASSET_CREDITS.md](ASSET_CREDITS.md).
+Run `node scripts/generate-hq-assets.mjs` to rebuild the headquarters floor plan and collision grid from `public/assets/hq-layout.json`, and `node scripts/generate-world-assets.mjs` for the WAV files. Existing project files using former room identifiers remain importable through aliases. Asset provenance and generation prompts are recorded in [ASSET_CREDITS.md](ASSET_CREDITS.md).
 
 ## Vercel deployments
 

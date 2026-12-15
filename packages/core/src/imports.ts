@@ -248,7 +248,7 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
         ...(predecessorLinksMap ? { predecessorLinks: predecessorLinksMap } : {}),
         resources: assigned,
         ...(resourceCapacities ? { resourceCapacities } : {}),
-        room: "Planning",
+        room: "Project Control Center",
         ...(/^\d{4}-\d{2}-\d{2}$/.test(start) ? { startDate: start } : {}),
         source: t.source,
       };

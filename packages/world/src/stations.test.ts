@@ -22,25 +22,28 @@ test("only a pending decision marks a station as urgent, including shared rooms"
 test("rooms stay sealed until their activities become reachable, then close", () => {
   const start = createRun(teachingCases[0], "2026-11-24");
   const initial = roomStates(start);
-  // Only "Agree requirements" has no predecessors, so only Planning is open.
-  expect(initial["Planning"]).toBe("active");
-  expect(initial["Stores"]).toBe("locked");
-  expect(initial["Mission Control"]).toBe("locked");
-  expect(initial["Commons"]).toBe("locked");
-  // Rooms without any activity are never sealed.
-  expect(initial["Observatory"]).toBe("open");
+  // Only "Agree requirements" has no predecessors, so only the control center
+  // is active. Several legacy rooms now share each department.
+  expect(initial["Project Control Center"]).toBe("active");
+  expect(initial["Finance & Resources"]).toBe("locked");
+  expect(initial["Engineering & Innovation Lab"]).toBe("locked");
+  expect(initial["Break Room"]).toBe("locked");
+  // Departments without any activity are never sealed.
+  expect(initial["Open Space"]).toBe("open");
+  expect(initial["Executive Management"]).toBe("open");
+  expect(initial["Client Meeting Room"]).toBe("open");
 
   const progressed = advanceRun(start, 2);
   const mid = roomStates(progressed);
-  // Once the requirements activity finishes, its successors' rooms unlock.
-  expect(mid["Planning"]).toBe("done");
-  expect(mid["Stores"]).toBe("active");
-  expect(mid["Mission Control"]).toBe("active");
-  // Firmware still waits on the electronics design, so Power stays sealed.
-  expect(mid["Power"]).toBe("locked");
-  // Downstream rooms remain sealed.
-  expect(mid["Protection Lab"]).toBe("locked");
-  expect(mid["Commons"]).toBe("locked");
+  // Once the requirements activity finishes, procurement opens up while
+  // firmware design keeps the control center busy.
+  expect(mid["Project Control Center"]).toBe("active");
+  expect(mid["Finance & Resources"]).toBe("active");
+  // Firmware still waits on the electronics design, so the lab stays sealed.
+  expect(mid["Engineering & Innovation Lab"]).toBe("locked");
+  // Downstream departments remain sealed.
+  expect(mid["Human Resources"]).toBe("locked");
+  expect(mid["Break Room"]).toBe("locked");
 
   let finished = advanceRun(progressed, 100);
   if (finished.pendingEventId)
@@ -48,14 +51,13 @@ test("rooms stay sealed until their activities become reachable, then close", ()
   finished = advanceRun(finished, 100);
   const final = roomStates(finished);
   for (const room of [
-    "Planning",
-    "Mission Control",
-    "Stores",
-    "Power",
-    "Protection Lab",
-    "Clinic",
-    "Commons",
+    "Project Control Center",
+    "Finance & Resources",
+    "Engineering & Innovation Lab",
+    "Human Resources",
+    "Break Room",
   ])
     expect(final[room]).toBe("done");
-  expect(final["Observatory"]).toBe("open");
+  expect(final["Open Space"]).toBe("open");
+  expect(final["Executive Management"]).toBe("open");
 });

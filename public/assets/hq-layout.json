@@ -1,0 +1,98 @@
+{
+  "width": 4608,
+  "height": 3072,
+  "cell": 12,
+  "corridors": [
+    { "x": 110, "y": 90, "w": 4388, "h": 150 },
+    { "x": 110, "y": 2820, "w": 4388, "h": 150 },
+    { "x": 110, "y": 240, "w": 150, "h": 2580 },
+    { "x": 4348, "y": 240, "w": 150, "h": 2580 },
+    { "x": 1200, "y": 240, "w": 140, "h": 2580 },
+    { "x": 3300, "y": 240, "w": 140, "h": 2580 },
+    { "x": 260, "y": 1400, "w": 4088, "h": 160 },
+    { "x": 1340, "y": 800, "w": 1960, "h": 140 },
+    { "x": 260, "y": 2100, "w": 940, "h": 140 }
+  ],
+  "departments": [
+    {
+      "name": "Finance & Resources",
+      "box": [300, 280, 860, 1040],
+      "short": "FIN",
+      "accent": "#d9a441",
+      "floor": "#241d10",
+      "furniture": "terminals",
+      "staff": 2,
+      "blurb": "Budgets, procurement and resource allocation."
+    },
+    {
+      "name": "Project Control Center",
+      "box": [1380, 280, 1880, 480],
+      "short": "CTRL",
+      "accent": "#35c4ff",
+      "floor": "#0e1c2c",
+      "furniture": "screens",
+      "staff": 3,
+      "blurb": "Planning, KPIs, milestones, risk and crisis management."
+    },
+    {
+      "name": "Client Meeting Room",
+      "box": [1380, 980, 1880, 380],
+      "short": "CLIENT",
+      "accent": "#9a7bff",
+      "floor": "#1c1430",
+      "furniture": "conference",
+      "staff": 2,
+      "blurb": "Requirements, feedback, scope negotiation and delivery approval."
+    },
+    {
+      "name": "Executive Management",
+      "box": [3480, 280, 828, 1040],
+      "short": "EXEC",
+      "accent": "#c9a24b",
+      "floor": "#20180e",
+      "furniture": "boardroom",
+      "staff": 2,
+      "blurb": "Reporting, strategic approvals, escalation and resource requests."
+    },
+    {
+      "name": "Human Resources",
+      "box": [300, 1600, 860, 460],
+      "short": "HR",
+      "accent": "#3fd0b0",
+      "floor": "#0e2420",
+      "furniture": "hr",
+      "staff": 2,
+      "blurb": "Recruitment, training and conflict management."
+    },
+    {
+      "name": "Break Room",
+      "box": [300, 2280, 860, 500],
+      "short": "BREAK",
+      "accent": "#ff9a5c",
+      "floor": "#2a1a10",
+      "furniture": "break",
+      "staff": 3,
+      "blurb": "Team morale, relationships and informal feedback."
+    },
+    {
+      "name": "Open Space",
+      "box": [1380, 1600, 1880, 1180],
+      "short": "OPEN",
+      "accent": "#5f8dff",
+      "floor": "#101a33",
+      "furniture": "desks",
+      "staff": 6,
+      "blurb": "Shared desks, Kanban boards, task assignment and collaboration."
+    },
+    {
+      "name": "Engineering & Innovation Lab",
+      "box": [3480, 1600, 828, 1180],
+      "short": "LAB",
+      "accent": "#46d18c",
+      "floor": "#0e2418",
+      "furniture": "lab",
+      "staff": 3,
+      "blurb": "Development, research, troubleshooting and quality assurance."
+    }
+  ]
+}

@@ -44,7 +44,7 @@ test("original world loads and routes to a legacy station", async ({
   await page.evaluate(() => (window as any).world.locate("Admin"));
   await expect
     .poll(() => page.evaluate(() => (window as any).rooms), { timeout: 30000 })
-    .toEqual(expect.arrayContaining(["Planning"]));
+    .toEqual(expect.arrayContaining(["Project Control Center"]));
   await page.evaluate(() => (window as any).world.setPaused(true));
   await page.keyboard.down("KeyD");
   await page.keyboard.up("KeyD");

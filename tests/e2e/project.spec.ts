@@ -32,18 +32,22 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   );
   await page.screenshot({ path: "/tmp/aspen-ship.png" });
   await page.getByRole("button", { name: "Station map" }).click();
-  await expect(page.locator(".map-plan .here")).toHaveText("Planning");
+  await expect(page.locator(".map-plan .here")).toHaveText(
+    "Project Control Center",
+  );
   await expect(page.locator(".map-plan img")).toHaveJSProperty(
     "complete",
     true,
   );
   await page.getByRole("button", { name: "Close map" }).click();
-  // Observatory is directly south of Planning and has no scheduled work, so
-  // its blast doors stay open while task rooms around it are sealed.
+  // Walking south leaves the control center through its open door, crosses
+  // the north corridor and enters the Client Meeting Room, which has no
+  // scheduled work.
   await page.keyboard.down("s");
-  await expect(page.locator(".ship-room")).toContainText("Observatory", {
-    timeout: 15000,
-  });
+  await expect(page.locator(".ship-room")).toContainText(
+    "Client Meeting Room",
+    { timeout: 15000 },
+  );
   await page.keyboard.up("s");
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(".career-calendar")).toBeVisible();

@@ -1,86 +1,42 @@
-export const shipRooms = [
-  {
-    name: "Commons",
-    x: 675,
-    y: 540,
-    box: [225, 165, 900, 540],
-  },
-  {
-    name: "Planning",
-    x: 1785,
-    y: 540,
-    box: [1335, 165, 900, 540],
-  },
-  {
-    name: "Stores",
-    x: 2835,
-    y: 540,
-    box: [2385, 165, 900, 540],
-  },
-  {
-    name: "Power",
-    x: 3930,
-    y: 540,
-    box: [3480, 165, 900, 540],
-  },
-  {
-    name: "Clinic",
-    x: 675,
-    y: 1230,
-    box: [225, 915, 900, 540],
-  },
-  {
-    name: "Observatory",
-    x: 1785,
-    y: 1230,
-    box: [1335, 915, 900, 540],
-  },
-  {
-    name: "Energy Lab",
-    x: 2835,
-    y: 1230,
-    box: [2385, 915, 900, 540],
-  },
-  {
-    name: "Fabrication",
-    x: 3930,
-    y: 1230,
-    box: [3480, 915, 900, 540],
-  },
-  {
-    name: "Assembly",
-    x: 675,
-    y: 1950,
-    box: [225, 1620, 900, 540],
-  },
-  {
-    name: "Materials",
-    x: 1785,
-    y: 1950,
-    box: [1335, 1620, 900, 540],
-  },
-  {
-    name: "Garden",
-    x: 2835,
-    y: 1950,
-    box: [2385, 1620, 900, 540],
-  },
-  {
-    name: "Mission Control",
-    x: 3930,
-    y: 1950,
-    box: [3480, 1620, 900, 540],
-  },
-  {
-    name: "Protection Lab",
-    x: 675,
-    y: 2700,
-    box: [225, 2340, 900, 540],
-  },
-  {
-    name: "Signals",
-    x: 1785,
-    y: 2700,
-    box: [1335, 2340, 900, 540],
-  },
-];
+import layout from "../../../public/assets/hq-layout.json";
+
+export interface Department {
+  name: string;
+  // World-space rectangle [x, y, width, height].
+  box: [number, number, number, number];
+  // Centre point used for map markers and spawn snapping.
+  x: number;
+  y: number;
+  short: string;
+  accent: string;
+  floor: string;
+  furniture: string;
+  staff: number;
+  blurb: string;
+}
+
+export const departments: Department[] = layout.departments.map((d) => {
+  const [x, y, w, h] = d.box;
+  return {
+    name: d.name,
+    box: d.box as [number, number, number, number],
+    x: x + w / 2,
+    y: y + h / 2,
+    short: d.short,
+    accent: d.accent,
+    floor: d.floor,
+    furniture: d.furniture,
+    staff: d.staff,
+    blurb: d.blurb,
+  };
+});
+
+export const shipRooms = departments.map(({ name, x, y, box }) => ({
+  name,
+  x,
+  y,
+  box,
+}));
+
+export const departmentInfo = (name: string) =>
+  departments.find((d) => d.name === name);

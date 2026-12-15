@@ -24,6 +24,7 @@ export interface TaskRow {
   cost: string;
   predecessors: string;
   resources: string;
+  resourceCapacities?: Record<string, number>;
   room: Task["room"];
   startDate?: string;
   source?: Record<string, unknown>;
@@ -36,6 +37,21 @@ const scalar = (value: unknown): string =>
       : typeof value === "object"
         ? JSON.stringify(value)
         : String(value);
+const addDraftIssue = (
+  draft: ImportDraft,
+  field: string,
+  message: string,
+  source?: Record<string, unknown>,
+) => {
+  const exists = draft.issues.some(
+    (issue) =>
+      issue.field === field &&
+      issue.message === message &&
+      JSON.stringify(issue.source ?? null) === JSON.stringify(source ?? null),
+  );
+  if (!exists)
+    draft.issues.push({ field, message, ...(source ? { source } : {}) });
+};
 export function durationDays(
   value: unknown,
   unit: unknown,
@@ -64,44 +80,99 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
   const m = draft.metadata as any;
   const sourceResources = (m.Resources?.Resource || []) as any[];
   const assignments = (m.Assignments?.Assignment || []) as any[];
+  const resourceInfo = new Map<string, { name: string; capacity: number }>();
+  for (const resource of sourceResources) {
+    const units = Number(scalar(resource.MaxUnits));
+    resourceInfo.set(scalar(resource.UID), {
+      name: scalar(resource.Name) || scalar(resource.UID),
+      capacity:
+        Number.isFinite(units) && units > 0
+          ? Math.min(100, Math.max(1, Math.round(units)))
+          : 1,
+    });
+  }
+  const byId = new Map(
+    draft.tasks.map((task) => [scalar(task.fields.id), task]),
+  );
+  const isMilestone = (task: (typeof draft.tasks)[number]) =>
+    String(task.fields.milestone ?? "") === "1";
+  const flagLink = (task: (typeof draft.tasks)[number], predecessor: any) => {
+    const type = scalar(predecessor.Type),
+      lag = scalar(predecessor.LinkLag),
+      uid = scalar(predecessor.PredecessorUID);
+    if ((type && type !== "1") || (lag && Number(lag) !== 0))
+      addDraftIssue(
+        draft,
+        "predecessors",
+        `Predecessor ${uid || "unknown"} uses link type ${type || "1"} with lag ${lag || "0"}; imported as finish-to-start without lag. Review required.`,
+        task.source,
+      );
+  };
+  const predecessorIds = (
+    task: (typeof draft.tasks)[number],
+    seen = new Set<string>(),
+  ): string[] => {
+    const links = Array.isArray(task.fields.predecessors)
+      ? task.fields.predecessors
+      : [];
+    return links.flatMap((link: any) => {
+      flagLink(task, link);
+      const id = scalar(link.PredecessorUID);
+      if (!id || seen.has(id)) return [];
+      seen.add(id);
+      const target = byId.get(id);
+      if (!target || !isMilestone(target)) return [id];
+      addDraftIssue(
+        draft,
+        "predecessors",
+        `Milestone ${scalar(target.fields.name) || id} was excluded; successor links use its predecessors.`,
+        target.source,
+      );
+      return predecessorIds(target, seen);
+    });
+  };
   return draft.tasks
-    .filter((t) => String(t.fields.summary) !== "1")
+    .filter(
+      (t) =>
+        String(t.fields.summary) !== "1" &&
+        String(t.fields.milestone ?? "") !== "1",
+    )
     .map((t) => {
       const f = t.fields;
       let pred = scalar(f.predecessors);
-      if (
-        ["pod", "xml"].includes(draft.source.format) &&
-        Array.isArray(f.predecessors)
-      ) {
-        pred = f.predecessors
-          .map((p: any) => {
-            const type = scalar(p.Type),
-              lag = scalar(p.LinkLag);
-            return (type && type !== "1") || (lag && Number(lag) !== 0)
-              ? `${scalar(p.PredecessorUID)} [review link type ${type}, lag ${lag}]`
-              : scalar(p.PredecessorUID);
+      let assigned = "";
+      let resourceCapacities: Record<string, number> | undefined;
+      if (["pod", "xml"].includes(draft.source.format)) {
+        if (Array.isArray(f.predecessors))
+          pred = [...new Set(predecessorIds(t))].join(", ");
+        const assignedResources = assignments
+          .filter((a) => scalar(a.TaskUID) === scalar(f.id))
+          .map((a) => {
+            const info = resourceInfo.get(scalar(a.ResourceUID));
+            return {
+              name: info?.name || scalar(a.ResourceUID),
+              capacity: info?.capacity ?? 1,
+            };
           })
-          .join(", ");
-      }
+          .filter((r) => r.name);
+        assigned = [...new Set(assignedResources.map((r) => r.name))].join(
+          ", ",
+        );
+        if (assignedResources.length) {
+          resourceCapacities = {};
+          for (const resource of assignedResources)
+            resourceCapacities[resource.name] = Math.max(
+              resourceCapacities[resource.name] ?? 1,
+              resource.capacity,
+            );
+        }
+      } else assigned = scalar(f.resources);
       let cost = scalar(f.cost).trim();
       const explicit = cost.match(
         /^(?:[A-Z]{3}\s*|[€$£]\s*)?(\d+(?:\.\d{1,2})?)(?:\s*[A-Z]{3})?$/,
       );
       if (explicit) cost = explicit[1];
       const start = scalar(f.start).slice(0, 10);
-      const assigned = ["pod", "xml"].includes(draft.source.format)
-        ? assignments
-            .filter((a) => scalar(a.TaskUID) === scalar(f.id))
-            .map((a) => {
-              const r = sourceResources.find(
-                (r) => scalar(r.UID) === scalar(a.ResourceUID),
-              );
-              return r
-                ? scalar(r.Name) || scalar(r.UID)
-                : scalar(a.ResourceUID);
-            })
-            .join(", ")
-        : scalar(f.resources);
       return {
         id: scalar(f.id),
         name: scalar(f.name),
@@ -109,6 +180,7 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
         cost,
         predecessors: pred,
         resources: assigned,
+        ...(resourceCapacities ? { resourceCapacities } : {}),
         room: "Planning",
         ...(/^\d{4}-\d{2}-\d{2}$/.test(start) ? { startDate: start } : {}),
         source: t.source,
@@ -138,6 +210,16 @@ export function projectFromRows(
       ),
     ),
   ];
+  const capacities = new Map<string, number>();
+  for (const row of rows)
+    for (const [name, value] of Object.entries(row.resourceCapacities ?? {})) {
+      const capacity = Math.round(Number(value));
+      if (!Number.isFinite(capacity) || capacity < 1) continue;
+      capacities.set(
+        name,
+        Math.min(100, Math.max(capacities.get(name) ?? 1, capacity)),
+      );
+    }
   const number = (value: string, label: string) => {
     if (value.trim() === "" || !Number.isFinite(Number(value)))
       throw new Error(`Enter ${label}.`);
@@ -156,7 +238,11 @@ export function projectFromRows(
     sector: "Your project",
     origin: "imported",
     workingDays: [1, 2, 3, 4, 5],
-    resources: names.map((name) => ({ id: name, name, capacity: 1 })),
+    resources: names.map((name) => ({
+      id: name,
+      name,
+      capacity: capacities.get(name) ?? 1,
+    })),
     tasks: rows.map((r) => ({
       id: r.id,
       name: r.name,

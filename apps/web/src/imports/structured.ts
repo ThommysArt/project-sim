@@ -56,6 +56,7 @@ function schedule(draft: ImportDraft, data: Uint8Array) {
       duration: "Duration",
       cost: "Cost",
       summary: "Summary",
+      milestone: "Milestone",
       start: "Start",
       finish: "Finish",
       calendar_id: "CalendarUID",

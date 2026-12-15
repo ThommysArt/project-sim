@@ -56,6 +56,11 @@ export function ImportProject({
           cost: String(t.costCents / 100),
           predecessors: t.predecessors.join(", "),
           resources: t.resources.join(", "),
+          resourceCapacities: Object.fromEntries(
+            initial.resources
+              .filter((r) => t.resources.includes(r.id))
+              .map((r) => [r.id, r.capacity]),
+          ),
           room: t.room,
           startDate: t.notBeforeDate,
         }))
@@ -339,6 +344,11 @@ export function ImportProject({
                           cost: String(t.costCents / 100),
                           predecessors: t.predecessors.join(", "),
                           resources: t.resources.join(", "),
+                          resourceCapacities: Object.fromEntries(
+                            full.resources
+                              .filter((r) => t.resources.includes(r.id))
+                              .map((r) => [r.id, r.capacity]),
+                          ),
                           room: t.room,
                           startDate: t.notBeforeDate,
                         })),

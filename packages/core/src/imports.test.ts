@@ -45,25 +45,105 @@ describe("source draft normalization", () => {
     expect(row.startDate).toBe("2026-12-04");
     expect(row.cost).toBe("900");
   });
-  it("maps POD assignments and refuses to silently discard non-FS links or lag", () => {
-    const row = draftRows(
-      draft(
-        {
-          id: "1",
-          name: "Design",
-          predecessors: [
-            { PredecessorUID: ["2"], Type: ["3"], LinkLag: ["4800"] },
-          ],
-        },
-        "pod",
-        {
-          Resources: { Resource: [{ UID: ["5"], Name: ["Engineer"] }] },
-          Assignments: { Assignment: [{ TaskUID: ["1"], ResourceUID: ["5"] }] },
-        },
-      ),
-    )[0];
+  it("maps POD assignments and flags unsupported links for review", () => {
+    const source = draft(
+      {
+        id: "1",
+        name: "Design",
+        predecessors: [
+          { PredecessorUID: ["2"], Type: ["3"], LinkLag: ["4800"] },
+        ],
+      },
+      "pod",
+      {
+        Resources: { Resource: [{ UID: ["5"], Name: ["Engineer"] }] },
+        Assignments: { Assignment: [{ TaskUID: ["1"], ResourceUID: ["5"] }] },
+      },
+    );
+    const row = draftRows(source)[0];
     expect(row.resources).toBe("Engineer");
-    expect(row.predecessors).toContain("review link");
+    expect(row.predecessors).toBe("2");
+    expect(
+      source.issues.filter(
+        (issue) =>
+          issue.field === "predecessors" &&
+          issue.message.includes("link type 3"),
+      ),
+    ).toHaveLength(1);
+    draftRows(source);
+    expect(
+      source.issues.filter(
+        (issue) =>
+          issue.field === "predecessors" &&
+          issue.message.includes("link type 3"),
+      ),
+    ).toHaveLength(1);
+  });
+  it("bypasses XML milestones and preserves declared resource capacities", () => {
+    const source = draft({}, "xml", {
+      Resources: {
+        Resource: [{ UID: ["1"], Name: ["Crew"], MaxUnits: ["3"] }],
+      },
+      Assignments: { Assignment: [{ TaskUID: ["3"], ResourceUID: ["1"] }] },
+    });
+    const task = (fields: Record<string, unknown>) => ({
+      source: {},
+      raw: fields,
+      fields,
+    });
+    source.tasks = [
+      task({
+        id: "1",
+        name: "Start",
+        duration: "PT8H0M0S",
+        cost: "50",
+        summary: "0",
+        milestone: "0",
+        predecessors: [],
+      }),
+      task({
+        id: "2",
+        name: "Gate",
+        duration: "PT0H0M0S",
+        cost: "",
+        summary: "0",
+        milestone: "1",
+        predecessors: [{ PredecessorUID: ["1"], Type: ["1"], LinkLag: ["0"] }],
+      }),
+      task({
+        id: "3",
+        name: "Install",
+        duration: "PT16H0M0S",
+        cost: "100",
+        summary: "0",
+        milestone: "0",
+        predecessors: [{ PredecessorUID: ["2"], Type: ["1"], LinkLag: ["0"] }],
+      }),
+    ];
+    const rows = draftRows(source, 8);
+    expect(rows.map((row) => row.id)).toEqual(["1", "3"]);
+    expect(rows[1]).toMatchObject({
+      predecessors: "1",
+      resources: "Crew",
+      resourceCapacities: { Crew: 3 },
+    });
+    expect(
+      source.issues.some((issue) => issue.message.includes("Milestone Gate")),
+    ).toBe(true);
+    const project = projectFromRows(rows, {
+      id: "xml-test",
+      title: "XML test",
+      description: "",
+      currency: "USD",
+      budget: "1000",
+      deadline: "10",
+    });
+    expect(project.resources).toEqual([
+      { id: "Crew", name: "Crew", capacity: 3 },
+    ]);
+    expect(project.tasks.find((task) => task.id === "3")!.predecessors).toEqual(
+      ["1"],
+    );
   });
   it("requires explicit budget and duration before a draft can run", () => {
     expect(() =>

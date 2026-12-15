@@ -67,7 +67,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await expect(
     page.getByRole("heading", { name: "Project debrief", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".report-metrics")).toContainText("22");
+  await expect(page.locator(".report-metrics")).toContainText("19");
   await expect(page.locator(".report-metrics")).toContainText("6,800");
   await page.screenshot({ path: "/tmp/aspen-report.png", fullPage: true });
   await page.reload();
@@ -78,7 +78,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     timeout: 30000,
   });
   await page.getByRole("button", { name: "Reports", exact: true }).click();
-  await expect(page.locator(".report-metrics")).toContainText("22");
+  await expect(page.locator(".report-metrics")).toContainText("19");
   await page.getByRole("button", { name: "Replay case", exact: true }).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -86,7 +86,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
-  await expect(page.locator(".report-metrics")).toContainText("19");
+  await expect(page.locator(".report-metrics")).toContainText("18");
   await expect(page.locator(".report-metrics")).toContainText("7,400");
   expect(errors).toEqual([]);
 });

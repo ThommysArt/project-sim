@@ -93,7 +93,7 @@ describe("hosted workspaces", () => {
     const id = await assessor.mutation(api.projects.startRun, start);
     const advance = { id, expectedVersion: 0, targetDay: 1000 };
     const stopped = await assessor.mutation(api.projects.advance, advance);
-    expect(stopped.day).toBe(5);
+    expect(stopped.day).toBe(2);
     expect(stopped.pendingEventId).toBe("supplier-delay");
     await expect(
       assessor.mutation(api.projects.advance, advance),
@@ -113,7 +113,7 @@ describe("hosted workspaces", () => {
       ...advance,
       expectedVersion: chosen.version,
     });
-    expect(finished.day).toBe(19);
+    expect(finished.day).toBe(18);
     expect(finished.spentCents).toBe(740000);
     const replayId = await assessor.mutation(api.projects.replay, { id });
     const replay = await assessor.query(api.projects.run, { id: replayId });

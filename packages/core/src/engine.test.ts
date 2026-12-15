@@ -31,8 +31,8 @@ describe("approved teaching cases", () => {
     expect(run.spentCents).toBe(cost);
   });
   it.each([
-    ["wait", 22, 680000],
-    ["expedite", 19, 740000],
+    ["wait", 19, 680000],
+    ["expedite", 18, 740000],
   ])("supplier %s produces approved outcome", (option, days, cost) => {
     const run = finish(0, option as string);
     expect(run.day).toBe(days);
@@ -111,11 +111,31 @@ describe("simulation invariants", () => {
       run.activities.F.finishDay!,
     );
   });
+  it("keeps procurement independent of a one-day design slip", () => {
+    const project = teachingCases[0];
+    const plan = baseline(project);
+    expect(plan.activities.C.startDay).toBe(plan.activities.B.startDay);
+    expect(plan.activities.D.startDay!).toBeGreaterThan(
+      plan.activities.B.finishDay!,
+    );
+    const delayed = structuredClone(project);
+    delayed.tasks.find((t) => t.id === "B")!.duration++;
+    const slipped = baseline(delayed);
+    expect(slipped.activities.C.startDay).toBe(plan.activities.C.startDay);
+    expect(slipped.activities.C.finishDay).toBe(plan.activities.C.finishDay);
+    expect(slipped.activities.D.startDay).toBe(plan.activities.D.startDay! + 1);
+    expect(slipped.activities.E.startDay!).toBeGreaterThan(
+      slipped.activities.C.finishDay!,
+    );
+    expect(slipped.activities.E.startDay!).toBeGreaterThan(
+      slipped.activities.D.finishDay!,
+    );
+  });
   it.each(["C", "D"])(
     "keeps assembly blocked until the last day of %s is complete",
     (last) => {
       const project = structuredClone(teachingCases[0]);
-      project.tasks.find((t) => t.id === last)!.duration++;
+      project.tasks.find((t) => t.id === last)!.duration = last === "C" ? 9 : 6;
       const start = createRun(project, "2026-11-24");
       expect(
         project.tasks
@@ -124,7 +144,9 @@ describe("simulation invariants", () => {
       ).toEqual(["A"]);
       const assembly = project.tasks.find((t) => t.id === "E")!;
       const before = advanceRun(start, 10, { ignoreEvents: true });
-      expect(before.activities[last].worked).toBe(5);
+      expect(before.activities[last].worked).toBe(
+        project.tasks.find((t) => t.id === last)!.duration - 1,
+      );
       expect(before.activities[last === "C" ? "D" : "C"].status).toBe("done");
       expect(dependenciesMet(before, assembly)).toBe(false);
       const complete = advanceRun(before, 11, { ignoreEvents: true });
@@ -142,7 +164,7 @@ describe("simulation invariants", () => {
   );
   it("stops before a decision activity progresses", () => {
     const run = advanceRun(createRun(teachingCases[0], "2026-11-24"), 1000);
-    expect(run.day).toBe(5);
+    expect(run.day).toBe(2);
     expect(run.activities.C.worked).toBe(0);
     expect(advanceRun(run, 1000)).toEqual(run);
   });

@@ -112,6 +112,7 @@ export function advanceRun(
         eventId: effect.eventId,
       });
     }
+    if (due.length) validateCase({ ...run.project, events: [] });
     run.deferredEffects = run.deferredEffects.filter((e) => !due.includes(e));
     if (!options.ignoreEvents) {
       const event = run.project.events.find(

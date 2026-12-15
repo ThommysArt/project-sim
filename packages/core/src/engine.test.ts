@@ -162,6 +162,74 @@ describe("simulation invariants", () => {
         }
     },
   );
+  it("rejects deferred risk effects that invalidate the project", () => {
+    const project = validateCase({
+      id: "bad-risk",
+      title: "Bad risk",
+      currency: "USD",
+      budgetCents: 1000000,
+      deadlineDays: 10,
+      resources: [{ id: "R", name: "R", capacity: 1 }],
+      tasks: [
+        {
+          id: "A",
+          name: "A",
+          duration: 5,
+          costCents: 50000,
+          predecessors: [],
+          resources: ["R"],
+          room: "Planning",
+        },
+      ],
+      events: [
+        {
+          id: "e",
+          title: "E",
+          description: "",
+          taskId: "A",
+          category: "test",
+          options: [
+            {
+              id: "x",
+              title: "X",
+              description: "",
+              effects: {
+                taskChanges: [],
+                immediateCostCents: 0,
+                escapedDefects: 0,
+                note: "",
+              },
+              risk: {
+                probability: 1,
+                atTaskId: "A",
+                description: "bad",
+                effects: {
+                  taskChanges: [{ taskId: "A", durationDelta: -10 }],
+                  immediateCostCents: 0,
+                  escapedDefects: 0,
+                  note: "",
+                },
+              },
+            },
+            {
+              id: "y",
+              title: "Y",
+              description: "",
+              effects: {
+                taskChanges: [],
+                immediateCostCents: 0,
+                escapedDefects: 0,
+                note: "",
+              },
+            },
+          ],
+        },
+      ],
+    });
+    let run = advanceRun(createRun(project, "2026-01-05", 1), 1000);
+    run = chooseDecision(run, "e", "x");
+    expect(() => advanceRun(run, 1000)).toThrow(/duration|Too small/);
+  });
   it("stops before a decision activity progresses", () => {
     const run = advanceRun(createRun(teachingCases[0], "2026-11-24"), 1000);
     expect(run.day).toBe(2);

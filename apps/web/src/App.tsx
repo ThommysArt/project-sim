@@ -343,6 +343,7 @@ export function App({
                 onSettings={() => setSettings(true)}
                 onTask={setTask}
                 onActivities={() => setTab("activities")}
+                onCalendar={() => setTab("calendar")}
                 world={world}
                 map={overlay === "map"}
                 onMapChange={setMap}
@@ -776,7 +777,9 @@ export function App({
             <dt>Status</dt>
             <dd>
               {dependenciesMet(run, task)
-                ? run.activities[task.id]?.status
+                ? run.activities[task.id]?.status === "waiting"
+                  ? "Waiting for calendar advancement and available resources"
+                  : run.activities[task.id]?.status
                 : "Blocked until all predecessors are complete"}
             </dd>
           </dl>
@@ -784,6 +787,21 @@ export function App({
             This activity progresses automatically when you advance the calendar
             and its dependencies and resources allow it.
           </p>
+          {run.status !== "completed" &&
+            !run.pendingEventId &&
+            dependenciesMet(run, task) &&
+            run.activities[task.id]?.status !== "done" && (
+              <button
+                className="primary-button full"
+                disabled={busy}
+                onClick={() => {
+                  setTask(null);
+                  advanceTo(run.day + 1);
+                }}
+              >
+                Advance one working day
+              </button>
+            )}
           <button
             className="primary-button full"
             data-controller-start=""

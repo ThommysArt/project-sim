@@ -34,6 +34,7 @@ export function Ship({
   onSettings,
   onTask,
   onActivities,
+  onCalendar,
   world,
   map,
   onMapChange,
@@ -44,6 +45,7 @@ export function Ship({
   onSettings: () => void;
   onTask: (task: Task) => void;
   onActivities: () => void;
+  onCalendar: () => void;
   world: RefObject<WorldHandle | null>;
   map: boolean;
   onMapChange: (open: boolean) => void;
@@ -201,6 +203,16 @@ export function Ship({
               <div className="task-list-foot">
                 {money(run.spentCents, run.project.currency)} spent · Time is
                 paused
+                {run.status !== "completed" && (
+                  <>
+                    <p>
+                      Ready activities start when you continue the calendar.
+                    </p>
+                    <button className="text-button" onClick={onCalendar}>
+                      Open project calendar
+                    </button>
+                  </>
+                )}
                 <button className="text-button" onClick={onActivities}>
                   View all {run.project.tasks.length} activities
                 </button>

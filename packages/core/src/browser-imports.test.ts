@@ -19,6 +19,18 @@ describe("Browser-only project imports", () => {
     });
     expect(draft.issues[0].field).toBe("cost");
   });
+  it("normalizes WBS identifiers and row-number predecessors", async () => {
+    const draft = await parse(
+      'WBS,Task Name,Duration,Predecessors,Resource Names\n1.1,Alpha,2 days,,Project manager\n1.2,Beta,3 days,1,Project manager\n2.1,Gamma,4 days,"1,2",Design team\n',
+    );
+    const rows = draftRows(draft);
+    expect(rows.map((row) => row.id)).toEqual(["1.1", "1.2", "2.1"]);
+    expect(rows[1].predecessors).toBe("1.1");
+    expect(rows[2].predecessors).toBe("1.1, 1.2");
+    expect(draft.issues.filter((issue) => issue.field === "id")).toHaveLength(
+      0,
+    );
+  });
   it("rejects duplicate JSON keys and inconsistent CSV widths", async () => {
     await expect(parse('[{"id":1,"id":2}]', "file.json")).rejects.toThrow(
       "Duplicate JSON key",

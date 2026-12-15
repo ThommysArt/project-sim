@@ -115,214 +115,233 @@ writeFileSync(
 );
 
 // --- Vector floor plan -----------------------------------------------------
-// The SVG uses the source pixel space the artwork was authored in (world / 3).
+// Among Us-style plan: light tiled floors, thick dark walls that fill every
+// corridor gap, doorway parcels with jambs, and centred room labels. The SVG
+// viewBox stays at world/3 but the raster size is doubled so the Phaser
+// texture stays crisp when scaled up.
 const S = 3;
 const sx = (v) => v / S;
+const sy = sx;
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const WALL = "#0d1122";
+const CORRIDOR_FLOOR = "#ccd5e6";
+const GRID = "#a7b2c9";
+const DOOR_FLOOR = "#c2cbdf";
+
 const parts = [];
 parts.push(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${width / S}" height="${height / S}" viewBox="0 0 ${width / S} ${height / S}">`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${(width / S) * 2}" height="${(height / S) * 2}" viewBox="0 0 ${width / S} ${height / S}">`,
 );
-parts.push(`<rect width="100%" height="100%" fill="#05070d"/>`);
+parts.push(`<rect width="100%" height="100%" fill="#070a12"/>`);
 
-// Corridor network: pale deck with a dashed guide line.
-for (const c of corridors) {
-  const x = sx(c.x),
-    y = sx(c.y),
-    w = sx(c.w),
-    h = sx(c.h);
-  const horizontal = c.w > c.h * 2;
-  parts.push(
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#182442"/>`,
-  );
-  parts.push(
-    horizontal
-      ? `<line x1="${x + 8}" y1="${y + h / 2}" x2="${x + w - 8}" y2="${y + h / 2}" stroke="#26395e" stroke-width="3" stroke-dasharray="14 12"/>`
-      : `<line x1="${x + w / 2}" y1="${y + 8}" x2="${x + w / 2}" y2="${y + h - 8}" stroke="#26395e" stroke-width="3" stroke-dasharray="14 12"/>`,
-  );
-}
+const isHorizontal = (r) => r.w > r.h * 2;
 
-// Department floors with thick navy walls.
-for (const d of departments) {
-  const [bx, by, bw, bh] = d.box;
-  const x = sx(bx + 9),
-    y = sx(by + 9),
-    w = sx(bw - 18),
-    h = sx(bh - 18);
-  parts.push(
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${d.floor}" stroke="#0a0f1e" stroke-width="13"/>`,
-    `<rect x="${x + 9}" y="${y + 9}" width="${w - 18}" height="${h - 18}" rx="7" fill="none" stroke="${d.accent}" stroke-width="2" stroke-opacity="0.35"/>`,
-  );
-}
-
-// Door thresholds: corridor-colored bridges through the walls.
-for (const door of doors) {
-  const x = sx(door.x),
-    y = sx(door.y),
-    w = sx(door.w),
-    h = sx(door.h);
-  const horizontal = door.h > door.w;
-  parts.push(
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#182442"/>`,
-    horizontal
-      ? `<line x1="${x + 6}" y1="${y + h / 2}" x2="${x + w - 6}" y2="${y + h / 2}" stroke="#0a0f1e" stroke-width="4"/>`
-      : `<line x1="${x + w / 2}" y1="${y + 6}" x2="${x + w / 2}" y2="${y + h - 6}" stroke="#0a0f1e" stroke-width="4"/>`,
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#48608c" stroke-width="3"/>`,
-  );
-}
-
-// Furniture glyphs, kept against the walls so walking lanes stay clear.
-const ink = "#0a0f1e";
-const desk = (x, y, w, h, accent) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#22304f" stroke="${ink}" stroke-width="3"/>` +
-  `<rect x="${x + w * 0.14}" y="${y + h * 0.18}" width="${w * 0.72}" height="${h * 0.3}" rx="2" fill="#0e2a3a" stroke="${accent}" stroke-width="2"/>`;
-const chair = (x, y) =>
-  `<circle cx="${x}" cy="${y}" r="7" fill="#2a3a5f" stroke="${ink}" stroke-width="3"/>`;
-const tank = (x, y, w, h, accent) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w / 2}" fill="#16233c" stroke="${ink}" stroke-width="3"/>` +
-  `<rect x="${x + 4}" y="${y + h * 0.55}" width="${w - 8}" height="${h * 0.4}" rx="${w / 3}" fill="${accent}" fill-opacity="0.35"/>`;
-
-function furniture(d) {
-  const [bx, , bw, bh] = d.box;
-  const x = sx(bx),
-    y = sx(d.box[1]),
-    w = sx(bw),
-    h = sx(bh);
-    const m = 26; // margin inside the walls
-  const fx = x + m,
-    fy = y + m,
-    fw = w - m * 2,
-    fh = h - m * 2;
-  const a = d.accent;
+// Tile grid clipped to a rectangle, in world units converted to SVG space.
+function gridLines(x, y, w, h, step, color, opacity) {
   const out = [];
-  switch (d.furniture) {
-    case "desks": {
-      // Open Space: four rows of shared desks plus Kanban boards.
-      for (let r = 0; r < 4; r++)
-        for (let c = 0; c < 5; c++)
-          out.push(desk(fx + c * (fw / 5) + 8, fy + r * (fh / 4) + 10, fw / 5 - 22, fh / 4 - 30, a));
-      for (let b = 0; b < 3; b++)
-        out.push(
-          `<rect x="${fx + fw - 74}" y="${fy + 20 + b * 74}" width="56" height="52" rx="5" fill="#101a33" stroke="${a}" stroke-width="3"/>` +
-            `<line x1="${fx + fw - 62}" y1="${fy + 34 + b * 74}" x2="${fx + fw - 30}" y2="${fy + 34 + b * 74}" stroke="#5f8dff" stroke-width="4"/>` +
-            `<line x1="${fx + fw - 62}" y1="${fy + 48 + b * 74}" x2="${fx + fw - 40}" y2="${fy + 48 + b * 74}" stroke="#9adcff" stroke-width="4"/>`,
-        );
-      break;
-    }
-    case "screens": {
-      // Control Center: wall of monitoring screens up top, consoles below.
-      for (let i = 0; i < 6; i++)
-        out.push(
-          `<rect x="${fx + i * (fw / 6) + 10}" y="${fy + 12}" width="${fw / 6 - 26}" height="52" rx="4" fill="#0a1626" stroke="${ink}" stroke-width="3"/>` +
-            `<polyline points="${fx + i * (fw / 6) + 18},${fy + 48} ${fx + i * (fw / 6) + 34},${fy + 32} ${fx + i * (fw / 6) + 50},${fy + 44}" fill="none" stroke="#35c4ff" stroke-width="3"/>`,
-        );
-      for (let i = 0; i < 4; i++)
-        out.push(desk(fx + i * (fw / 4) + 14, fy + fh - 96, fw / 4 - 34, 60, a));
-      out.push(
-        `<rect x="${fx + fw / 2 - 90}" y="${fy + fh / 2 - 26}" width="180" height="52" rx="8" fill="#16233c" stroke="${ink}" stroke-width="3"/>` +
-          `<circle cx="${fx + fw / 2}" cy="${fy + fh / 2}" r="14" fill="none" stroke="#ff5566" stroke-width="4"/>`,
-      );
-      break;
-    }
-    case "conference": {
-      // Client room: presentation screen, big table and seats.
-      out.push(
-        `<rect x="${fx + fw / 2 - 130}" y="${fy + 14}" width="260" height="46" rx="6" fill="#0a1626" stroke="${ink}" stroke-width="3"/>` +
-          `<rect x="${fx + fw / 2 - 118}" y="${fy + 22}" width="236" height="30" rx="3" fill="#241a3d"/>` +
-          `<text x="${fx + fw / 2}" y="${fy + 43}" text-anchor="middle" font-family="sans-serif" font-size="15" fill="${a}">PRESENT</text>`,
-      );
-      out.push(
-        `<rect x="${fx + fw / 2 - 190}" y="${fy + fh / 2 - 34}" width="380" height="68" rx="10" fill="#2a2350" stroke="${ink}" stroke-width="3"/>`,
-      );
-      for (let i = 0; i < 6; i++) {
-        const cx = fx + fw / 2 - 150 + i * 60;
-        out.push(chair(cx, fy + fh / 2 - 52));
-        out.push(chair(cx, fy + fh / 2 + 52));
-      }
-      break;
-    }
-    case "boardroom": {
-      // Executive suite: board table, chairs and a sideboard.
-      out.push(
-        `<rect x="${fx + fw / 2 - 170}" y="${fy + fh / 2 - 40}" width="340" height="80" rx="12" fill="#2b2416" stroke="${ink}" stroke-width="3"/>` +
-          `<line x1="${fx + fw / 2 - 170}" y1="${fy + fh / 2}" x2="${fx + fw / 2 + 170}" y2="${fy + fh / 2}" stroke="${a}" stroke-width="3" stroke-dasharray="10 8"/>`,
-      );
-      for (let i = 0; i < 5; i++) {
-        out.push(chair(fx + fw / 2 - 140 + i * 70, fy + fh / 2 - 62));
-        out.push(chair(fx + fw / 2 - 140 + i * 70, fy + fh / 2 + 62));
-      }
-      out.push(
-        `<rect x="${fx + 16}" y="${fy + 16}" width="120" height="40" rx="6" fill="#1c1710" stroke="${ink}" stroke-width="3"/>` +
-          `<rect x="${fx + fw - 136}" y="${fy + fh - 56}" width="120" height="40" rx="6" fill="#1c1710" stroke="${ink}" stroke-width="3"/>`,
-      );
-      break;
-    }
-    case "terminals": {
-      // Finance: terminal rows, ledger cabinets and a vault.
-      for (let r = 0; r < 3; r++)
-        for (let c = 0; c < 4; c++)
-          out.push(desk(fx + c * (fw / 4) + 12, fy + 30 + r * (fh / 3), fw / 4 - 30, fh / 3 - 44, a));
-      for (let i = 0; i < 3; i++)
-        out.push(
-          `<rect x="${fx + fw - 92}" y="${fy + i * 92}" width="64" height="70" rx="6" fill="#1d2418" stroke="${ink}" stroke-width="3"/>` +
-            `<circle cx="${fx + fw - 60}" cy="${fy + i * 92 + 35}" r="10" fill="none" stroke="${a}" stroke-width="3"/>`,
-        );
-      break;
-    }
-    case "hr": {
-      // HR: paired interview desks and a waiting bench.
-      out.push(desk(fx + fw / 2 - 150, fy + fh / 2 - 60, 130, 54, a));
-      out.push(desk(fx + fw / 2 + 20, fy + fh / 2 - 60, 130, 54, a));
-      for (let i = 0; i < 4; i++) {
-        out.push(chair(fx + fw / 2 - 110 + i * 74, fy + fh / 2 + 30));
-      }
-      out.push(
-        `<rect x="${fx + 16}" y="${fy + 16}" width="150" height="34" rx="8" fill="#142a24" stroke="${ink}" stroke-width="3"/>` +
-          `<rect x="${fx + fw - 166}" y="${fy + fh - 50}" width="150" height="34" rx="8" fill="#142a24" stroke="${ink}" stroke-width="3"/>`,
-      );
-      break;
-    }
-    case "break": {
-      // Break room: sofas, coffee machine and a snack counter.
-      out.push(
-        `<rect x="${fx + 16}" y="${fy + fh - 92}" width="${fw * 0.4}" height="56" rx="10" fill="#3a2418" stroke="${ink}" stroke-width="3"/>` +
-          `<rect x="${fx + 16}" y="${fy + fh - 92}" width="${fw * 0.4}" height="20" rx="8" fill="#ff9a5c" fill-opacity="0.4"/>`,
-      );
-      out.push(
-        `<rect x="${fx + fw - 16 - fw * 0.4}" y="${fy + 16}" width="${fw * 0.4}" height="56" rx="10" fill="#3a2418" stroke="${ink}" stroke-width="3"/>`,
-      );
-      out.push(
-        `<rect x="${fx + fw / 2 - 40}" y="${fy + fh - 120}" width="80" height="60" rx="8" fill="#241a12" stroke="${ink}" stroke-width="3"/>` +
-          `<rect x="${fx + fw / 2 - 22}" y="${fy + fh - 108}" width="44" height="20" rx="4" fill="#ff9a5c"/>` +
-          `<line x1="${fx + fw / 2}" y1="${fy + fh - 100}" x2="${fx + fw / 2}" y2="${fy + fh - 84}" stroke="${ink}" stroke-width="4"/>`,
-      );
-      for (let i = 0; i < 3; i++) out.push(chair(fx + fw / 2 - 80 + i * 80, fy + fh / 2 + 40));
-      break;
-    }
-    case "lab": {
-      // Innovation lab: benches, prototype tanks and a robot arm.
-      for (let i = 0; i < 3; i++)
-        out.push(desk(fx + 14 + i * (fw / 3.4), fy + fh - 96, fw / 3.4 - 30, 62, a));
-      for (let i = 0; i < 3; i++) out.push(tank(fx + 30 + i * 96, fy + 26, 56, 110, a));
-      out.push(
-        `<g stroke="${a}" stroke-width="6" fill="none" stroke-linecap="round">` +
-          `<path d="M${fx + fw - 120} ${fy + fh - 60} L${fx + fw - 60} ${fy + fh - 140} L${fx + fw - 20} ${fy + fh - 110}"/>` +
-          `<circle cx="${fx + fw - 20}" cy="${fy + fh - 110}" r="12" fill="${a}" stroke="${ink}" stroke-width="3"/>` +
-          `</g>`,
-      );
-      break;
-    }
-  }
+  const x0 = Math.ceil(x / step) * step;
+  for (let gx = x0; gx < x + w; gx += step)
+    out.push(
+      `<line x1="${sx(gx)}" y1="${sx(y)}" x2="${sx(gx)}" y2="${sx(y + h)}" stroke="${color}" stroke-width="1.4" opacity="${opacity}"/>`,
+    );
+  const y0 = Math.ceil(y / step) * step;
+  for (let gy = y0; gy < y + h; gy += step)
+    out.push(
+      `<line x1="${sx(x)}" y1="${sy(gy)}" x2="${sx(x + w)}" y2="${sy(gy)}" stroke="${color}" stroke-width="1.4" opacity="${opacity}"/>`,
+    );
   return out.join("");
 }
 
-for (const d of departments) parts.push(furniture(d));
+// Corridor network: light deck with a subtle tile grid.
+for (const c of corridors) {
+  parts.push(
+    `<rect x="${sx(c.x)}" y="${sy(c.y)}" width="${sx(c.w)}" height="${sy(c.h)}" fill="${CORRIDOR_FLOOR}"/>`,
+    gridLines(c.x, c.y, c.w, c.h, 96, GRID, 0.5),
+  );
+}
 
-// Department signage: short codes lettered on each floor.
+// Department floors: pastel tint, tile grid and a thin accent border.
 for (const d of departments) {
   const [bx, by, bw, bh] = d.box;
   parts.push(
-    `<text x="${sx(bx + bw / 2)}" y="${sx(by + 44)}" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="30" letter-spacing="6" fill="${d.accent}" fill-opacity="0.85">${esc(d.short)}</text>`,
+    `<rect x="${sx(bx)}" y="${sy(by)}" width="${sx(bw)}" height="${sy(bh)}" fill="${d.floor}"/>`,
+    gridLines(bx, by, bw, bh, 126, d.accent, 0.08),
+    `<rect x="${sx(bx + 10)}" y="${sy(by + 10)}" width="${sx(bw - 20)}" height="${sy(bh - 20)}" fill="none" stroke="${d.accent}" stroke-width="2.5" opacity="0.4"/>`,
+  );
+}
+
+// For every department side, find the corridor it faces (parallel corridor
+// whose near edge sits 20-95 units outside the wall with any overlap). The
+// wall band then fills the whole gap so no dark moat shows between floor and
+// wall.
+function sideCorridor(d, side) {
+  const [bx, by, bw, bh] = d.box;
+  const horizontal = side === "N" || side === "S";
+  let best = null;
+  for (const c of corridors) {
+    if (isHorizontal(c) !== horizontal) continue;
+    let gap, overlap, edge;
+    if (side === "N") {
+      gap = by - (c.y + c.h);
+      edge = c.y + c.h;
+      overlap = Math.min(bx + bw, c.x + c.w) - Math.max(bx, c.x);
+    } else if (side === "S") {
+      gap = c.y - (by + bh);
+      edge = c.y;
+      overlap = Math.min(bx + bw, c.x + c.w) - Math.max(bx, c.x);
+    } else if (side === "W") {
+      gap = bx - (c.x + c.w);
+      edge = c.x + c.w;
+      overlap = Math.min(by + bh, c.y + c.h) - Math.max(by, c.y);
+    } else {
+      gap = c.x - (bx + bw);
+      edge = c.x;
+      overlap = Math.min(by + bh, c.y + c.h) - Math.max(by, c.y);
+    }
+    if (gap < 20 || gap > 95 || overlap <= 0) continue;
+    if (!best || gap < best.gap) best = { gap, edge, overlap };
+  }
+  return best;
+}
+
+// Wall bands per department side, split around every doorway so each opening
+// reads as a proper entry parcel instead of a road spilling into the room.
+const SIDES = ["N", "S", "W", "E"];
+const sideDoors = new Map(); // "Dept|side" -> door rects
+for (const door of doors) {
+  const d = departments.find((dep) => dep.name === door.dept);
+  const [bx, by, bw, bh] = d.box;
+  const cx = door.x + door.w / 2,
+    cy = door.y + door.h / 2;
+  const side =
+    Math.abs(cx - (bx + bw / 2)) > Math.abs(cy - (by + bh / 2))
+      ? cx > bx + bw / 2
+        ? "E"
+        : "W"
+      : cy > by + bh / 2
+        ? "S"
+        : "N";
+  const key = `${d.name}|${side}`;
+  if (!sideDoors.has(key)) sideDoors.set(key, []);
+  sideDoors.get(key).push(door);
+}
+
+for (const d of departments) {
+  const [bx, by, bw, bh] = d.box;
+  const info = {};
+  for (const side of SIDES) info[side] = sideCorridor(d, side);
+  const gapOf = (s) => info[s]?.gap ?? 30;
+  // Corner coverage: each band reaches past the corner far enough to meet the
+  // perpendicular band's outer edge.
+  const extX = Math.max(gapOf("W"), gapOf("E")) + 10;
+  const extY = Math.max(gapOf("N"), gapOf("S")) + 10;
+  const bands = {
+    // [axisStart, axisEnd, bandStart, bandEnd] in world units; N/S bands run
+    // along x, W/E bands along y.
+    N: [bx - extX, bx + bw + extX, info.N ? info.N.edge : by - 15, by + 15],
+    S: [bx - extX, bx + bw + extX, by + bh - 15, info.S ? info.S.edge : by + bh + 15],
+    W: [by - extY, by + bh + extY, info.W ? info.W.edge : bx - 15, bx + 15],
+    E: [by - extY, by + bh + extY, bx + bw - 15, info.E ? info.E.edge : bx + bw + 15],
+  };
+  for (const side of SIDES) {
+    const [a0, a1, b0, b1] = bands[side];
+    const alongX = side === "N" || side === "S";
+    // Gap intervals along the wall axis, inset so jamb posts remain.
+    const gaps = (sideDoors.get(`${d.name}|${side}`) ?? [])
+      .map((door) =>
+        alongX
+          ? [door.x + 15, door.x + door.w - 15]
+          : [door.y + 15, door.y + door.h - 15],
+      )
+      .sort((p, q) => p[0] - q[0]);
+    let cursor = a0;
+    const segs = [];
+    for (const [g0, g1] of gaps) {
+      if (g0 > cursor) segs.push([cursor, Math.min(g0, a1)]);
+      cursor = Math.max(cursor, g1);
+    }
+    if (cursor < a1) segs.push([cursor, a1]);
+    for (const [s0, s1] of segs) {
+      if (s1 - s0 < 4) continue;
+      const rect = alongX
+        ? { x: s0, y: b0, w: s1 - s0, h: b1 - b0 }
+        : { x: b0, y: s0, w: b1 - b0, h: s1 - s0 };
+      parts.push(
+        `<rect x="${sx(rect.x)}" y="${sy(rect.y)}" width="${sx(rect.w)}" height="${sy(rect.h)}" fill="${WALL}"/>`,
+      );
+    }
+  }
+}
+
+// Doorway parcels: corridor-coloured entry mats with dark jambs, so every
+// wall opening reads as a threshold instead of a gap in the floor plan.
+for (const door of doors) {
+  const horizontal = door.h > door.w;
+  parts.push(
+    `<rect x="${sx(door.x)}" y="${sy(door.y)}" width="${sx(door.w)}" height="${sy(door.h)}" fill="${DOOR_FLOOR}"/>`,
+    `<rect x="${sx(door.x + 8)}" y="${sy(door.y + 8)}" width="${sx(door.w - 16)}" height="${sy(door.h - 16)}" fill="none" stroke="#8fa0c0" stroke-width="2"/>`,
+  );
+  if (horizontal) {
+    for (const gx of [door.x + 15, door.x + door.w - 15])
+      parts.push(
+        `<line x1="${sx(gx)}" y1="${sy(door.y + 8)}" x2="${sx(gx)}" y2="${sy(door.y + door.h - 8)}" stroke="${WALL}" stroke-width="6"/>`,
+      );
+  } else {
+    for (const gy of [door.y + 15, door.y + door.h - 15])
+      parts.push(
+        `<line x1="${sx(door.x + 8)}" y1="${sy(gy)}" x2="${sx(door.x + door.w - 8)}" y2="${sy(gy)}" stroke="${WALL}" stroke-width="6"/>`,
+      );
+  }
+}
+
+// Facility boundary walls around the outer edge of the playable space.
+{
+  let L = Infinity,
+    T = Infinity,
+    R = -Infinity,
+    B = -Infinity;
+  for (const r of [...corridors, ...departments.map((d) => ({ x: d.box[0], y: d.box[1], w: d.box[2], h: d.box[3] }))]) {
+    L = Math.min(L, r.x);
+    T = Math.min(T, r.y);
+    R = Math.max(R, r.x + r.w);
+    B = Math.max(B, r.y + r.h);
+  }
+  const t = 42;
+  for (const rect of [
+    { x: L - t, y: T - t, w: R - L + t * 2, h: t },
+    { x: L - t, y: B, w: R - L + t * 2, h: t },
+    { x: L - t, y: T, w: t, h: B - T },
+    { x: R, y: T, w: t, h: B - T },
+  ])
+    parts.push(
+      `<rect x="${sx(rect.x)}" y="${sy(rect.y)}" width="${sx(rect.w)}" height="${sy(rect.h)}" fill="${WALL}"/>`,
+    );
+}
+
+// Department labels: full name centred in each room, sized to fit, with an
+// accent rule underneath. Vertical placement avoids the furniture rows.
+const LABEL_Y = {
+  screens: 0.5,
+  desks: 0.5,
+  conference: 0.85,
+  boardroom: 0.25,
+  terminals: 0.7,
+  hr: 0.15,
+  break: 0.5,
+  lab: 0.5,
+};
+for (const d of departments) {
+  const [bx, by, bw, bh] = d.box;
+  const svgW = bw / S;
+  const size = Math.min(30, (svgW * 0.84) / (d.name.length * 0.56));
+  const cx = sx(bx + bw / 2),
+    cy = sy(by + bh * (LABEL_Y[d.furniture] ?? 0.4));
+  parts.push(
+    `<text x="${cx}" y="${cy}" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="${size.toFixed(1)}" letter-spacing="1.5" fill="#f7f9ff" stroke="${WALL}" stroke-width="3.5" paint-order="stroke">${esc(d.name)}</text>`,
+  );
+  const barW = Math.min(svgW * 0.42, d.name.length * size * 0.4);
+  parts.push(
+    `<rect x="${cx - barW / 2}" y="${cy + 12}" width="${barW}" height="5" rx="2.5" fill="${d.accent}" opacity="0.85"/>`,
   );
 }
 parts.push(`</svg>`);

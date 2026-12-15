@@ -19,7 +19,7 @@
       "box": [300, 280, 860, 1040],
       "short": "FIN",
       "accent": "#d9a441",
-      "floor": "#241d10",
+      "floor": "#f0e2c4",
       "furniture": "terminals",
       "staff": 2,
       "blurb": "Budgets, procurement and resource allocation."
@@ -29,7 +29,7 @@
       "box": [1380, 280, 1880, 480],
       "short": "CTRL",
       "accent": "#35c4ff",
-      "floor": "#0e1c2c",
+      "floor": "#d6ecf7",
       "furniture": "screens",
       "staff": 3,
       "blurb": "Planning, KPIs, milestones, risk and crisis management."
@@ -39,7 +39,7 @@
       "box": [1380, 980, 1880, 380],
       "short": "CLIENT",
       "accent": "#9a7bff",
-      "floor": "#1c1430",
+      "floor": "#e4defa",
       "furniture": "conference",
       "staff": 2,
       "blurb": "Requirements, feedback, scope negotiation and delivery approval."
@@ -49,7 +49,7 @@
       "box": [3480, 280, 828, 1040],
       "short": "EXEC",
       "accent": "#c9a24b",
-      "floor": "#20180e",
+      "floor": "#f3e7c8",
       "furniture": "boardroom",
       "staff": 2,
       "blurb": "Reporting, strategic approvals, escalation and resource requests."
@@ -59,7 +59,7 @@
       "box": [300, 1600, 860, 460],
       "short": "HR",
       "accent": "#3fd0b0",
-      "floor": "#0e2420",
+      "floor": "#d2f0e6",
       "furniture": "hr",
       "staff": 2,
       "blurb": "Recruitment, training and conflict management."
@@ -69,7 +69,7 @@
       "box": [300, 2280, 860, 500],
       "short": "BREAK",
       "accent": "#ff9a5c",
-      "floor": "#2a1a10",
+      "floor": "#fbe3d0",
       "furniture": "break",
       "staff": 3,
       "blurb": "Team morale, relationships and informal feedback."
@@ -79,7 +79,7 @@
       "box": [1380, 1600, 1880, 1180],
       "short": "OPEN",
       "accent": "#5f8dff",
-      "floor": "#101a33",
+      "floor": "#dbe6fb",
       "furniture": "desks",
       "staff": 6,
       "blurb": "Shared desks, Kanban boards, task assignment and collaboration."
@@ -89,7 +89,7 @@
       "box": [3480, 1600, 828, 1180],
       "short": "LAB",
       "accent": "#46d18c",
-      "floor": "#0e2418",
+      "floor": "#d9f2e4",
       "furniture": "lab",
       "staff": 3,
       "blurb": "Development, research, troubleshooting and quality assurance."

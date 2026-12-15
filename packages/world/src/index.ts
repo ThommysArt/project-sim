@@ -632,7 +632,8 @@ export function createShip(
     }
     create() {
       this.nav = new Navigation(this.cache.json.get("nav"));
-      this.add.image(0, 0, "ship").setOrigin(0).setScale(3);
+      // hq-floor.svg rasterizes at 2x its viewBox, so 1.5 lands on 4608x3072.
+      this.add.image(0, 0, "ship").setOrigin(0).setScale(1.5);
       this.roomLayer = this.add.container(0, 0).setDepth(8);
       const puff = this.make.graphics();
       puff
@@ -914,7 +915,8 @@ export function createShip(
         const closed = sealedStatuses.includes(status);
         const props = this.props.get(room.name);
         if (props) {
-          const target = status === "active" ? 1 : status === "done" ? 0.22 : 0;
+          const target =
+            status === "active" ? 1 : status === "done" ? 0.3 : 0.55;
           if (props.powered !== (status === "active")) {
             props.powered = status === "active";
             if (!first && status === "active") sfx.powerUp();

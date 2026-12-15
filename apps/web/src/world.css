@@ -201,10 +201,15 @@
   color: var(--accent);
 }
 .task-list-foot {
+  flex-shrink: 0;
   padding: 13px 16px;
   color: var(--muted);
   font-size: 0.77rem;
   font-weight: 600;
+}
+.task-list-foot button {
+  display: block;
+  margin-top: 6px;
 }
 .ship-instruction,
 .ship-room {
@@ -438,7 +443,7 @@
   .tab-step kbd {
     min-width: 16px;
     padding-inline: 3px;
-    font-size: .65rem;
+    font-size: 0.65rem;
   }
   .ship-screen {
     --pad: 12px;

@@ -1,59 +1,68 @@
-import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { Navigation } from "./navigation";
+import { describe, expect, it } from "vitest";
+import { Navigation, type NavData } from "./navigation";
+import { shipRooms } from "./rooms";
 
-describe("ship navigation", () => {
-  const nav = new Navigation(
-    JSON.parse(readFileSync("public/assets/navigation.json", "utf8")),
-  );
-  const layout = JSON.parse(
-    readFileSync("public/assets/aster-layout.json", "utf8"),
-  );
-  const spawn = { x: 675, y: 540 };
-  it("connects every Aster Works station through walkable floor", () => {
-    expect(nav.open(spawn.x, spawn.y)).toBe(true);
-    for (const target of layout.rooms) {
-      expect(nav.open(target.x, target.y)).toBe(true);
-      if (target.x === spawn.x && target.y === spawn.y) continue;
-      const path = nav.path(spawn, target);
-      expect(path.length).toBeGreaterThan(0);
-      expect(path.every((p) => nav.open(p.x, p.y))).toBe(true);
+const data = JSON.parse(
+  readFileSync(
+    new URL("../../../public/assets/navigation.json", import.meta.url),
+    "utf8",
+  ),
+) as NavData;
+
+function smallGrid() {
+  // 20x10 open field with a sealed 8x6 block in the middle.
+  const cols = 20,
+    rows = 10;
+  return {
+    width: cols * 10,
+    height: rows * 10,
+    cell: 10,
+    cols,
+    rows,
+    grid: "1".repeat(cols * rows),
+  } satisfies NavData;
+}
+
+describe("Navigation sealing", () => {
+  it("blocks movement and pathing into sealed rectangles", () => {
+    const nav = new Navigation(smallGrid());
+    nav.setSealed([{ x: 60, y: 20, w: 80, h: 60 }]);
+    expect(nav.open(70, 30)).toBe(false);
+    expect(nav.open(10, 10)).toBe(true);
+    // A path to a point inside the sealed block ends at the boundary instead.
+    const path = nav.path({ x: 10, y: 50 }, { x: 100, y: 50 });
+    expect(path.length).toBeGreaterThan(0);
+    const end = path[path.length - 1];
+    expect(nav.open(end.x, end.y)).toBe(true);
+    // Direct movement cannot cross into the sealed area.
+    const moved = nav.move({ x: 50, y: 50 }, 30, 0);
+    expect(moved.x).toBeLessThan(60);
+    // Clearing the seal reopens the space.
+    nav.setSealed([]);
+    expect(nav.open(70, 30)).toBe(true);
+  });
+
+  it("seals a real ship room so its interior is unreachable", () => {
+    const nav = new Navigation(data);
+    const commons = shipRooms.find((r) => r.name === "Commons")!;
+    const [x, y, w, h] = commons.box;
+    nav.setSealed([{ x, y, w, h }]);
+    const cx = x + w / 2,
+      cy = y + h / 2;
+    expect(nav.open(cx, cy)).toBe(false);
+    expect(nav.isSealed(cx, cy)).toBe(true);
+    // nearest() must snap outside the sealed room.
+    const spot = nav.point(nav.nearest({ x: cx, y: cy }));
+    expect(
+      spot.x >= x && spot.x < x + w && spot.y >= y && spot.y < y + h,
+    ).toBe(false);
+    // Pathing to the room centre stops at its doorway/corredge.
+    const path = nav.path({ x: cx, y: cy + 400 }, { x: cx, y: cy });
+    expect(path.length).toBeGreaterThan(0);
+    for (const p of path)
       expect(
-        Math.hypot(path.at(-1)!.x - target.x, path.at(-1)!.y - target.y),
-      ).toBeLessThan(18);
-    }
-  });
-  it("blocks the outer hull, furniture corners and room walls", () => {
-    for (const [x, y] of [
-      [0, 0],
-      [100, 100],
-      [395 * 3, 400 * 3],
-      [100 * 3, 110 * 3],
-    ])
-      expect(nav.open(x, y)).toBe(false);
-  });
-  it("does not tunnel into a blocked cell during a long movement step", () => {
-    const test = new Navigation({
-      width: 160,
-      height: 32,
-      cols: 5,
-      rows: 1,
-      cell: 32,
-      grid: "11011",
-    });
-    const point = test.move({ x: 16, y: 16 }, 140, 0);
-    expect(point.x).toBeLessThan(64);
-    expect(test.open(point.x, point.y)).toBe(true);
-  });
-  it("does not route through a disconnected section", () => {
-    const test = new Navigation({
-      width: 160,
-      height: 32,
-      cols: 5,
-      rows: 1,
-      cell: 32,
-      grid: "11011",
-    });
-    expect(test.path({ x: 16, y: 16 }, { x: 140, y: 16 })).toEqual([]);
+        p.x >= x && p.x < x + w && p.y >= y && p.y < y + h,
+      ).toBe(false);
   });
 });

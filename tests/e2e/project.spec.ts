@@ -32,15 +32,16 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   );
   await page.screenshot({ path: "/tmp/aspen-ship.png" });
   await page.getByRole("button", { name: "Station map" }).click();
-  await expect(page.locator(".map-plan .here")).toHaveText("Commons");
+  await expect(page.locator(".map-plan .here")).toHaveText("Planning");
   await expect(page.locator(".map-plan img")).toHaveJSProperty(
     "complete",
     true,
   );
   await page.getByRole("button", { name: "Close map" }).click();
-  // Clinic is directly south of Commons on the existing Aster Works grid.
+  // Observatory is directly south of Planning and has no scheduled work, so
+  // its blast doors stay open while task rooms around it are sealed.
   await page.keyboard.down("s");
-  await expect(page.locator(".ship-room")).toHaveText("Clinic", {
+  await expect(page.locator(".ship-room")).toContainText("Observatory", {
     timeout: 15000,
   });
   await page.keyboard.up("s");

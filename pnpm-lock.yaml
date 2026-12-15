@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@auth0/auth0-react':
+        specifier: ^2.31.0
+        version: 2.31.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@e965/xlsx':
         specifier: 0.20.3
         version: 0.20.3
@@ -19,7 +22,10 @@ importers:
         version: 4.4.2
       convex:
         specifier: 1.51.0
-        version: 1.51.0(react@19.3.1)
+        version: 1.51.0(@auth0/auth0-react@2.31.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      idb:
+        specifier: ^8.0.4
+        version: 8.0.4
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1
@@ -66,6 +72,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^5.0.0
         version: 5.2.0(vite@7.3.8(@types/node@24.19.2))
+      convex-test:
+        specifier: ^0.0.76
+        version: 0.0.76(convex@1.51.0(@auth0/auth0-react@2.31.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1))
       prettier:
         specifier: ^3.10.1
         version: 3.10.1
@@ -86,6 +95,18 @@ importers:
   packages/world: {}
 
 packages:
+
+  '@auth0/auth0-auth-js@1.19.0':
+    resolution: {integrity: sha512-hMxxZ6i4vpPtKZ0NwvcSXx+y2m9SIGRQu+aAvVIRi3pzAze9w+kB+0zm+6q5/PPwY3qwrLcGZnyC+gv0aSfOJw==}
+
+  '@auth0/auth0-react@2.31.0':
+    resolution: {integrity: sha512-5zjM9434fgZ/loFK3g/qBPqnuloqhAJ8QoxXybyAAfarTj1JpW2mr1AiPsmwiIJ4IXIgVZIbT0llRtI3r6s/xA==}
+    peerDependencies:
+      react: ^16.11.0 || ^17 || ^18 || ~19.0.1 || ~19.1.2 || ^19.2.1
+      react-dom: ^16.11.0 || ^17 || ^18 || ~19.0.1 || ~19.1.2 || ^19.2.1
+
+  '@auth0/auth0-spa-js@2.31.0':
+    resolution: {integrity: sha512-/9HaDEuJtOm15IB1EyXMyvYr1b2IMzg6TvnVKgB0B592h9or2SH9/6w4vJnR2NkKoKYLk7aL9fQrTVIfHhHSNQ==}
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -685,6 +706,9 @@ packages:
     engines: {node: '>=6.0.0'}
     hasBin: true
 
+  browser-tabs-lock@1.3.0:
+    resolution: {integrity: sha512-g6nHaobTiT0eMZ7jh16YpD2kcjAp+PInbiVq3M1x6KKaEIVhT4v9oURNIpZLOZ3LQbQ3XYfNhMAb/9hzNLIWrw==}
+
   browserslist@4.29.6:
     resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
@@ -702,6 +726,11 @@ packages:
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
+
+  convex-test@0.0.76:
+    resolution: {integrity: sha512-I0btEK1YAdqUMm056EEJOQk5IMmQvWlOg5jvPH7Q/yuw0M0RNQSmS+14s8VpAy5Lt3Ww9xUwt9JZtS7b6oAvPQ==}
+    peerDependencies:
+      convex: ^1.46.0
 
   convex@1.51.0:
     resolution: {integrity: sha512-Y5gS+JmT2JBq76S3CrQDrdL/Ijs4ZRKsvz3cu5EmHf/QxW18QrHunb5j9WC6lAbWbWc/gvmqpa5lvXzLXFQVJA==}
@@ -734,8 +763,14 @@ packages:
       supports-color:
         optional: true
 
+  dpop@2.2.0:
+    resolution: {integrity: sha512-0i5RV9PQWNgXi7siXTjtylWTC0tcCVeko6f+rjPs4ptBybhsWeZ2DXHBeQcoRh4weEBJ1dDnwawB3blA/JzxBA==}
+
   electron-to-chromium@1.5.493:
     resolution: {integrity: sha512-/Wto2sKd0EpepzMqwSP2il2TNc+rnBDF6k1poCvhRKpaSSD4sLGRBE+FydqHs2QwcW9cXKLVDqnauzJy1oByYw==}
+
+  es-cookie@1.3.2:
+    resolution: {integrity: sha512-UTlYYhXGLOy05P/vKVT2Ui7WtC7NiRzGtJyAKKn32g5Gvcjn7KAClLPWlipCtxIus934dFg9o9jXiBL0nP+t9Q==}
 
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
@@ -783,6 +818,12 @@ packages:
   guid-typescript@1.0.9:
     resolution: {integrity: sha512-Y8T4vYhEfwJOTbouREvG+3XDsjr8E3kIr7uf+JZ0BYloFsttiHU0WfvANVsR7TxNUJa/WpCnw/Ino/p+DeBhBQ==}
 
+  idb@8.0.4:
+    resolution: {integrity: sha512-jd0ITCrN+Zah4J7R/Z2jnR3W7A4BXDAjmo62MwWuSjxCiueUAf7X5rbodEdidWzeknwXHmLpdZkoiiCppNi30Q==}
+
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
+
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
@@ -798,6 +839,9 @@ packages:
 
   jsonc-parser@3.3.1:
     resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
+
+  lodash@4.18.1:
+    resolution: {integrity: sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==}
 
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
@@ -829,6 +873,9 @@ packages:
     resolution: {integrity: sha512-PfvofsGQ+MiOQIPkX9fU8ELUWmy5zL74CdQaph/ismKszfFkfwXaw0cGiwbwym2hT9k5+mdyl8O5WQ1MD8EHmA==}
     engines: {node: '>=18'}
 
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
+
   obug@2.2.1:
     resolution: {integrity: sha512-XrsrhT5sybtKI6wakr2SPOlGZWWYbUXZ7a0jT8/QOeAPau+1X/bSegNe5YR75oJmEZQbKningirmGOEJCIk61Q==}
     engines: {node: '>=12.20.0'}
@@ -838,6 +885,9 @@ packages:
 
   onnxruntime-web@1.31.1:
     resolution: {integrity: sha512-5GeH+bWQ+HxM10z7erGlsWqryrwMbSvm/1tkIsKTT48g0fI19VXVVC435t4t7VsPdSQeS7NmuZPXrQ73k82URw==}
+
+  openid-client@6.9.1:
+    resolution: {integrity: sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA==}
 
   papaparse@5.7.1:
     resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
@@ -1057,6 +1107,24 @@ packages:
     resolution: {integrity: sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==}
 
 snapshots:
+
+  '@auth0/auth0-auth-js@1.19.0':
+    dependencies:
+      jose: 6.3.1
+      openid-client: 6.9.1
+
+  '@auth0/auth0-react@2.31.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@auth0/auth0-spa-js': 2.31.0
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
+  '@auth0/auth0-spa-js@2.31.0':
+    dependencies:
+      '@auth0/auth0-auth-js': 1.19.0
+      browser-tabs-lock: 1.3.0
+      dpop: 2.2.0
+      es-cookie: 1.3.2
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -1528,6 +1596,10 @@ snapshots:
 
   baseline-browser-mapping@2.11.39: {}
 
+  browser-tabs-lock@1.3.0:
+    dependencies:
+      lodash: 4.18.1
+
   browserslist@4.29.6:
     dependencies:
       baseline-browser-mapping: 2.11.39
@@ -1544,12 +1616,17 @@ snapshots:
 
   convert-source-map@2.0.0: {}
 
-  convex@1.51.0(react@19.3.1):
+  convex-test@0.0.76(convex@1.51.0(@auth0/auth0-react@2.31.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)):
+    dependencies:
+      convex: 1.51.0(@auth0/auth0-react@2.31.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+
+  convex@1.51.0(@auth0/auth0-react@2.31.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
       esbuild: 0.27.0
       prettier: 3.10.1
       ws: 8.21.0
     optionalDependencies:
+      '@auth0/auth0-react': 2.31.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
       - bufferutil
@@ -1561,7 +1638,11 @@ snapshots:
     dependencies:
       ms: 2.1.3
 
+  dpop@2.2.0: {}
+
   electron-to-chromium@1.5.493: {}
+
+  es-cookie@1.3.2: {}
 
   es-module-lexer@2.3.2: {}
 
@@ -1617,6 +1698,10 @@ snapshots:
 
   guid-typescript@1.0.9: {}
 
+  idb@8.0.4: {}
+
+  jose@6.3.1: {}
+
   js-tokens@4.0.0: {}
 
   jsesc@3.1.0: {}
@@ -1624,6 +1709,8 @@ snapshots:
   json5@2.2.3: {}
 
   jsonc-parser@3.3.1: {}
+
+  lodash@4.18.1: {}
 
   long@5.3.2: {}
 
@@ -1647,6 +1734,8 @@ snapshots:
 
   node-releases@2.0.65: {}
 
+  oauth4webapi@3.8.9: {}
+
   obug@2.2.1: {}
 
   onnxruntime-common@1.31.1: {}
@@ -1659,6 +1748,11 @@ snapshots:
       onnxruntime-common: 1.31.1
       platform: 1.3.6
       protobufjs: 7.6.6
+
+  openid-client@6.9.1:
+    dependencies:
+      jose: 6.3.1
+      oauth4webapi: 3.8.9
 
   papaparse@5.7.1: {}
 

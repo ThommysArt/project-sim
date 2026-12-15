@@ -5,7 +5,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useMutation, useQuery } from "convex/react";
 import {
   Compass,
   CalendarDays,
@@ -31,8 +30,6 @@ import {
   MapPin,
   Map,
 } from "lucide-react";
-import { api } from "../../../convex/_generated/api";
-import type { Id } from "../../../convex/_generated/dataModel";
 import {
   teachingCases,
   baseline,
@@ -61,6 +58,7 @@ import { Calendar } from "./Calendar";
 import { Activities, Resources, Budget, Risks, Reports } from "./Panels";
 import { ImportProject } from "./ImportProject";
 import { Modal, projectArt, Loading, today, download, formatDate } from "./ui";
+import type { Workspace } from "./workspace";
 
 type Tab =
   | "ship"
@@ -79,20 +77,27 @@ const tabs: { id: Tab; label: string; icon: typeof Compass }[] = [
   { id: "risks", label: "Risks", icon: ShieldAlert },
   { id: "reports", label: "Reports", icon: ChartNoAxesCombined },
 ];
-function workspaceKey() {
-  const stored = localStorage.getItem("aspen.workspace");
-  if (stored && /^[a-f0-9]{64}$/.test(stored)) return stored;
-  const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
-  localStorage.setItem("aspen.workspace", key);
-  return key;
-}
-
-export function App({ connected }: { connected: boolean }) {
-  const [owner] = useState(workspaceKey),
-    [activeId, setActiveId] = useState(
-      () => localStorage.getItem("aspen.activeRun") || "",
+export function App({
+  workspace,
+  workspaceControls,
+}: {
+  workspace: Workspace;
+  workspaceControls?: ReactNode;
+}) {
+  const {
+    mode,
+    connected,
+    activeRunKey,
+    library,
+    records,
+    start,
+    advance,
+    decide,
+    replay,
+    saveCase,
+  } = workspace;
+  const [activeId, setActiveId] = useState(
+      () => localStorage.getItem(activeRunKey) || "",
     ),
     [tab, setTab] = useState<Tab>("ship"),
     [view, setView] = useState<"play" | "library" | "import">("library"),
@@ -119,18 +124,11 @@ export function App({ connected }: { connected: boolean }) {
     saveControllerSettings(settings);
   }, []);
   const closeSettings = useCallback(() => setSettings(false), []);
-  const library = useQuery(api.projects.library, { owner }),
-    records = useQuery(api.projects.runs, { owner });
-  const start = useMutation(api.projects.startRun),
-    advance = useMutation(api.projects.advance),
-    decide = useMutation(api.projects.decide),
-    replay = useMutation(api.projects.replay),
-    saveCase = useMutation(api.projects.saveCase);
   const record = records?.find((r) => r._id === activeId),
-    run = record?.state as RunState | undefined;
+    run = record?.state;
   const projects = [
     ...teachingCases,
-    ...(library || []).map((r) => r.document as ProjectCase),
+    ...(library || []).map((r) => r.document),
   ];
   const activeEvent = run?.project.events.find(
     (e) => e.id === run.pendingEventId,
@@ -252,7 +250,7 @@ export function App({ connected }: { connected: boolean }) {
   };
   const activate = (id: string) => {
     setActiveId(id);
-    localStorage.setItem("aspen.activeRun", id);
+    localStorage.setItem(activeRunKey, id);
     setView("play");
     setTab("ship");
     setTask(null);
@@ -271,7 +269,6 @@ export function App({ connected }: { connected: boolean }) {
     if (!record || !run) return;
     void act(async () => {
       const next = await advance({
-        owner,
         id: record._id,
         expectedVersion: run.version,
         targetDay,
@@ -283,7 +280,7 @@ export function App({ connected }: { connected: boolean }) {
   const restart = () => {
     if (!record) return;
     void act(async () => {
-      const id = await replay({ owner, id: record._id });
+      const id = await replay({ id: record._id });
       activate(id);
       setTab("calendar");
     });
@@ -319,7 +316,7 @@ export function App({ connected }: { connected: boolean }) {
         return (
           <Reports
             run={run}
-            otherRuns={(records || []).filter((r) => r._id !== activeId) as any}
+            otherRuns={(records || []).filter((r) => r._id !== activeId)}
             onReplay={restart}
           />
         );
@@ -369,7 +366,11 @@ export function App({ connected }: { connected: boolean }) {
                     >
                       {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
                       <span>
-                        {connected ? "Local workspace" : "Connecting"}
+                        {connected
+                          ? mode === "local"
+                            ? "Local workspace"
+                            : "Hosted workspace"
+                          : "Connecting"}
                       </span>
                     </span>
                     <button
@@ -439,9 +440,10 @@ export function App({ connected }: { connected: boolean }) {
             <main className="panel-main">
               <ImportProject
                 initial={edit}
+                workspaceMode={mode}
                 onCancel={() => setView("library")}
                 onSave={async (project) => {
-                  await saveCase({ owner, document: project });
+                  await saveCase({ document: project });
                   setView("library");
                 }}
               />
@@ -488,18 +490,22 @@ export function App({ connected }: { connected: boolean }) {
               </p>
               <h1>Choose a project</h1>
               <p>
-                Lead your team, manage the budget and make decisions as the
-                project unfolds.
+                {mode === "local"
+                  ? "Local workspace · saved in this browser"
+                  : "Hosted workspace · saved to your account"}
               </p>
               {hints.mode === "controller" && <MenuHints canGoBack={false} />}
             </div>
+            {workspaceControls && (
+              <div className="workspace-options">{workspaceControls}</div>
+            )}
             <section id="cases" className="case-library">
               {!library || !records ? (
                 <Loading
                   text={
                     connected
                       ? "Loading your workspace…"
-                      : "Connecting to local Convex…"
+                      : "Connecting to your hosted workspace…"
                   }
                 />
               ) : (
@@ -646,7 +652,6 @@ export function App({ connected }: { connected: boolean }) {
             onClick={() =>
               void act(async () => {
                 const id = await start({
-                  owner,
                   caseId: setup.id,
                   startDate,
                   seed: Number(seed),
@@ -840,7 +845,6 @@ export function App({ connected }: { connected: boolean }) {
               onClick={() =>
                 void act(async () => {
                   const next = await decide({
-                    owner,
                     id: record!._id,
                     expectedVersion: run!.version,
                     eventId: activeEvent.id,
@@ -901,6 +905,7 @@ export function App({ connected }: { connected: boolean }) {
       {overlay === "settings" && (
         <SettingsPanel
           onClose={closeSettings}
+          mode={mode}
           connected={connected}
           controller={controller}
           onControllerChange={updateController}
@@ -918,7 +923,7 @@ export function App({ connected }: { connected: boolean }) {
       {!connected && view === "play" && (
         <div className="connection-warning">
           <WifiOff size={14} />
-          Local Convex disconnected. Your last confirmed state is shown.
+          Hosted workspace disconnected. Your last confirmed state is shown.
         </div>
       )}
     </div>
@@ -953,11 +958,13 @@ function SimpleHeader({
 }
 function SettingsPanel({
   onClose,
+  mode,
   connected,
   controller,
   onControllerChange,
 }: {
   onClose: () => void;
+  mode: Workspace["mode"];
   connected: boolean;
   controller: ControllerPreferences;
   onControllerChange: (settings: ControllerPreferences) => void;
@@ -983,7 +990,11 @@ function SettingsPanel({
       <ControllerSettings settings={controller} onChange={onControllerChange} />
       <div className="settings-status">
         <span className={connected ? "positive" : "negative"}>
-          {connected ? "Convex connected" : "Convex disconnected"}
+          {mode === "local"
+            ? "Local workspace"
+            : connected
+              ? "Hosted workspace connected"
+              : "Hosted workspace disconnected"}
         </span>
       </div>
       <h3>Small specialist AI</h3>
@@ -1028,11 +1039,11 @@ function SettingsPanel({
         dependencies and explicitly defined event effects. Each case contains
         its own reviewed assumptions. Calendar Continue controls time.
       </p>
-      <h3 className="subheading">Local data</h3>
+      <h3 className="subheading">Workspace storage</h3>
       <p>
-        Cases and runs persist in the configured Convex deployment. This
-        browser’s workspace key identifies its records. This is a single-user
-        development workspace, without production account authentication.
+        {mode === "local"
+          ? "Cases and runs are saved in this browser. Export important cases and reports before clearing site data."
+          : "Reviewed cases and runs are saved in Convex and available when you sign in on another device."}
       </p>
       <h3 className="subheading">Credits and fidelity</h3>
       <p>

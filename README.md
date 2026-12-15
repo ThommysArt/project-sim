@@ -11,9 +11,9 @@ pnpm install
 pnpm dev
 ```
 
-Open **http://127.0.0.1:5173/**. The command starts local Convex and Vite. You can also run `pnpm dev:backend` and `pnpm dev:web` separately. On first use Convex downloads its local backend without requiring an account.
+Open **http://127.0.0.1:5173/**. The default local workspace runs the simulator in the browser and saves reviewed cases and runs in IndexedDB. It starts without an account or a backend. Local saves are specific to the site origin and browser profile. Clearing site data removes them. Case JSON can be imported again, while run exports are assessment records without a restore flow.
 
-Convex creates the ignored `.env.local` deployment configuration. Keep it local. Drafts, raw records and evidence stay in the tab until you leave the editor. Only reviewed cases and runs are saved. Cases and runs persist in the local Convex database; the browser retains a workspace key and the selected run. This is a personal development workspace, not a production account/authentication system. A fresh browser profile has a different workspace.
+A configured deployment offers **Hosted workspace** in the project library. Sign in to save reviewed cases and runs to your account in Convex and access them on another device. Local and hosted saves are separate. In either mode, source files, raw records, drafts and evidence stay in the tab during review. Saved case fields can include source-derived names, dates, and costs.
 
 ## Play
 
@@ -74,7 +74,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Run the backend and browser checks with `pnpm dev` running. The OCR test requires model downloads. The Python reference checks in `pnpm check` require uv. Automated checks cover approved baseline/decision outcomes, seeded risks, resource contention, date handling, source preservation, legacy/modern imports, table grouping, workspace isolation, version guards, persistence, replay and the image-review flow. Evaluation fixtures never populate a user's project library.
+Run the browser checks with `pnpm dev` running. Backend tests use simulated identities and an in-memory Convex database. The OCR test requires model downloads. The Python reference checks in `pnpm check` require uv. Automated checks cover approved baseline/decision outcomes, seeded risks, resource contention, date handling, source preservation, legacy/modern imports, table grouping, workspace isolation, version guards, persistence, replay and the image-review flow. Evaluation fixtures never populate a user's project library.
 
 ## World artwork and movement
 
@@ -86,4 +86,13 @@ Run `node scripts/generate-world-assets.mjs` to rebuild collision data and WAV f
 
 The repository is connected to the Vercel `project-sim` project. `master` is the production branch; pull requests receive preview deployments. The root Vite application builds with `pnpm build` and serves `dist`.
 
-Set `VITE_CONVEX_URL` separately for production and preview. Production uses the backend deployed from `master`; the current PR preview uses the project's cloud development deployment. Deploy backend changes with Convex before releasing the corresponding frontend. Model downloads are initiated by the browser. Serve the built assets over HTTPS. No inference backend or loopback proxy is required.
+Serve the built assets over HTTPS. A local-only deployment requires no environment variables. Model downloads are initiated by the browser when requested.
+
+### Enable hosted accounts
+
+1. Create an Auth0 **Single Page Application** and enable refresh token rotation. Add the exact site origin to Allowed Callback URLs, Allowed Logout URLs, and Allowed Web Origins, including `http://127.0.0.1:5173` if testing locally. Use stable preview URLs if you want to test hosted sign-in on previews. The Auth0 tenant domain works with the free plan.
+2. On the site build set `VITE_CONVEX_URL`, `VITE_AUTH0_DOMAIN` (hostname only), and `VITE_AUTH0_CLIENT_ID`. These values are public configuration. On the matching Convex deployment set `AUTH0_DOMAIN` (the same hostname) and `AUTH0_CLIENT_ID`. For a hosted development workspace use `pnpm dev:backend` alongside `pnpm dev`.
+3. Deploy the Convex functions and matching web build together. The former guest API stops accepting guest keys for workspace access. Keep the existing Convex deployment and website origin to recover prior data. In the hosted workspace, sign in and choose **Recover previous guest workspace** on the original browser. Confirming moves its reviewed cases and runs into the account, preserving their IDs and history. If a case ID already exists in the account, the move stops before changing records. Legacy import drafts remain outside the move.
+4. Smoke-test the hosted URL with two test accounts. Save a case and start a run with the first account, sign in from another profile to verify recovery, and confirm the second account has an empty library and run history. Verify signing out and returning to the local workspace.
+
+See the [Convex Auth0 setup guide](https://docs.convex.dev/auth/auth0) for tenant and token configuration.

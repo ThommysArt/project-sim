@@ -91,8 +91,30 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   expect(errors).toEqual([]);
 });
 
-test("CSV import: review missing values, save, and run", async ({ page }) => {
+test("local CSV stays in this browser and runs without a backend", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  const externalRequests: string[] = [];
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.protocol.startsWith("http") && url.origin !== origin) {
+      externalRequests.push(url.origin);
+      return route.abort();
+    }
+    return route.continue();
+  });
+  const externalSockets: string[] = [];
+  page.on("websocket", (socket) => {
+    if (new URL(socket.url()).host !== new URL(origin).host)
+      externalSockets.push(socket.url());
+  });
   await page.goto("/");
+  await expect(
+    page.getByText("Local workspace · saved in this browser"),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Import your project" }).click();
   await page.locator("input[type=file]").setInputFiles({
     name: "import-verification.csv",
@@ -110,12 +132,27 @@ test("CSV import: review missing values, save, and run", async ({ page }) => {
     .locator(".case-card")
     .filter({ hasText: "import-verification" });
   await expect(card).toBeVisible();
+  await page.reload();
+  await expect(card).toBeVisible();
+  const other = await browser.newContext({ baseURL });
+  try {
+    const otherPage = await other.newPage();
+    await otherPage.goto("/");
+    await expect(
+      otherPage.getByRole("heading", { name: "Choose a project" }),
+    ).toBeVisible();
+    await expect(otherPage.locator(".case-card")).toHaveCount(3);
+  } finally {
+    await other.close();
+  }
   await card.getByRole("button", { name: "Begin", exact: true }).click();
   await page.getByRole("button", { name: "Board Aster Works" }).click();
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.locator(".report-metrics")).toContainText("300");
+  expect(externalRequests).toEqual([]);
+  expect(externalSockets).toEqual([]);
 });
 
 test("mobile case selection and calendar fit the viewport", async ({
@@ -181,13 +218,11 @@ test("native PDF review works without specialist downloads", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "Import your project" }).click();
   await expect(page.getByLabel(/Use local extraction/)).not.toBeChecked();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "project.pdf",
-      mimeType: "application/pdf",
-      buffer,
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "project.pdf",
+    mimeType: "application/pdf",
+    buffer,
+  });
   await expect(page.locator(".source-review")).toContainText(
     "Confirm project requirements",
   );

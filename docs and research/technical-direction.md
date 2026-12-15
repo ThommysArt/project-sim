@@ -21,7 +21,7 @@ The owner clarified on 25 November that exact native physics is not critically i
 
 ## Delivery decision for ISS-03
 
-Use the website for both the MVP and final submission. This follows the browser-based direction in charter v2.0 §3, so the interface decision requires no desktop change request. Build with Vite and configure Convex for reviewed cases and runs. Drafts and source evidence stay in tab memory. Closing the editor discards them. Existing saved drafts are unaffected. Production account authentication remains separate work.
+Use the website for both the MVP and final submission, following the browser-based direction in charter v2.0 §3. The default local workspace runs the engine in the browser and saves reviewed cases and runs in IndexedDB. A configured hosted workspace runs commands in Convex and scopes its data to the verified Auth0 identity. Drafts and source evidence stay in tab memory. Closing the editor discards them. Existing saved drafts are unaffected. Earlier hosted guest cases and runs can be claimed from the original browser into a signed-in account. See the [README](../README.md#enable-hosted-accounts) for deployment setup.
 
 Browser imports use TypeScript, PDF.js and a dedicated ONNX Runtime Web worker. WASM runs without WebGPU or cross-origin isolation. Models are optional and downloaded on demand. Allow roughly 303 MB plus the runtime for both specialists. The 20–50 MB estimate in issue #7 was too low. This cost and device memory are the main tradeoffs for avoiding an installer and hosted inference.
 

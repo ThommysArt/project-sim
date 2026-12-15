@@ -1,11 +1,18 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { ConvexProvider, ConvexReactClient } from "convex/react";
-import { App } from "./App";
+import { LocalWorkspace } from "./LocalWorkspace";
 import "./styles.css";
 
-const url = import.meta.env.VITE_CONVEX_URL;
-const client = url ? new ConvexReactClient(url) : null;
+const hostedAvailable = Boolean(
+  import.meta.env.VITE_CONVEX_URL &&
+  import.meta.env.VITE_AUTH0_DOMAIN &&
+  import.meta.env.VITE_AUTH0_CLIENT_ID,
+);
+const HostedWorkspace = lazy(() => import("./HostedWorkspace"));
+const params = new URLSearchParams(location.search);
+const hostedRequested =
+  params.get("workspace") === "hosted" ||
+  (params.has("state") && (params.has("code") || params.has("error")));
 class Boundary extends React.Component<
   { children: React.ReactNode },
   { error: string | null }
@@ -20,6 +27,7 @@ class Boundary extends React.Component<
         <h1>ASPEn needs attention</h1>
         <p role="alert">{this.state.error}</p>
         <button onClick={() => location.reload()}>Reload</button>
+        {hostedRequested && <a href="/">Use local workspace</a>}
       </div>
     ) : (
       this.props.children
@@ -27,33 +35,42 @@ class Boundary extends React.Component<
   }
 }
 function Root() {
-  const [online, setOnline] = useState(false);
-  useEffect(() => {
-    if (!client) return;
-    const timer = setInterval(
-      () => setOnline(client.connectionState().isWebSocketConnected),
-      1000,
+  if (hostedRequested && !hostedAvailable) {
+    return (
+      <main className="connection-screen">
+        <h1>Hosted workspace unavailable</h1>
+        <p>This deployment needs a Convex URL and Auth0 configuration.</p>
+        <a href="/">Use local workspace</a>
+      </main>
     );
-    return () => clearInterval(timer);
-  }, []);
-  return client ? (
-    <ConvexProvider client={client}>
-      <Boundary>
-        <App connected={online} />
-      </Boundary>
-    </ConvexProvider>
+  }
+  return hostedRequested ? (
+    <Suspense
+      fallback={
+        <main className="connection-screen" role="status">
+          Opening hosted workspace…
+        </main>
+      }
+    >
+      <HostedWorkspace />
+    </Suspense>
   ) : (
-    <div className="connection-screen">
-      <h1>ASPEn</h1>
-      <p>
-        Start the local services with <code>pnpm dev</code>.
-      </p>
-      <p>The Convex deployment URL has not been configured yet.</p>
-    </div>
+    <LocalWorkspace
+      controls={
+        hostedAvailable && (
+          <a className="secondary-button" href="/?workspace=hosted">
+            Hosted workspace
+          </a>
+        )
+      }
+    />
   );
 }
+
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Root />
+    <Boundary>
+      <Root />
+    </Boundary>
   </React.StrictMode>,
 );

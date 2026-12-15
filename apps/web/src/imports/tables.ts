@@ -3,6 +3,10 @@ import type { Cell } from "./ocr";
 const aliases: Record<string, string> = {
   task_id: "id",
   uid: "id",
+  wbs: "id",
+  wbs_code: "id",
+  outline_number: "id",
+  outline_no: "id",
   task: "name",
   task_name: "name",
   activity: "name",
@@ -59,6 +63,65 @@ export function record(
     } else fields[name] = value;
   }
   draft.tasks.push({ source, raw, fields });
+}
+const cellText = (value: unknown): string =>
+  value == null
+    ? ""
+    : Array.isArray(value)
+      ? value.map(cellText).join(", ")
+      : String(value);
+export function normalizeReferences(draft: ImportDraft) {
+  if (draft.source.format === "xml" || draft.source.format === "pod") return;
+  const ids = new Set<string>();
+  const idByRow = new Map<number, string>();
+  draft.tasks.forEach((task, index) => {
+    const id = cellText(task.fields.id).trim();
+    if (!id) return;
+    ids.add(id);
+    idByRow.set(index + 1, id);
+  });
+  draft.tasks.forEach((task) => {
+    const current = cellText(task.fields.id).trim();
+    const raw = cellText(task.fields.predecessors).trim();
+    if (!raw) return;
+    const tokens = raw
+      .split(/[,;]/)
+      .map((token) => token.trim())
+      .filter(Boolean);
+    if (!tokens.length) return;
+    const resolved: string[] = [];
+    for (const token of tokens) {
+      const base = token.replace(/\s*(?:FS|SS|FF|SF)\b.*$/i, "").trim();
+      if (base !== token)
+        draft.issues.push({
+          field: "predecessors",
+          source: task.source,
+          message: `Predecessor ${token} uses a typed link or lag; imported as finish-to-start without lag. Review required.`,
+        });
+      const reference = base || token;
+      if (ids.has(reference)) {
+        resolved.push(reference);
+        continue;
+      }
+      const row = Number(reference);
+      const mapped =
+        /^\d+$/.test(reference) && idByRow.get(row) !== current
+          ? idByRow.get(row)
+          : undefined;
+      if (mapped) {
+        resolved.push(mapped);
+        continue;
+      }
+      resolved.push(reference);
+      draft.issues.push({
+        field: "predecessors",
+        source: task.source,
+        message: `Predecessor ${token} does not match an imported activity ID or row; review required.`,
+      });
+    }
+    const next = [...new Set(resolved)].join(", ");
+    if (next !== raw) task.fields.predecessors = next;
+  });
 }
 export function grid(draft: ImportDraft, rows: unknown[][], page?: number) {
   const start = page

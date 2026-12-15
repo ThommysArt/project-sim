@@ -1,6 +1,6 @@
 import { parseJson } from "./json";
 import type { ImportDraft } from "@aspen/core";
-import { grid, record } from "./tables";
+import { grid, normalizeReferences, record } from "./tables";
 
 function schedule(draft: ImportDraft, data: Uint8Array) {
   let offset = 0;
@@ -93,6 +93,7 @@ export async function structured(
         json_pointer: (Array.isArray(obj) ? "/" : "/tasks/") + i,
       }),
     );
+    normalizeReferences(draft);
   } else if (format === "csv") {
     const { default: csv } = await import("papaparse");
     const result = csv.parse<string[]>(text(), {
@@ -102,6 +103,7 @@ export async function structured(
     const error = result.errors.find((e) => e.type !== "Delimiter");
     if (error) throw Error(error.message);
     grid(draft, result.data);
+    normalizeReferences(draft);
   } else if (format === "xls" || format === "xlsx") {
     const xlsx = await import("@e965/xlsx");
     const book = xlsx.read(data, { cellDates: true, cellFormula: true });
@@ -137,5 +139,6 @@ export async function structured(
         message: "Review formula text. Formulas have not been evaluated.",
       });
     grid(draft, rows);
+    normalizeReferences(draft);
   } else throw Error("Unsupported project file type.");
 }

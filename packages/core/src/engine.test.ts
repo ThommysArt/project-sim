@@ -84,6 +84,33 @@ describe("approved teaching cases", () => {
   });
 });
 describe("simulation invariants", () => {
+  it("keeps checks behind assembly and acceptance behind successful checks", () => {
+    const project = teachingCases[0];
+    expect(project.tasks.find((t) => t.id === "F")!.predecessors).toEqual([
+      "E",
+    ]);
+    expect(project.tasks.find((t) => t.id === "G")!.predecessors).toEqual([
+      "F",
+    ]);
+    let run = createRun(project, "2026-11-24");
+    while (run.status !== "completed") {
+      const before = run;
+      run = advanceRun(run, run.day + 1, { ignoreEvents: true });
+      for (const [task, predecessor] of [
+        ["F", "E"],
+        ["G", "F"],
+      ]) {
+        if (before.activities[predecessor].status !== "done")
+          expect(run.activities[task].worked).toBe(0);
+      }
+    }
+    expect(run.activities.F.startDay!).toBeGreaterThan(
+      run.activities.E.finishDay!,
+    );
+    expect(run.activities.G.startDay!).toBeGreaterThan(
+      run.activities.F.finishDay!,
+    );
+  });
   it.each(["C", "D"])(
     "keeps assembly blocked until the last day of %s is complete",
     (last) => {

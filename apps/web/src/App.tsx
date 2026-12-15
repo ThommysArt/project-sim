@@ -342,6 +342,7 @@ export function App({
                 onHome={() => setView("library")}
                 onSettings={() => setSettings(true)}
                 onTask={setTask}
+                onActivities={() => setTab("activities")}
                 world={world}
                 map={overlay === "map"}
                 onMapChange={setMap}

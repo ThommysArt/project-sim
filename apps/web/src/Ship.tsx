@@ -33,6 +33,7 @@ export function Ship({
   onHome,
   onSettings,
   onTask,
+  onActivities,
   world,
   map,
   onMapChange,
@@ -42,6 +43,7 @@ export function Ship({
   onHome: () => void;
   onSettings: () => void;
   onTask: (task: Task) => void;
+  onActivities: () => void;
   world: RefObject<WorldHandle | null>;
   map: boolean;
   onMapChange: (open: boolean) => void;
@@ -199,6 +201,9 @@ export function Ship({
               <div className="task-list-foot">
                 {money(run.spentCents, run.project.currency)} spent · Time is
                 paused
+                <button className="text-button" onClick={onActivities}>
+                  View all {run.project.tasks.length} activities
+                </button>
               </div>
             </>
           )}

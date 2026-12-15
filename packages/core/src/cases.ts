@@ -45,6 +45,7 @@ export const teachingCases: ProjectCase[] = [
     origin: "teaching",
     assumptions: [
       ...shared,
+      "Component specifications are agreed with requirements, so procurement can overlap electronics design.",
       "The buyer is reserved for the entire component lead time.",
       "A substitute component needs one additional day of compatibility checks.",
     ],
@@ -70,7 +71,7 @@ export const teachingCases: ProjectCase[] = [
         ["Engineer"],
         "Mission Control",
       ),
-      task("C", "Obtain components", 5, 1800, ["B"], ["Buyer"], "Stores"),
+      task("C", "Obtain components", 5, 1800, ["A"], ["Buyer"], "Stores"),
       task("D", "Implement firmware", 5, 1500, ["B"], ["Developer"], "Power"),
       task(
         "E",

@@ -22,18 +22,20 @@ Proposed deadline: end of working day 20. Budget ceiling: EUR 8,000. Undisrupted
 | --- | --- | ---: | --- | --- | ---: |
 | A | Agree requirements and acceptance checks | 2 | None | Analyst | 400 |
 | B | Design electronics | 3 | A | Engineer | 900 |
-| C | Obtain components | 5 | B | Buyer | 1,800 |
+| C | Obtain components | 5 | A | Buyer | 1,800 |
 | D | Implement firmware | 5 | B | Developer | 1,500 |
 | E | Assemble prototype | 3 | C, D | Technician | 900 |
 | F | Run functional and calibration checks | 3 | E | Engineer and technician | 900 |
 | G | Complete customer acceptance | 2 | F | Analyst | 400 |
 
+Revision for issue #18 (15 December 2026): component specifications are agreed during requirements. Procurement starts after A, overlapping electronics design; firmware still requires completed design. Assembly still requires both procurement and firmware, calibration requires assembly, and acceptance requires calibration. This gives procurement three working days of float without shortening any work package. Saved runs and replays retain their original case snapshot.
+
 The procurement duration includes supplier lead time. Reserving the buyer for that whole period is a deliberate first-version simplification.
 
 At the start of C, the supplier announces an additional four working days. Stop calendar advancement for a decision before C progresses.
 
-- Accept the delay. Add four days to C, with no direct cost increment. Expected finish: day 22 at EUR 6,800.
-- Expedite the shipment. Pay EUR 600 and reduce the additional delay to one day. Expected finish: day 19 at EUR 7,400.
+- Accept the delay. Add four days to C, with no direct cost increment. Expected finish: day 19 at EUR 6,800.
+- Expedite the shipment. Pay EUR 600 and reduce the additional delay to one day. Expected finish: day 18 at EUR 7,400.
 - Use a substitute component. Pay EUR 250, retain C's original duration and add one day to F for compatibility checks. The substitute has a proposed 20% chance of failing those checks. Failure adds two days of rework and EUR 400, followed by a required successful check. Expected finish without failure: day 19 at EUR 7,050. With failure: day 21 at EUR 7,450.
 
 The 20% is an exercise parameter, not a supplier reliability statistic. The seeded outcome is fixed when the event is created. A failed check cannot silently count as acceptance.

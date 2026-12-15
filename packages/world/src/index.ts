@@ -305,7 +305,9 @@ export function createShip(
     }
   }
   const game = new Phaser.Game({
-    type: Phaser.AUTO,
+    // This scene uses only 2D drawing. Avoid WebGL contexts that browsers can
+    // evict when several project tabs are open, leaving the world blank.
+    type: Phaser.CANVAS,
     parent,
     backgroundColor: "#05070d",
     width: parent.clientWidth,

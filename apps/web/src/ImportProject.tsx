@@ -23,15 +23,18 @@ import {
   type ImportDraft,
 } from "@aspen/core";
 import { roomName } from "@aspen/core";
+import type { Workspace } from "./workspace";
 
 export function ImportProject({
   onSave,
   onCancel,
   initial,
+  workspaceMode,
 }: {
   onSave: (project: ProjectCase) => Promise<void>;
   onCancel: () => void;
   initial?: ProjectCase;
+  workspaceMode: Workspace["mode"];
 }) {
   const [file, setFile] = useState<File | null>(null),
     [draft, setDraft] = useState<ImportDraft | null>(null),
@@ -216,8 +219,11 @@ export function ImportProject({
               }}
             />
             <small>
-              Files and drafts stay in this tab. Only reviewed cases are saved
-              to Convex. Maximum file size: 25 MiB.
+              Files and drafts stay in this tab. Reviewed cases are saved{" "}
+              {workspaceMode === "local"
+                ? "in this browser"
+                : "to your hosted account"}
+              . Maximum file size: 25 MiB.
             </small>
           </div>
           <div className="import-options">

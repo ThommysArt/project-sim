@@ -125,6 +125,20 @@
 .library-hero .menu-hints {
   margin-top: 12px;
 }
+.workspace-options,
+.workspace-recovery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workspace-options {
+  margin-bottom: 16px;
+}
+.workspace-options p {
+  margin: 0;
+  color: var(--muted);
+}
 .case-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

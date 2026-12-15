@@ -1627,6 +1627,11 @@ td small {
 .connection-screen p {
   color: var(--muted);
 }
+.connection-screen a {
+  display: inline-block;
+  margin: 12px 0 0 12px;
+  color: var(--accent);
+}
 .connection-screen button {
   border: 1px solid var(--line);
   padding: 12px 20px;

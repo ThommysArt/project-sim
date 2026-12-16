@@ -1,5 +1,4 @@
-// Synthesized sounds, no sampled recordings. The headquarters floor plan and
-// navigation grid are rebuilt separately by generate-hq-assets.mjs.
+// Synthesized sounds, no sampled recordings.
 import { writeFileSync } from "node:fs";
 const rate = 22050;
 function wav(name, seconds, sample) {

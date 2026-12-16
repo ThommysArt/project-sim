@@ -45,7 +45,10 @@ export class Navigation {
   isSealed(x: number, y: number) {
     const d = this.data;
     if (x < 0 || y < 0 || x >= d.width || y >= d.height) return false;
-    return this.sealed[Math.floor(y / d.cell) * d.cols + Math.floor(x / d.cell)] === 1;
+    return (
+      this.sealed[Math.floor(y / d.cell) * d.cols + Math.floor(x / d.cell)] ===
+      1
+    );
   }
   private cellOpen(index: number) {
     return this.data.grid[index] === "1" && !this.sealed[index];
@@ -114,7 +117,10 @@ export class Navigation {
   move(point: Point, dx: number, dy: number) {
     let x = point.x,
       y = point.y;
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 7));
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.hypot(dx, dy) / (this.data.cell * 0.7)),
+    );
     for (let i = 0; i < steps; i++) {
       if (this.open(x + dx / steps, y)) x += dx / steps;
       if (this.open(x, y + dy / steps)) y += dy / steps;

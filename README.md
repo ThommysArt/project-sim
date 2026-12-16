@@ -19,20 +19,28 @@ A configured deployment offers **Hosted workspace** in the project library. Sign
 
 1. Choose one of the three owner-approved prototype cases, or import a project.
 2. Review the case, set a project start date and choose a replay seed.
-3. Move with WASD, arrow keys, touch controls or a click on the floor. Press E near a marked station to inspect an activity.
+3. In Aster Works, click a colleague to talk or enable **Minor office problems** under Settings → World and choose **Start shift** for one, two or four yellow alerts. Red project decisions always take priority. Move with WASD, arrow keys, touch controls or a click on the floor. Press E near a colleague to talk or elsewhere in a department to inspect its project activity.
 4. Open Calendar. Continue for a working day, five days, to a selected date, or until the next decision/completion.
-5. Resolve an event to resume project time. Reports retain its causes and effects.
+5. A single working day shows the team leaving and returning the next morning. Skip the transition or enable reduced motion to bypass it. Resolve an event to resume project time. Reports retain its causes and effects.
 6. Replay the frozen case with the same seed and compare actual outcomes. Export the case, run, history CSV or generated charter.
 
 Connect a controller and press a button with ASPEn focused. The on-screen hints follow the controller, keyboard, or mouse as you use them. With a PS5 DualSense:
 
 - The left stick or D-pad moves in Aster Works and moves the highlight in menus. Cross uses a station, selects the highlighted action, or enters a settings field. Use the D-pad to adjust a field and Cross or Circle to finish.
 - Circle closes the current menu or returns from a project tab to Aster Works. L1 and R1 cycle project tabs.
-- Triangle opens the station map. Options opens the project menu with Resume, the station map, Settings, and the project library.
+- Triangle opens Departments, the station map and staff directory. Options opens the project menu with Resume, the station map, Settings, and the project library.
 
 Other standard gamepads use the same physical layout with their own button labels. In **Settings → Controller** you can select a device, remap navigation and movement by pressing a button or moving an axis, adjust the stick dead zone, and turn vibration down or off. Preferences are saved in this browser. Use **Test vibration** to check feedback. Menu focus, selections, back, tab changes, and station interactions use short taps. Project events and realized risks have stronger feedback when the browser exposes dual rumble.
 
 The reviewed teaching cases are sensor prototype delivery, service data migration and laboratory workstation installation. Their assumptions are in [the approved case specification](docs%20and%20research/case-proposals.md) and in the app. They are teaching exercises; external domain validation remains pending.
+
+## Plan and review a run
+
+Open an activity in **Activities** or at its office station. Priority gives one unstarted activity first claim on its qualified resources when ready. A new priority replaces the previous one. Work already underway cannot be interrupted. A one-day deferral is offered only for ready work when it would preserve the forecast finish. Both actions show the projected finish before and after the change.
+
+**Risks** opens in learning mode. In Migration you can reserve cover before the developer absence. Instructor view reveals triggers and options. When a decision relaxes a requirement, record the simulated customer approval before confirming.
+
+Sensor procurement uses one buyer day for ordering, an unstaffed supplier interval and one buyer day for receipt. Daily overhead defaults to zero. Set it in a copy to charge once per elapsed working day, including waiting days. **Reports** compares the baseline, commitments and outcome, records approval and delivery evidence separately, and keeps warranty exposure outside the project. The debrief runs without downloads. Resource comparisons hold other known decisions fixed and exclude future events. For projects above 80 activities the simulator records holders and waits without running additional schedule comparisons.
 
 ## Bring project data
 
@@ -42,7 +50,7 @@ Structured imports preserve source records. Modern POD uses its embedded schedul
 
 Review durations, costs, currency, resources, dependency IDs and earliest-start dates before saving. Basic table imports normalize to whole Monday–Friday working days, resource capacity one, fixed activity costs and finish-to-start dependencies without lag. Unsupported links, lags and source-calendar rules require explicit correction. Source finish dates remain reference data rather than hard finish constraints. Fractional days are rejected by the simulation. Missing costs and IDs do not receive fabricated defaults.
 
-Use the JSON editor for the full case schema and event rules. Exporting an existing case supplies an editable example. Customizing a teaching case creates a copy. Runs keep their original case snapshot even after a case is edited.
+Customize a copy opens the activity table. Events and responses lets you edit triggers, costs, durations, waits and conditional risks. Advanced JSON retains access to additional activities, dependency replacements, approvals and warranty rules. Exporting an existing case supplies an editable example. Customizing a teaching case creates a copy. Runs keep their original case snapshot even after a case is edited.
 
 ## Local specialist AI
 
@@ -60,7 +68,7 @@ Structured imports and native PDF text work without model downloads. Enable **Us
 | --- | --- |
 | `apps/web` | React interface, calendar, imports, reports and game overlays |
 | `packages/core` | Shared schemas, reviewed cases, deterministic simulation, import normalization |
-| `packages/world` | Phaser rendering, animation, movement and station navigation |
+| `packages/world` | Three.js office, animation, incident rules, movement and station navigation |
 | `convex` | Persistent reviewed cases and runs and server-authoritative simulation mutations |
 | `services/inference` | Optional Python reference implementation for comparisons and regression checks |
 | `tests` | Browser and backend integration checks, isolated evaluation fixtures |
@@ -76,13 +84,15 @@ pnpm test:e2e
 
 Run the browser checks with `pnpm dev` running. Backend tests use simulated identities and an in-memory Convex database. The OCR test requires model downloads. The Python reference checks in `pnpm check` require uv. Automated checks cover approved baseline/decision outcomes, seeded risks, resource contention, date handling, source preservation, legacy/modern imports, table grouping, workspace isolation, version guards, persistence, replay and the image-review flow. Evaluation fixtures never populate a user's project library.
 
-## World artwork and movement
+## Office shifts
 
-Aster Works is a futuristic corporate headquarters with eight departments: an executive suite, open-plan workspace, project control center, finance, client meeting room, engineering lab, HR and a break room. Movement supports keyboard, touch, click routes, camera follow and station interactions. Navigation follows authored floor rectangles aligned with the new map. The crew use vector artwork shared between the roster and the front, side and rear walking cycles. All audio is synthesized locally from source in `scripts/generate-world-assets.mjs`.
+The Aster Works view is a WebGL 2 cutaway of fourteen work areas. Select a colleague for a close-up conversation. Use **Departments** to talk to a room lead or route the manager to a project station. Scroll to zoom, then click the current room name to reset the camera. All rooms remain explorable while activities are blocked and after project completion. If WebGL 2 is unavailable the directory, conversations and project controls remain usable.
 
-The world uses Phaser's Canvas 2D renderer to keep the scene independent of WebGL context limits across browser tabs. Completed projects remain explorable after their task markers disappear.
+**Start shift** opens the selected number of optional incidents. With four per shift, the rotation takes three shifts. The first shift covers the server outage, coffee machine, board deadline and copier. The next two cover schedule alignment, retention, scope, client requests, deployment, cross-team conflict, compliance and burnout. After the third shift the rotation repeats. Click a yellow marker or a minor issue in the list. A red decision pauses minor timers until resolved. Ask for advice, choose a response and finish any remaining deliveries. **Shift stats** shows the consequences and recent decisions.
 
-Run `node scripts/generate-hq-assets.mjs` to rebuild the headquarters floor plan and collision grid from `public/assets/hq-layout.json`, and `node scripts/generate-world-assets.mjs` for the WAV files. Existing project files using former room identifiers remain importable through aliases. Asset provenance and generation prompts are recorded in [ASSET_CREDITS.md](ASSET_CREDITS.md).
+Optional shifts use real seconds. Project team opens the project resource schedule. Shift controls disappear when the project finishes. Deadlines keep running during conversations. Opening the project menu, changing tabs, hiding the page or opening the directory or shift stats pauses the clock. An overdue case reduces morale and trust once and can still be resolved. Staff feedback and shifts are saved locally per run, including for hosted projects. Replaying a project gives it a new office.
+
+The office shows the project's budget ceiling, spending and remaining funds. Select any amount to open Budget. Euro amounts use French formatting. Imported plans keep their specified currency. Activity costs accrue on productive working days and project decisions apply their planned costs. Office shifts and check-ins affect team feedback without changing the project's finances or calendar.
 
 ## Vercel deployments
 

@@ -1,6 +1,7 @@
-import type { RunState } from "../../core/src/model";
-import { dependenciesMet, roomName } from "../../core/src/index";
-import { shipRooms } from "./rooms";
+import type { RunState, Task } from "../../core/src/model";
+import { activityLabel, dependenciesMet, roomName } from "../../core/src/index";
+import { teachingCases } from "../../core/src/cases";
+import { rooms } from "../../core/src/model";
 
 export type RoomStatus = "open" | "active" | "locked" | "done";
 
@@ -10,6 +11,36 @@ export interface RoomBoardEntry {
   total: number;
   // 0..1 share of the room's activities finished or actively worked.
   fill: number;
+}
+
+const decisionRooms = new Map<string, Task["room"]>([
+  ["Resources", "Human Resources"],
+  ["Client", "Client Meeting Room"],
+  ["Supply chain", "Finance & Resources"],
+  ["Quality", "Engineering & Innovation Lab"],
+  ["Performance", "Engineering & Innovation Lab"],
+  ["Security", "Engineering & Innovation Lab"],
+  ["Site conditions", "Engineering & Innovation Lab"],
+]);
+
+// A decision belongs to the team that can resolve it. Once resolved, the
+// activity returns to its normal station without changing the saved plan.
+export function stationRoom(run: RunState, task: Task) {
+  const event = run.project.events.find(
+    (e) => e.id === run.pendingEventId && e.taskId === task.id,
+  );
+  const decisionRoom = event && decisionRooms.get(event.category);
+  if (decisionRoom) return decisionRoom;
+  // Older teaching runs contain the previous office layout. Always respect
+  // explicit stations on imported and authored activities.
+  if (run.project.origin === "teaching") {
+    const current = teachingCases.find((c) => c.id === run.project.id);
+    const activity = current?.tasks.find(
+      (t) => t.id === task.id && t.name === task.name,
+    );
+    if (activity) return activity.room;
+  }
+  return roomName(task.room);
 }
 
 export function stationTasks(run: RunState) {
@@ -24,8 +55,12 @@ export function stationTasks(run: RunState) {
       return {
         id: task.id,
         name: task.name,
-        room: task.room,
+        room: stationRoom(run, task),
         status: activity.status,
+        stationLabel:
+          run.project.origin === "teaching"
+            ? activityLabel(run, task)
+            : undefined,
         decision: task.id === pending,
         progress:
           activity.status === "done"
@@ -33,8 +68,7 @@ export function stationTasks(run: RunState) {
             : task.duration > 0
               ? activity.worked / task.duration
               : 0,
-        ready:
-          activity.status !== "done" && dependenciesMet(run, task),
+        ready: activity.status !== "done" && dependenciesMet(run, task),
       };
     })
     .sort((a, b) => Number(b.decision) - Number(a.decision));
@@ -53,10 +87,16 @@ export function roomStates(run: RunState): Record<string, RoomStatus> {
 export function roomBoard(run: RunState): Record<string, RoomBoardEntry> {
   const byRoom = new Map<
     string,
-    { total: number; open: number; reachable: boolean; done: number; fill: number }
+    {
+      total: number;
+      open: number;
+      reachable: boolean;
+      done: number;
+      fill: number;
+    }
   >();
   for (const task of run.project.tasks) {
-    const name = roomName(task.room);
+    const name = stationRoom(run, task);
     const activity = run.activities[task.id];
     const entry = byRoom.get(name) ?? {
       total: 0,
@@ -79,9 +119,9 @@ export function roomBoard(run: RunState): Record<string, RoomBoardEntry> {
     byRoom.set(name, entry);
   }
   const board: Record<string, RoomBoardEntry> = {};
-  for (const room of shipRooms) {
-    const entry = byRoom.get(room.name);
-    board[room.name] = {
+  for (const room of rooms) {
+    const entry = byRoom.get(room);
+    board[room] = {
       status: !entry?.total
         ? "open"
         : entry.open === 0

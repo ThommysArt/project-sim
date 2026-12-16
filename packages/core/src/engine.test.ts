@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { teachingCases } from "./cases";
 import {
   createRun,
+  money,
   dependenciesMet,
   advanceRun,
   chooseDecision,
@@ -26,13 +27,12 @@ const play = (
   for (let guard = 0; guard < 60 && run.status !== "completed"; guard++) {
     run = advanceRun(run, 10000);
     if (run.status === "completed" || !run.pendingEventId) break;
-    const event = run.project.events.find(
-      (e) => e.id === run.pendingEventId,
-    )!;
+    const event = run.project.events.find((e) => e.id === run.pendingEventId)!;
     run = chooseDecision(
       run,
       run.pendingEventId,
       choices[run.pendingEventId] ?? event.options[0].id,
+      true,
     );
   }
   return run;
@@ -69,9 +69,9 @@ describe("approved teaching cases", () => {
     expect(run.spentCents).toBe(cost);
   });
   it.each([
-    ["wait", 21, 1000000],
-    ["expedite", 18, 1060000],
-    ["substitute", 19, 1025000],
+    ["wait", 23, 1000000],
+    ["expedite", 20, 1060000],
+    ["substitute", 21, 1025000],
   ])("supplier %s produces approved outcome", (option, days, cost) => {
     const run = play(teachingCases[0], {
       "supplier-delay": option,
@@ -130,12 +130,12 @@ describe("approved teaching cases", () => {
       expect(rewire.predecessors).toEqual([
         { id: "D", type: "FS", lagDays: 0 },
       ]);
-      expect(
-        run.project.tasks.find((t) => t.id === "E")!.predecessors,
-      ).toEqual([
-        { id: "C", type: "FS", lagDays: 0 },
-        { id: "R", type: "FS", lagDays: 0 },
-      ]);
+      expect(run.project.tasks.find((t) => t.id === "E")!.predecessors).toEqual(
+        [
+          { id: "C", type: "FS", lagDays: 0 },
+          { id: "R", type: "FS", lagDays: 0 },
+        ],
+      );
       expect(run.activities.M.status).toBe("done");
     },
   );
@@ -147,7 +147,7 @@ describe("approved teaching cases", () => {
         createRun(teachingCases[0], "2026-11-25", seed),
         1000,
       );
-      run = chooseDecision(run, "supplier-delay", "substitute");
+      run = chooseDecision(run, "supplier-delay", "substitute", true);
       // The substitute always adds one compatibility day; the deferred risk
       // only lands when the checks task becomes ready.
       expect(run.project.tasks.find((t) => t.id === "G")!.duration).toBe(4);
@@ -161,12 +161,15 @@ describe("approved teaching cases", () => {
         seed,
       );
       // Final duration nets the substitute (+1), the deferred risk (+2 on a
-      // hit) and the accredited-lab response (-1).
-      expect(final.project.tasks.find((t) => t.id === "G")!.duration).toBe(
-        hit ? 5 : 3,
-      );
+      // hit) and the accredited-lab response (+1: one less than in-house +2).
+      expect(final.project.tasks.find((t) => t.id === "G")!.duration).toBe(5);
+      expect(final.activities["C-fit"]?.worked ?? 0).toBe(hit ? 2 : 0);
+      if (hit)
+        expect(final.activities.G.startDay!).toBeGreaterThan(
+          final.activities["C-fit"].finishDay!,
+        );
       expect(final.log.some((l) => l.type === "risk")).toBe(hit);
-      expect(final.day).toBe(hit ? 21 : 19);
+      expect(final.day).toBe(hit ? 23 : 21);
       expect(final.spentCents).toBe(hit ? 1065000 : 1025000);
       expect(advanceRun(final, 1000)).toEqual(final);
     }
@@ -196,8 +199,8 @@ describe("approved teaching cases", () => {
       run = chooseDecision(
         run,
         run.pendingEventId,
-        run.project.events.find((e) => e.id === run.pendingEventId)!
-          .options[0].id,
+        run.project.events.find((e) => e.id === run.pendingEventId)!.options[0]
+          .id,
       );
       run = advanceRun(run, 10000);
     }
@@ -307,12 +310,12 @@ describe("simulation invariants", () => {
       slipped.activities.D.finishDay!,
     );
   });
-  it.each(["C", "D"])(
+  it.each(["C-receive", "D"])(
     "keeps assembly blocked until the last day of %s is complete",
     (last) => {
       const project = structuredClone(teachingCases[0]);
       project.tasks.find((t) => t.id === last)!.duration =
-        last === "C" ? 9 : 6;
+        last === "C-receive" ? 5 : 6;
       const start = createRun(project, "2026-11-25");
       expect(
         project.tasks
@@ -324,7 +327,9 @@ describe("simulation invariants", () => {
       expect(before.activities[last].worked).toBe(
         project.tasks.find((t) => t.id === last)!.duration - 1,
       );
-      expect(before.activities[last === "C" ? "D" : "C"].status).toBe("done");
+      expect(
+        before.activities[last === "C-receive" ? "D" : "C-receive"].status,
+      ).toBe("done");
       expect(dependenciesMet(before, assembly)).toBe(false);
       const complete = advanceRun(before, 11, { ignoreEvents: true });
       expect(dependenciesMet(complete, assembly)).toBe(true);
@@ -582,14 +587,9 @@ describe("simulation invariants", () => {
   it("every teaching case completes under its cheapest and costliest decision profiles", () => {
     for (const project of teachingCases) {
       const profiles = [
+        Object.fromEntries(project.events.map((e) => [e.id, e.options[0].id])),
         Object.fromEntries(
-          project.events.map((e) => [e.id, e.options[0].id]),
-        ),
-        Object.fromEntries(
-          project.events.map((e) => [
-            e.id,
-            e.options[e.options.length - 1].id,
-          ]),
+          project.events.map((e) => [e.id, e.options[e.options.length - 1].id]),
         ),
       ];
       for (const choices of profiles) {
@@ -611,4 +611,10 @@ describe("simulation invariants", () => {
       }
     }
   });
+});
+
+it("formats euro plans for France without discarding cents or changing imported currencies", () => {
+  expect(money(1050000)).toMatch(/^10\s500\s€$/);
+  expect(money(-123456)).toMatch(/^-1\s234,56\s€$/);
+  expect(money(70000, "USD")).toContain("$");
 });

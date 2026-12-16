@@ -1,416 +1,1066 @@
+import { Board } from "./Operations";
+import { baseline, type StationChange } from "@aspen/core";
 import {
-  roomBoard,
-  stationTasks,
-  type RoomStatus,
-} from "../../../packages/world/src/stations";
-import { crewPortraits } from "../../../packages/world/src/crew";
+  SupplierConversation,
+  SupplierOutcome,
+  supplierCase,
+  roles,
+  type Contact,
+} from "./Supplier";
 import {
   useEffect,
   useLayoutEffect,
+  useReducer,
+  useMemo,
   useRef,
   useState,
   type RefObject,
 } from "react";
 import {
-  Map,
   Settings,
-  ArrowUp,
-  ArrowDown,
+  Volume2,
+  VolumeX,
+  Maximize,
+  Minimize,
+  Pause,
+  Network,
+  UserRoundPlus,
+  ChartNoAxesCombined,
+  ChevronRight,
+  ChevronUp,
+  ClipboardList,
+  Check,
+  LockKeyhole,
+  X,
+  TriangleAlert,
+  MapPin,
+  Play,
+  MessagesSquare,
+  Clock3,
   ArrowLeft,
   ArrowRight,
-  LocateFixed,
-  ClipboardList,
-  MapPin,
-  ChevronUp,
-  Home,
+  ArrowDown,
+  ArrowUp,
+  Map,
 } from "lucide-react";
-import { type RunState, type Task, money, workingDate } from "@aspen/core";
-import { dependenciesMet, linkLabel, roomName } from "@aspen/core";
-import { departmentInfo, shipRooms } from "../../../packages/world/src/rooms";
+import {
+  type RunState,
+  type Task,
+  activityLabel,
+  dependenciesMet,
+  forecast,
+  linkLabel,
+  money,
+} from "@aspen/core";
+import {
+  stationTasks,
+  stationRoom,
+  roomStates,
+} from "../../../packages/world/src/stations";
+import {
+  crises,
+  newOffice,
+  officeReducer,
+  productivity,
+  restoreOffice,
+  type Office,
+} from "../../../packages/world/src/crises";
+import {
+  zones,
+  zoneIds,
+  stationZone,
+  lead,
+  type Zone,
+  type Person,
+} from "../../../packages/world/src/office";
 import type { WorldHandle } from "@aspen/world";
-import { formatDate, useDialogFocus } from "./ui";
+import { useDialogFocus } from "./ui";
 import { MenuHints, useControlHints } from "./ControlHints";
-import { audioEnabled, shipAmbience } from "./audio";
-
-export function Ship({
-  run,
-  onHome,
-  onSettings,
-  onTask,
-  onActivities,
-  onCalendar,
-  world,
-  map,
-  onMapChange,
-  paused,
-  moveSpeed,
-}: {
+import {
+  audioEnabled,
+  setAudioEnabled,
+  shipAmbience,
+  playSound,
+} from "./audio";
+export type OfficePanel = null | "stats" | { person: Person };
+const signed = (n: number) => (n > 0 ? "+" + n : String(n));
+const timer = (n: number) =>
+  n ? Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0") : "Overdue";
+function loadOffice(key: string): Office {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) return restoreOffice(JSON.parse(saved));
+  } catch {
+    /* An unavailable storage area should still allow an in-memory shift. */
+  }
+  return newOffice();
+}
+interface Props {
+  inspection?: Zone;
+  changes: StationChange[];
+  highlighted: boolean;
+  approval: boolean;
+  onDecision: () => void;
+  onReview: () => void;
   run: RunState;
+  saveKey: string;
+  panel: OfficePanel;
+  onPanel: (p: OfficePanel) => void;
+  selectedResponse: string;
+  onSupplier: (contact: Contact) => void;
+  onPause: () => void;
   onHome: () => void;
   onSettings: () => void;
-  onTask: (task: Task) => void;
+  onTask: (t: Task) => void;
   onActivities: () => void;
+  onResources: () => void;
+  onBudget: () => void;
   onCalendar: () => void;
   world: RefObject<WorldHandle | null>;
   map: boolean;
   onMapChange: (open: boolean) => void;
   paused: boolean;
   moveSpeed: number;
-}) {
+  minorIssues: 0 | 1 | 2 | 4;
+}
+export function Ship({
+  inspection,
+  changes,
+  highlighted,
+  approval,
+  onDecision,
+  onReview,
+  run,
+  saveKey,
+  panel,
+  onPanel,
+  selectedResponse,
+  onSupplier,
+  onPause,
+  onHome,
+  onSettings,
+  onTask,
+  onActivities,
+  onResources,
+  onBudget,
+  onCalendar,
+  world,
+  map,
+  onMapChange,
+  paused,
+  moveSpeed,
+  minorIssues,
+}: Props) {
+  const [savedOffice, dispatch] = useReducer(
+    (state: Office, action: Parameters<typeof officeReducer>[1]) => {
+      if (!state.upgrades.length) return officeReducer(state, action);
+      // Preserve the saved list without granting legacy clock or morale bonuses.
+      return {
+        ...officeReducer({ ...state, upgrades: [] }, action),
+        upgrades: state.upgrades,
+      };
+    },
+    saveKey,
+    loadOffice,
+  );
+  const shiftsEnabled = !!minorIssues && run.status !== "completed";
+  // Keep old local saves intact, but leave retired upgrades out of play.
+  const office = useMemo(
+    () => (shiftsEnabled ? { ...savedOffice, upgrades: [] } : newOffice()),
+    [savedOffice, shiftsEnabled],
+  );
+  const [ready, setReady] = useState(false),
+    [unavailable, setUnavailable] = useState(false);
+  const [room, setRoom] = useState("Project Control Center"),
+    [expanded, setExpanded] = useState(() => window.innerWidth > 760);
+  const [sound, setSound] = useState(audioEnabled),
+    [full, setFull] = useState(false);
+  const [showTasks, setShowTasks] = useState(false),
+    [advice, setAdvice] = useState(false);
   const parent = useRef<HTMLDivElement>(null),
-    mapDialog = useRef<HTMLDivElement>(null),
-    callbacks = useRef({ onTask, run }),
-    speedRef = useRef(moveSpeed);
-  const taskNames = new globalThis.Map(
+    dialog = useRef<HTMLDivElement>(null);
+  const hints = useControlHints();
+  const person =
+    panel && typeof panel === "object" && "person" in panel
+      ? panel.person
+      : null;
+  const incident = office.active.find(
+    (c) => crises[c.id].zone === person?.zone,
+  );
+
+  const departmentTasks = person
+    ? run.project.tasks.filter(
+        (t) => stationZone(stationRoom(run, t)) === person.zone,
+      )
+    : [];
+  const pending = run.project.events.find((e) => e.id === run.pendingEventId);
+  const contact =
+    person && Object.hasOwn(roles, person.zone)
+      ? (person.zone as Contact)
+      : null;
+  const consulting =
+    contact && supplierCase(run) && pending?.id === "supplier-delay";
+  const reviewing =
+    contact === "lobby" &&
+    supplierCase(run) &&
+    !!run.decisions["supplier-delay"];
+  const related =
+    departmentTasks.find((t) => t.id === pending?.taskId) ??
+    departmentTasks.find((t) => run.activities[t.id].status === "active") ??
+    departmentTasks.find(
+      (t) => run.activities[t.id].status !== "done" && dependenciesMet(run, t),
+    ) ??
+    departmentTasks.find((t) => run.activities[t.id].status !== "done");
+  const major = !!pending && pending.taskId === related?.id;
+  const crisis = !major && incident ? crises[incident.id] : undefined;
+  const resolution = Object.entries(office.responses).find(
+    ([id]) => crises[+id].zone === person?.zone,
+  );
+  const answer =
+    resolution && crises[+resolution[0]].choices[resolution[1].choice];
+  const complete = run.project.tasks.filter(
+    (t) => run.activities[t.id].status === "done",
+  ).length;
+  const operations = run.project.origin === "teaching";
+  const plan = useMemo(
+    () => (operations ? forecast(run) : null),
+    [run, operations],
+  );
+  const original = useMemo(
+    () => (operations ? baseline(run.original, run.startDate) : null),
+    [run.original, operations, run.startDate],
+  );
+  const budget =
+    supplierCase(run) && plan && original
+      ? ([
+          ["Variance to plan", plan.spentCents - original.spentCents],
+          ["Headroom", run.project.budgetCents - plan.spentCents],
+          ["Forecast", plan.spentCents],
+        ] as const)
+      : ([
+          ["Budget", run.project.budgetCents],
+          ["Remaining", run.project.budgetCents - run.spentCents],
+          ["Spent", run.spentCents],
+        ] as const);
+  const tasks = new globalThis.Map(
     run.project.tasks.map((t) => [t.id, t.name]),
   );
-  const hints = useControlHints();
-  useDialogFocus(mapDialog, map);
-  callbacks.current = { onTask, run };
-  const [room, setRoom] = useState("Project Control Center"),
-    [ready, setReady] = useState(false),
-    [showTasks, setShowTasks] = useState(() => window.innerWidth > 760);
+  const states = roomStates(run);
+  const roster = zoneIds.filter(
+    (id) =>
+      run.project.tasks.some((t) => stationZone(stationRoom(run, t)) === id) ||
+      office.active.some((c) => crises[c.id].zone === id),
+  );
+  const projection = useMemo(
+    () => (person ? forecast(run) : null),
+    [run, person],
+  );
+  const assignment = related && projection?.activities[related.id];
+  const briefing =
+    related && assignment
+      ? related.name +
+        " · " +
+        (run.activities[related.id].status === "done"
+          ? "Completed"
+          : "Forecast") +
+        " D" +
+        assignment.startDay +
+        "–D" +
+        assignment.finishDay +
+        ". " +
+        (assignment.blockedDays
+          ? assignment.blockedDays +
+            " days waiting for shared resources. Review priority in the project station."
+          : related.supplierWait
+            ? "Supplier time reserves no buyer."
+            : "Required: " + (related.resources.join(", ") || "no staff") + ".")
+      : "No unfinished assignment in this department.";
+  const talk = (person: Person) => {
+    if (operations && !shiftsEnabled) {
+      if (
+        pending?.id === "supplier-delay" &&
+        Object.hasOwn(roles, person.zone)
+      ) {
+        onSupplier(person.zone as Contact);
+        return;
+      }
+      if (
+        person.zone === "client" &&
+        pending?.options.some((o) => o.effects.acceptanceChange)
+      ) {
+        onDecision();
+        return;
+      }
+      const jobs = run.project.tasks.filter(
+        (t) => stationZone(stationRoom(run, t)) === person.zone,
+      );
+      const current =
+        jobs.find((t) => t.id === pending?.taskId) ??
+        jobs.find((t) => run.activities[t.id].status === "active") ??
+        jobs.find((t) => activityLabel(run, t) === "Ready") ??
+        jobs.find((t) => run.activities[t.id].status !== "done") ??
+        jobs.at(-1);
+      if (current) {
+        onTask(current);
+        return;
+      }
+    }
+    setAdvice(false);
+    onPanel({ person });
+    playSound("select");
+  };
+  const callbacks = useRef({ onTask, talk, run });
+  callbacks.current = { onTask, talk, run };
+  const close = () => {
+    onMapChange(false);
+    onPanel(null);
+  };
+  const busy = !!(panel || map);
+  useDialogFocus(dialog, busy);
   useEffect(() => {
     let disposed = false;
-    import("@aspen/world").then(({ createShip }) => {
-      if (disposed || !parent.current) return;
-      world.current = createShip(
-        parent.current,
-        setRoom,
-        (id) => {
-          const task = callbacks.current.run.project.tasks.find(
-            (t) => t.id === id,
-          );
-          if (task) callbacks.current.onTask(task);
-        },
-        () => setReady(true),
-      );
-      world.current?.setSpeed(speedRef.current);
-    });
+    import("@aspen/world")
+      .then(({ createShip }) => {
+        if (disposed || !parent.current) return;
+        world.current = createShip(
+          parent.current,
+          setRoom,
+          (id) => {
+            const task = callbacks.current.run.project.tasks.find(
+              (t) => t.id === id,
+            );
+            if (task) callbacks.current.onTask(task);
+          },
+          () => setReady(true),
+          (n) => callbacks.current.talk(n),
+        );
+      })
+      .catch(() => {
+        if (!disposed) setUnavailable(true);
+      });
     return () => {
       disposed = true;
       world.current?.destroy();
       world.current = null;
     };
-  }, []);
-  speedRef.current = moveSpeed;
+  }, [world]);
+  useEffect(() => {
+    world.current?.setTasks(
+      stationTasks(run).map((t) => ({
+        ...t,
+        changed: highlighted && changes.some((c) => c.id === t.id),
+        approval: operations && approval && t.room === "Client Meeting Room",
+      })),
+    );
+  }, [ready, run, world, changes, highlighted, approval, operations]);
+  useEffect(() => {
+    world.current?.inspect(inspection);
+  }, [ready, inspection, world]);
   useEffect(() => {
     world.current?.setSpeed(moveSpeed);
-  }, [moveSpeed, world]);
-  const board = roomBoard(run);
-  const states = Object.fromEntries(
-    Object.entries(board).map(([name, entry]) => [name, entry.status]),
-  ) as Record<string, RoomStatus>;
-  const roomStatus = states[room] || "open";
-  const statusLabel: Record<RoomStatus, string> = {
-    open: "",
-    active: "In progress",
-    locked: "Sealed",
-    done: "Complete",
-  };
+  }, [ready, moveSpeed, world]);
+  useLayoutEffect(() => {
+    world.current?.setPaused(paused || (busy && !person));
+    world.current?.setFocus(person);
+  }, [ready, paused, busy, person, world]);
   useEffect(() => {
-    if (!ready) return;
-    const stations = stationTasks(run);
-    world.current?.setTasks(stations);
-    world.current?.setRooms(board);
-    const alarmTask = stations.find((t) => t.decision);
-    world.current?.setAlarm(alarmTask ? alarmTask.room : null);
-    const steam = new Set<string>();
-    for (const t of run.project.tasks) {
-      const activity = run.activities[t.id];
-      if (activity.status !== "done" && activity.blockedDays >= 2)
-        steam.add(roomName(t.room));
-    }
-    const sparks = new Set<string>();
-    if (run.escapedDefects > 0) {
-      let added = 0;
-      for (const r of shipRooms) {
-        if (added >= 3) break;
-        const status = board[r.name]?.status || "open";
-        if (status === "active") {
-          sparks.add(r.name);
-          added++;
-        }
-      }
-    }
-    world.current?.setHazards({
-      overBudget: run.spentCents > run.project.budgetCents,
-      steam: [...steam],
-      sparks: [...sparks],
-    });
-  }, [run, ready, world]);
-  useLayoutEffect(
-    () => world.current?.setPaused(paused),
-    [paused, ready, world],
-  );
-  useEffect(
-    () => world.current?.setStationHint(hints.interact),
-    [hints.interact, ready, world],
-  );
+    const update = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
   useEffect(() => {
-    world.current?.setAudio(audioEnabled());
-    shipAmbience(!paused && ready);
+    setSound(audioEnabled());
+  }, [paused]);
+  useEffect(() => {
+    world.current?.setAudio(sound);
+    shipAmbience(sound && ready && !paused);
     return () => shipAmbience(false);
-  }, [paused, ready]);
-  const complete = run.project.tasks.filter(
-    (t) => run.activities[t.id].status === "done",
-  ).length;
-  const pendingEvent = run.project.events.find(
-    (e) => e.id === run.pendingEventId,
-  );
-  const objective = run.project.tasks.find(
-    (t) => run.activities[t.id].status !== "done",
-  );
-  const dept = departmentInfo(room);
-  const date = workingDate(
-    run.startDate,
-    Math.max(1, run.day),
-    run.project.workingDays,
-  );
+  }, [ready, paused, sound, world]);
+  useEffect(() => {
+    world.current?.setOffice(office);
+    try {
+      localStorage.setItem(saveKey, JSON.stringify(savedOffice));
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }, [office, savedOffice, saveKey, ready, world]);
+  useEffect(() => {
+    if (
+      pending ||
+      !office.active.length ||
+      paused ||
+      (busy && !person) ||
+      (!ready && !unavailable)
+    )
+      return;
+    const interval = setInterval(() => {
+      if (!document.hidden) dispatch({ type: "tick" });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [pending, paused, busy, person, ready, unavailable, office.active.length]);
+  const [notice, setNotice] = useState("");
+  const latest = savedOffice.history[0];
+  const previous = useRef(latest);
+  useEffect(() => {
+    if (!latest || latest === previous.current) return;
+    previous.current = latest;
+    setNotice(latest);
+    const timeout = setTimeout(() => setNotice(""), 4800);
+    return () => clearTimeout(timeout);
+  }, [latest]);
+  const urgent = !!office.active.length;
+  const showCrises = urgent && !showTasks && !pending;
+  const starter = () => {
+    if (!minorIssues || run.status === "completed") return;
+    dispatch({ type: "start", count: minorIssues });
+    setShowTasks(false);
+    setExpanded(true);
+    playSound("select");
+  };
+  const startLabel = office.shift ? "Next shift" : "Start shift";
+  const title =
+    pending && !person
+      ? pending.title
+      : crisis
+        ? "Minor issue · " + crisis.title
+        : person
+          ? zones[person.zone][4]
+          : urgent
+            ? office.active.length +
+              " minor " +
+              (office.active.length === 1 ? "issue" : "issues")
+            : run.project.title;
   return (
-    <div className="ship-screen" data-ready={ready}>
-      <div className="ship-content" inert={map}>
+    <div
+      className={operations ? "ship-screen ops-office" : "ship-screen"}
+      data-ready={ready}
+      data-focus={!!person}
+    >
+      <div className="ship-content" inert={busy}>
         <div
-          ref={parent}
           className="ship-canvas"
-          aria-label="Aster Works. Use WASD, arrow keys, or a controller to move. Click the floor to walk. Press E or the bottom face button near a project station."
+          ref={parent}
+          aria-label="Aster Works. Click the floor to walk or select a colleague to talk."
         />
-        {!ready && <div className="ship-loading">Boarding Aster Works…</div>}
-        <div className="ship-top">
-          <div className="progress-shell">
-            <img src={crewPortraits[0]} alt="" />
-            <span>Project progress</span>
-            <div className="progress-track">
+        {!ready && (
+          <div className="ship-loading">
+            {unavailable
+              ? "3D view unavailable. Open Departments to speak to the team."
+              : "Building Aster Works…"}
+          </div>
+        )}
+        <header className="office-bar">
+          <div className="wallet">
+            {budget.map(([label, amount]) => {
+              const variance = label === "Variance to plan";
+              const value =
+                (variance && amount > 0 ? "+" : "") +
+                money(amount, run.project.currency);
+              return (
+                <button
+                  key={label}
+                  onClick={onBudget}
+                  title={label + " · " + value}
+                >
+                  <small>{label}</small>
+                  <b
+                    className={
+                      (variance ? amount > 0 : amount < 0)
+                        ? "over-budget"
+                        : undefined
+                    }
+                  >
+                    {value}
+                  </b>
+                </button>
+              );
+            })}
+            <button className="progress-shell" onClick={onActivities}>
               <i
                 style={{
-                  width: `${(complete / run.project.tasks.length) * 100}%`,
+                  width: (100 * complete) / run.project.tasks.length + "%",
                 }}
               />
-            </div>
-            <b>
-              {complete}/{run.project.tasks.length}
-            </b>
-          </div>
-          <div className="ship-round-controls">
-            <button
-              onClick={() => onMapChange(true)}
-              aria-label="Station map"
-              title="Station map"
-            >
-              <Map />
+              <span>
+                Task Progress{" "}
+                <b>
+                  {complete}/{run.project.tasks.length}
+                </b>
+              </span>
             </button>
-            <button onClick={onSettings} aria-label="Settings">
+          </div>
+          <div
+            className={
+              "ribbon" +
+              (person
+                ? " scene"
+                : pending
+                  ? " urgent"
+                  : urgent
+                    ? " minor urgent"
+                    : "")
+            }
+          >
+            <strong>{operations ? run.project.title : title}</strong>
+            {operations && !pending && (
+              <span>
+                D{run.day} ·{" "}
+                {run.status === "completed"
+                  ? "Work complete"
+                  : "Paused · Finish D" + plan?.day}
+              </span>
+            )}
+            {pending && !person && <span>Project decision required</span>}
+          </div>
+          <div className="office-controls">
+            <button aria-label="Settings" onClick={onSettings}>
               <Settings />
             </button>
-            <button onClick={onHome} aria-label="Project library">
-              <Home />
+            <button
+              aria-label={sound ? "Mute audio" : "Enable audio"}
+              onClick={() => {
+                setAudioEnabled(!sound);
+                setSound(!sound);
+              }}
+            >
+              {sound ? <Volume2 /> : <VolumeX />}
+            </button>
+            {document.fullscreenEnabled && (
+              <button
+                aria-label={full ? "Exit fullscreen" : "Fullscreen"}
+                onClick={() =>
+                  void (
+                    full
+                      ? document.exitFullscreen()
+                      : document.documentElement.requestFullscreen()
+                  ).catch(() => {})
+                }
+              >
+                {full ? <Minimize /> : <Maximize />}
+              </button>
+            )}
+            <button aria-label="Pause" onClick={onPause}>
+              <Pause fill="currentColor" />
             </button>
           </div>
+        </header>
+        <div className="office-menu">
+          <button aria-label="Station map" onClick={() => onMapChange(true)}>
+            <Network />
+            <span>Departments</span>
+            <ChevronRight />
+          </button>
+          <button onClick={onResources}>
+            <UserRoundPlus />
+            <span>Project team</span>
+            <ChevronRight />
+          </button>
+          {shiftsEnabled && (
+            <button onClick={() => onPanel("stats")}>
+              <ChartNoAxesCombined />
+              <span>Shift stats</span>
+              <ChevronRight />
+            </button>
+          )}
         </div>
-        <aside className={`ship-tasks ${showTasks ? "" : "collapsed"}`}>
+        <aside className="ship-tasks">
+          {pending && !busy && (
+            <button
+              className="major-issue"
+              onClick={() =>
+                operations
+                  ? onDecision()
+                  : onTask(
+                      run.project.tasks.find((t) => t.id === pending.taskId)!,
+                    )
+              }
+            >
+              <TriangleAlert size={18} />
+              <span>
+                Decision required · {pending.title}
+                <br />
+                {tasks.get(pending.taskId)}
+              </span>
+            </button>
+          )}
           <button
             className="task-heading"
-            aria-expanded={showTasks}
-            onClick={() => setShowTasks(!showTasks)}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
           >
-            <ClipboardList size={20} />
-            <span>{run.project.title}</span>
-            <ChevronUp size={18} />
+            <ClipboardList />
+            <span>
+              {showCrises
+                ? "Minor issues"
+                : operations
+                  ? "Project board"
+                  : "Active tasks"}
+            </span>
+            <ChevronUp
+              style={{ transform: expanded ? "" : "rotate(180deg)" }}
+            />
           </button>
-          {showTasks && (
+          {expanded && (
             <>
-              <div className="ship-day">
-                {run.day === 0 ? "Ready to begin" : `Working day ${run.day}`} ·{" "}
-                {formatDate(date)}
-              </div>
-              <div className="task-list">
-                {run.project.tasks.map((t) => (
-                  <button
-                    key={t.id}
-                    className={run.activities[t.id].status}
-                    onClick={() => onTask(t)}
-                  >
-                    <span className="task-dot" />
-                    <span className="task-summary">
-                      {t.name}
-                      <span className="task-dependencies">
-                        {t.predecessors.length
-                          ? "Depends on "
-                          : "No dependencies"}
-                        {t.predecessors
+              {showCrises ? (
+                <div className="crisis-list">
+                  {office.active.map((c) => (
+                    <button
+                      key={c.id}
+                      onClick={() => talk(lead(crises[c.id].zone))}
+                    >
+                      <TriangleAlert />
+                      {crises[c.id].warning} <b>{timer(c.remaining)}</b>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  {operations ? (
+                    <Board
+                      run={run}
+                      changes={changes}
+                      onTask={onTask}
+                      onDecision={onDecision}
+                      onReview={onReview}
+                    />
+                  ) : (
+                    <div className="task-list">
+                      {run.project.tasks.map((t) => {
+                        const done = run.activities[t.id].status === "done",
+                          blocked = !dependenciesMet(run, t);
+                        const label = activityLabel(run, t);
+                        const dependencies = t.predecessors
                           .map(
                             (link) =>
-                              linkLabel(link, taskNames.get(link.id)) +
+                              linkLabel(link, tasks.get(link.id)) +
                               (run.activities[link.id].status === "done"
                                 ? " (complete)"
                                 : ""),
                           )
-                          .join(", ")}
+                          .join(", ");
+                        return (
+                          <button
+                            key={t.id}
+                            title={
+                              t.name +
+                              " · " +
+                              (dependencies || "No dependencies")
+                            }
+                            onClick={() => onTask(t)}
+                            className={done ? "done" : ""}
+                          >
+                            {done ? (
+                              <Check />
+                            ) : blocked ? (
+                              <LockKeyhole />
+                            ) : (
+                              <i />
+                            )}
+                            <span>
+                              {t.name}
+                              <span className="task-dependencies">
+                                {dependencies
+                                  ? "Depends on " + dependencies
+                                  : "No dependencies"}
+                              </span>
+                            </span>
+                            <small>
+                              {done
+                                ? "Complete"
+                                : label === "Blocked" || label === "Waiting"
+                                  ? label
+                                  : run.activities[t.id].worked +
+                                    "/" +
+                                    t.duration +
+                                    "d"}
+                            </small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="task-list-foot">
+                    <button
+                      onClick={onCalendar}
+                      aria-label="Open project calendar"
+                      title="Ready activities start when you continue the calendar."
+                    >
+                      <span className="ship-day">Working day {run.day}</span>
+                      <span className="task-dependencies">
+                        Ready activities start when you continue the calendar.
                       </span>
-                    </span>
-                    <small>
-                      {run.activities[t.id].status === "done"
-                        ? "Complete"
-                        : !dependenciesMet(run, t)
-                          ? "Blocked"
-                          : `${run.activities[t.id].worked}/${t.duration}d`}
-                    </small>
+                    </button>
+                    <button onClick={onActivities}>
+                      View all {run.project.tasks.length} activities
+                    </button>
+                  </div>
+                </>
+              )}
+              {shiftsEnabled &&
+                !pending &&
+                (urgent ? (
+                  <button
+                    className="shift-action"
+                    onClick={() => setShowTasks(!showTasks)}
+                  >
+                    {showCrises ? "Project tasks" : "Minor issues"}
+                  </button>
+                ) : (
+                  <button className="shift-action" onClick={starter}>
+                    <Play size={14} fill="currentColor" />
+                    {startLabel} · {minorIssues} minor{" "}
+                    {minorIssues === 1 ? "issue" : "issues"}
                   </button>
                 ))}
-              </div>
-              <div className="task-list-foot">
-                {money(run.spentCents, run.project.currency)} spent · Time is
-                paused
-                {run.status !== "completed" && (
-                  <>
-                    <p>
-                      Ready activities start when you continue the calendar.
-                    </p>
-                    <button className="text-button" onClick={onCalendar}>
-                      Open project calendar
-                    </button>
-                  </>
-                )}
-                <button className="text-button" onClick={onActivities}>
-                  View all {run.project.tasks.length} activities
-                </button>
-              </div>
             </>
           )}
         </aside>
-        <div className="ship-instruction">
-          <span>
-            <kbd>{hints.move}</kbd> Move
-          </span>
-          <span>
-            <kbd>{hints.interact}</kbd> Use station
-          </span>
-          <span>
-            <kbd>{hints.map}</kbd> Map
-          </span>
-          <span>
-            <kbd>{hints.menu}</kbd> Menu
-          </span>
-        </div>
-        <div className="ship-room" title={dept?.blurb}>
-          <MapPin size={18} />
-          {room}
-          {statusLabel[roomStatus] && (
-            <span className={`room-status ${roomStatus}`}>
-              {statusLabel[roomStatus]}
-            </span>
-          )}
-        </div>
-        <div
-          className={`ship-objective ${pendingEvent ? "alert" : ""}`}
-          role="status"
-        >
-          <span>
-            {pendingEvent
-              ? `Decision required: ${pendingEvent.title}`
-              : objective
-                ? `Objective: ${objective.name}`
-                : "All activities complete"}
-          </span>
-          {dept && <small>{dept.blurb}</small>}
+        {shiftsEnabled && notice && !pending && (
+          <div className="office-notice" role="status">
+            {notice}
+            <button onClick={() => setNotice("")} aria-label="Dismiss update">
+              <X size={15} />
+            </button>
+          </div>
+        )}
+        <div className="office-location">
+          <button
+            className="ship-room"
+            onClick={() => world.current?.overview()}
+            title="Reset camera"
+          >
+            <MapPin size={14} />
+            {room}
+          </button>
+          <div className="ship-instruction">
+            <span>{hints.move} Move</span>{" "}
+            <span>{hints.interact} Interact</span> <span>{hints.map} Map</span>
+          </div>
         </div>
         <div className="touch-pad">
-          {[
-            [0, -1, ArrowUp],
-            [-1, 0, ArrowLeft],
-            [0, 1, ArrowDown],
-            [1, 0, ArrowRight],
-          ].map(([x, y, Icon], i) => {
-            const C = Icon as typeof ArrowUp;
-            return (
-              <button
-                key={i}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  world.current?.setDirection(x as number, y as number);
-                }}
-                onPointerUp={() => world.current?.setDirection(0, 0)}
-                onPointerCancel={() => world.current?.setDirection(0, 0)}
-                aria-label={
-                  ["Move up", "Move left", "Move down", "Move right"][i]
-                }
-              >
-                <C />
-              </button>
-            );
-          })}
+          {[ArrowUp, ArrowLeft, ArrowDown, ArrowRight].map((Icon, i) => (
+            <button
+              key={i}
+              aria-label={
+                ["Move up", "Move left", "Move down", "Move right"][i]
+              }
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                world.current?.setDirection([0, -1, 0, 1][i], [-1, 0, 1, 0][i]);
+              }}
+              onLostPointerCapture={() => world.current?.setDirection(0, 0)}
+            >
+              <Icon />
+            </button>
+          ))}
         </div>
       </div>
-      {map && (
+      {busy && (
         <div
-          ref={mapDialog}
-          className="ship-map-overlay"
+          className={person ? "office-scene" : "office-scrim"}
           role="dialog"
           aria-modal="true"
-          aria-label="Station map"
           tabIndex={-1}
+          ref={dialog}
+          aria-label={
+            person ? person.name : map ? "Station map" : "Shift stats"
+          }
         >
-          <header>
-            <h2>Aster Works</h2>
-            <button
-              className="secondary-button"
-              onClick={() => onMapChange(false)}
-            >
-              Close map
-            </button>
-          </header>
-          <div className="map-image-wrap">
-            <div className="map-plan">
-              <img
-                src="/assets/hq-floor.svg"
-                alt="Full layout of the Aster Works headquarters"
-              />
-              {shipRooms.map((station) => {
-                const status = states[station.name] || "open";
-                return (
-                  <span
-                    key={station.name}
-                    className={`${room === station.name ? "here" : ""} ${status === "locked" || status === "done" ? "sealed" : ""}`}
-                    style={{
-                      left: (station.x / 4608) * 100 + "%",
-                      top: (station.y / 3072) * 100 + "%",
-                    }}
-                  >
-                    {station.name}
-                    {status === "locked" && " · sealed"}
-                    {status === "done" && " · done"}
-                  </span>
-                );
-              })}
+          {person && crisis && (
+            <div className="scene-alert">
+              <TriangleAlert />
+              {crisis.warning}
+              <small>
+                {crisis.penalty} · {timer(incident!.remaining)}
+              </small>
             </div>
-            <div className="map-room-buttons">
-              {run.project.tasks
-                .filter((t) => run.activities[t.id].status !== "done")
-                .map((t, index) => {
-                  const locked = states[roomName(t.room)] === "locked";
-                  return (
+          )}
+          <section className={person ? "conversation" : "office-window"}>
+            <header>
+              <strong>
+                {person
+                  ? person.name +
+                    " · " +
+                    (consulting && contact
+                      ? roles[contact]
+                      : related?.resources.join(", ") || zones[person.zone][0])
+                  : map
+                    ? "Departments"
+                    : "Shift stats"}
+              </strong>
+              <button aria-label={map ? "Close map" : "Close"} onClick={close}>
+                <X size={19} />
+              </button>
+            </header>
+            {map ? (
+              <>
+                <div className="map-plan">
+                  {roster.map((id) => (
                     <button
-                      key={t.id}
-                      className={locked ? "locked" : ""}
-                      data-controller-start={index === 0 ? "" : undefined}
+                      key={id}
                       onClick={() => {
                         onMapChange(false);
-                        world.current?.locate(t.room);
+                        talk(lead(id));
                       }}
                     >
-                      <LocateFixed size={15} />
-                      {roomName(t.room)} · {t.name}
-                      {locked ? " (sealed)" : ""}
+                      <MessagesSquare size={16} />
+                      {zones[id][0]}
+                      <small>{lead(id).name}</small>
                     </button>
-                  );
-                })}
-            </div>
-          </div>
-          <p>
-            Choose an activity to walk to its station. Project time stays
-            paused.
-          </p>
-          <MenuHints />
+                  ))}
+                </div>
+                <h3>
+                  <Map size={19} /> Walk to a station ·{" "}
+                  <span className="here">{room}</span>
+                </h3>
+                <div className="station-grid">
+                  {Object.entries(states).map(([name, state]) => (
+                    <button
+                      key={name}
+                      onClick={() => {
+                        close();
+                        world.current?.locate(name);
+                      }}
+                    >
+                      {name}
+                      <small>{state}</small>
+                    </button>
+                  ))}
+                </div>
+                <p>
+                  Click a colleague to talk, or walk to a station and press{" "}
+                  {hints.interact} to inspect its project activity.
+                </p>
+                <div className="station-grid">
+                  {shiftsEnabled && !pending && !urgent && (
+                    <button
+                      onClick={() => {
+                        close();
+                        starter();
+                      }}
+                    >
+                      {startLabel}
+                    </button>
+                  )}
+                  {shiftsEnabled && (
+                    <button
+                      onClick={() => {
+                        close();
+                        onPanel("stats");
+                      }}
+                    >
+                      Shift stats
+                    </button>
+                  )}
+                </div>
+                <MenuHints />
+              </>
+            ) : person ? (
+              <>
+                {consulting && contact ? (
+                  <>
+                    <SupplierConversation
+                      run={run}
+                      contact={contact}
+                      selected={selectedResponse}
+                    />
+                    <button onClick={() => onSupplier(contact)}>
+                      Compare responses
+                    </button>
+                    <button
+                      onClick={() =>
+                        talk(
+                          lead(
+                            contact === "lobby"
+                              ? "legal"
+                              : contact === "legal"
+                                ? "it"
+                                : "lobby",
+                          ),
+                        )
+                      }
+                    >
+                      {contact === "lobby"
+                        ? "Consult buyer"
+                        : contact === "legal"
+                          ? "Consult engineering"
+                          : "Return to project control"}
+                    </button>
+                    <button onClick={close}>Back to office</button>
+                  </>
+                ) : reviewing ? (
+                  <>
+                    <SupplierOutcome run={run} compact />
+                    <button onClick={() => onSupplier("lobby")}>
+                      Review supplier execution
+                    </button>
+                    <button onClick={close}>Back to office</button>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {advice && crisis
+                        ? crisis.advice
+                        : major
+                          ? pending.description
+                          : crisis?.question || answer?.result || briefing}
+                    </p>
+                    {related && (
+                      <button
+                        className={major ? "major-issue" : ""}
+                        onClick={() => {
+                          close();
+                          onTask(related);
+                        }}
+                      >
+                        {pending?.taskId === related.id
+                          ? "Decision required · " + pending.title
+                          : "Project station"}{" "}
+                        · {related.name}
+                      </button>
+                    )}
+                    {crisis && incident ? (
+                      <>
+                        <div className="mood-bar">
+                          {crisis.zone === "hr" ? "Team morale" : "Team trust"}{" "}
+                          <meter
+                            min={0}
+                            max={100}
+                            value={
+                              crisis.zone === "hr"
+                                ? office.morale
+                                : office.trust
+                            }
+                          />
+                          {crisis.zone === "hr" ? office.morale : office.trust}%
+                        </div>
+                        {crisis.choices.map((o, i) => {
+                          const locked =
+                            incident.choice !== undefined &&
+                            incident.choice !== i;
+                          return (
+                            <button
+                              key={i}
+                              data-controller-start={i === 0 ? "" : undefined}
+                              disabled={locked}
+                              onClick={() => {
+                                dispatch({
+                                  type: "respond",
+                                  id: incident.id,
+                                  choice: i,
+                                });
+                                playSound(
+                                  incident.step + 1 === o.steps
+                                    ? "complete"
+                                    : "select",
+                                );
+                              }}
+                            >
+                              {o.label}
+                              {o.steps > 1
+                                ? " (" + incident.step + "/" + o.steps + ")"
+                                : ""}
+                              <small>
+                                {signed(o.morale)} morale · {signed(o.trust)}{" "}
+                                trust
+                              </small>
+                            </button>
+                          );
+                        })}
+                        <button
+                          className="ask"
+                          onClick={() => {
+                            setAdvice(!advice);
+                            dispatch({ type: "talk", name: person.name });
+                          }}
+                        >
+                          {advice ? "Review situation" : "Ask for advice"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        {answer && (
+                          <div className="outcome">
+                            <Check size={18} />
+                            {answer.label} · Resolved
+                          </div>
+                        )}
+                        {!shiftsEnabled ? null : !office.talked.includes(
+                            person.name,
+                          ) ? (
+                          <button
+                            onClick={() =>
+                              dispatch({ type: "talk", name: person.name })
+                            }
+                          >
+                            Check in <small>+2 trust</small>
+                          </button>
+                        ) : (
+                          <p>Thanks for checking in!</p>
+                        )}
+                        <button onClick={close}>Back to office</button>
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="office-metrics">
+                  <span>
+                    Morale <b>{office.morale}%</b>
+                  </span>
+                  <span>
+                    Trust <b>{office.trust}%</b>
+                  </span>
+                  <span>
+                    Productivity <b>{productivity(office)}%</b>
+                  </span>
+                  <span>
+                    Resolved <b>{office.finished.length}</b>
+                  </span>
+                </div>
+                <p>
+                  Optional shifts use real seconds. These scores do not change
+                  project duration, costs, team capacity or reports.
+                </p>
+                <button
+                  onClick={() => {
+                    close();
+                    onBudget();
+                  }}
+                >
+                  Review project budget
+                </button>
+                {shiftsEnabled && !pending && !urgent && (
+                  <button
+                    onClick={() => {
+                      starter();
+                      close();
+                    }}
+                  >
+                    <Clock3 size={16} />
+                    {startLabel}
+                  </button>
+                )}
+                <h3>Office history</h3>
+                {office.history.length ? (
+                  office.history.map((line, i) => <p key={i}>{line}</p>)
+                ) : (
+                  <p>No incidents yet.</p>
+                )}
+                <button
+                  onClick={() => {
+                    close();
+                    onHome();
+                  }}
+                >
+                  Project library
+                </button>
+              </>
+            )}
+          </section>
         </div>
       )}
     </div>

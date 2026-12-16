@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { crises } from "../../packages/world/src/crises";
 
-test("the manager meets colleagues, upgrades the office and handles all three shifts", async ({
+test("the manager meets colleagues, opts into minor issues and handles all three shifts", async ({
   page,
 }) => {
   test.setTimeout(240000);
@@ -13,31 +13,37 @@ test("the manager meets colleagues, upgrades the office and handles all three sh
   await page.goto("/");
   const button = (name: string | RegExp) => page.getByRole("button", { name });
   await button(/^Begin$/)
-    .first()
+    .nth(1)
     .click();
   await button("Board Aster Works").click();
   await expect(page.locator(".ship-screen[data-ready=true]")).toBeVisible({
     timeout: 30000,
   });
   const budget = page.locator(".wallet");
-  await expect(budget).toContainText(/Budget\s*11\s000\s*€/);
+  await expect(budget).toContainText(/Budget\s*10\s500\s*€/);
   await expect(budget).toContainText(/Spent\s*0\s*€/);
-  await button("Talk to Ruth").click();
-  await button("Check in").click();
-  await expect(page.getByRole("dialog")).toContainText(
-    "Thanks for checking in!",
-  );
-  await button("Back to office").click();
-  await button("Assign staff").click();
-  await button("Assign Amir").click();
-  await expect(button(/Talk to Amir/)).toBeVisible({ timeout: 10000 });
-  await expect(button(/^Start shift/)).toHaveCount(0);
+  await expect(button("Project team")).toBeVisible();
+  await expect(button("Assign staff")).toHaveCount(0);
+  await expect(button("Office mini-game upgrades")).toHaveCount(0);
+  await expect(button(/^Start shift|Shift stats/)).toHaveCount(0);
+  await button("Project team").click();
+  await expect(page.getByRole("heading", { name: /Resources/i })).toBeVisible();
+  await button(/^Aster Works$/).click();
   await button("Settings").click();
   await page.getByLabel("Minor office problems").selectOption("4");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Close", exact: true })
     .click();
+  await button("Talk to Nico").click();
+  await button("Check in").click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Thanks for checking in!",
+  );
+  await button("Back to office").click();
+  await expect(button(/upgrade|Assign Amir|Office clock speed/i)).toHaveCount(
+    0,
+  );
   for (let i = 0; i < crises.length; i++) {
     if (i % 4 === 0) await button(/^(Start|Next) shift/).click();
     const crisis = crises[i];
@@ -60,11 +66,11 @@ test("the manager meets colleagues, upgrades the office and handles all three sh
       });
     }
   }
-  await button("Stats").click();
+  await button("Shift stats").click();
   await expect(page.locator(".office-metrics")).toContainText("Resolved 12");
   await page.keyboard.press("Escape");
   await expect(page.locator(".ship-day")).toHaveText("Working day 0");
-  await expect(budget).toContainText(/Remaining\s*11\s000\s*€/);
+  await expect(budget).toContainText(/Remaining\s*10\s500\s*€/);
   await expect(budget).not.toContainText(/gems|[$]/i);
   expect(errors).toEqual([]);
 });
@@ -93,9 +99,17 @@ test("a narrow screen without WebGL still has the staff directory and project vi
   await button("Board Aster Works").click();
   await expect(page.getByText(/3D view unavailable/)).toBeVisible();
   await button("Station map").click();
-  await button("Server Room").click();
-  await expect(page.getByRole("dialog", { name: "Nico" })).toBeVisible();
-  await button("Back to office").click();
+  await page
+    .locator(".map-plan")
+    .getByRole("button", { name: /Engineering/ })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Project station" }),
+  ).toContainText("Nico");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
   await button(/^Calendar$/).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
 });
@@ -146,7 +160,7 @@ test("the HR decision posts the planned cover cost to the office and Budget", as
     "Developer unavailable",
   );
   await button("Talk to Mina").click();
-  await button(/Decision required · Developer unavailable/).click();
+  await expect(page.getByRole("dialog")).toContainText("Mina");
   await expect(page.getByRole("dialog")).toContainText("Human Resources");
   await button("Review pending decision").click();
   await button(/Hire temporary cover/).click();

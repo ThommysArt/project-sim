@@ -103,6 +103,7 @@ function HostedApp({ subject }: { subject: string }) {
   const start = useMutation(api.projects.startRun);
   const saveCase = useMutation(api.projects.saveCase);
   const advance = useMutation(api.projects.advance);
+  const plan = useMutation(api.projects.plan);
   const decide = useMutation(api.projects.decide);
   const replay = useMutation(api.projects.replay);
   return (
@@ -116,6 +117,7 @@ function HostedApp({ subject }: { subject: string }) {
         start,
         saveCase,
         advance: (args) => advance({ ...args, id: args.id as Id<"runs"> }),
+        plan: (args) => plan({ ...args, id: args.id as Id<"runs"> }),
         decide: (args) => decide({ ...args, id: args.id as Id<"runs"> }),
         replay: ({ id }) => replay({ id: id as Id<"runs"> }),
       }}

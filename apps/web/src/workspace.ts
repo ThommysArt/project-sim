@@ -1,4 +1,4 @@
-import type { ProjectCase, RunState } from "@aspen/core";
+import type { PlanAction, ProjectCase, RunState } from "@aspen/core";
 
 export interface SavedRun {
   _id: string;
@@ -24,11 +24,17 @@ export interface Workspace {
     expectedVersion: number;
     targetDay: number;
   }): Promise<RunState>;
+  plan(args: {
+    id: string;
+    expectedVersion: number;
+    action: PlanAction;
+  }): Promise<RunState>;
   decide(args: {
     id: string;
     expectedVersion: number;
     eventId: string;
     optionId: string;
+    approved?: boolean;
   }): Promise<RunState>;
   replay(args: { id: string }): Promise<string>;
 }

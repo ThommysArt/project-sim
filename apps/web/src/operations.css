@@ -1,0 +1,341 @@
+.app.investigating {
+  --drawer: clamp(440px, 40vw, 590px);
+}
+.investigating
+  :is(
+    .panel-main,
+    .app-header,
+    .ship-tasks,
+    .office-menu,
+    .office-controls,
+    .office-dock,
+    .office-location,
+    .touch-pad,
+    .wallet,
+    .ship-instruction
+  ) {
+  display: none;
+}
+.investigating .world-layer,
+.investigating .ship-screen,
+.investigating .ship-canvas {
+  right: var(--drawer);
+}
+.investigating .ribbon {
+  left: 50%;
+}
+.app .modal.investigation {
+  position: fixed;
+  inset: 0 0 65px auto;
+  z-index: 18;
+  width: var(--drawer);
+  max-height: none;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0 22px 24px;
+  scroll-padding-top: 80px;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.modal.investigation > header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--panel);
+  padding: 15px 0;
+  margin: 0 0 14px;
+}
+.ops-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  padding: 8px 0;
+  font-weight: 650;
+}
+.investigation .modal-actions {
+  position: sticky;
+  bottom: -24px;
+  background: var(--panel);
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  z-index: 3;
+  flex-wrap: wrap;
+}
+.investigation .modal-actions .footnote {
+  flex: 1;
+}
+.investigation .episode-top {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+.investigation .episode-contacts {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.investigation .episode-contacts button {
+  padding: 7px 9px;
+  margin: 0;
+  font-size: 0.83rem;
+}
+.investigation .episode-voice {
+  align-items: flex-start;
+  padding: 12px;
+}
+.investigation .supplier-brief {
+  gap: 9px;
+}
+.investigation .supplier-brief .decision-options button {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  text-align: left;
+  padding: 10px;
+  font-size: 0.87rem;
+}
+.investigation .supplier-brief small {
+  font-size: 0.77rem;
+}
+.investigation .ops-section {
+  font-size: 0.73rem;
+  font-weight: 750;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin: 12px 0 4px;
+}
+.investigation .episode-row {
+  grid-template-columns: 1fr 70px 76px;
+  font-size: 0.85rem;
+}
+.ops-evidence,
+.investigation .ops-changes {
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  background: var(--highlight);
+}
+.ops-evidence p {
+  margin: 6px 0;
+  line-height: 1.45;
+}
+.ops-changes summary {
+  cursor: pointer;
+  padding: 9px;
+  font-weight: 700;
+}
+.ops-changes button {
+  width: 100%;
+  text-align: left;
+  padding: 8px;
+  font-size: 0.88rem;
+  border-top: 1px solid #8199aa55;
+}
+.ops-changes button:hover {
+  background: #75ccec22;
+}
+.ops-changes b,
+.ops-changes small {
+  display: block;
+  white-space: normal;
+}
+.ops-changes small {
+  margin-top: 4px;
+}
+.ops-office .ship-tasks {
+  width: clamp(250px, 20vw, 320px);
+}
+.ops-office .ops-board {
+  max-height: min(43vh, calc(100dvh - 350px));
+  min-height: 84px;
+  scrollbar-gutter: stable;
+}
+.ops-board h4,
+.ops-board summary {
+  background: #132d46;
+  color: #a6eafa;
+  padding: 8px 10px;
+  font-size: 0.88em;
+  letter-spacing: 0.03em;
+}
+.ops-board button[data-status="Blocked"] svg {
+  color: #ffb08d;
+}
+.ops-board button[data-status="Working"] svg {
+  color: #72efc0;
+}
+.ops-board .ops-order {
+  background: #644819;
+}
+.ops-board .ops-rework {
+  background: #953922;
+}
+.ops-office .ribbon span {
+  display: block;
+  color: white;
+  text-align: center;
+  background: #163653;
+  border-radius: 4px;
+  padding: 4px;
+}
+.ops-office .npc-hit[data-work]:before {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.ops-office .npc-hit[data-work="Blocked"]:not([data-alert]):not(:hover):before {
+  content: "⊘ Blocked";
+}
+.ops-office .npc-hit[data-work="Working"]:not([data-alert]):not(:hover):before {
+  content: "▶ Working";
+}
+.ops-office .npc-hit[data-work="Waiting"]:not([data-alert]):not(:hover):before {
+  content: "◷ Waiting";
+}
+.ops-skip {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 25;
+  background: #163653;
+  color: white;
+  padding: 8px 14px;
+  border: 1px solid #72efc0;
+  border-radius: 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ops-flash .npc-hit[data-changed],
+  .ops-flash .ops-changes summary {
+    animation: ops-highlight 1s ease-in-out 3;
+  }
+}
+@keyframes ops-highlight {
+  50% {
+    box-shadow:
+      0 0 0 4px #ffda62,
+      0 0 24px #ffda62;
+    background: #ffda6230;
+  }
+}
+@media (max-width: 760px) {
+  .app .modal.investigation {
+    inset: 0;
+    width: 100vw;
+    padding: 0 14px 24px;
+  }
+  .investigating .game-content {
+    visibility: hidden;
+  }
+  .investigation .supplier-brief .decision-options button {
+    grid-template-columns: 18px 1fr;
+  }
+  .investigation .episode-end {
+    grid-column: 2;
+    text-align: left;
+    margin: 0;
+  }
+  .ops-office .ship-tasks {
+    width: min(68vw, 260px);
+  }
+  .ops-office .ops-board {
+    max-height: 28vh;
+  }
+}
+
+.ops-office .office-bar .ribbon strong {
+  font:
+    700 clamp(15px, 1.65vw, 27px)/1.1 "Roboto Condensed",
+    sans-serif;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 1px 3px #122f49;
+  white-space: normal;
+}
+.ops-office .office-bar .ribbon span {
+  font-size: clamp(11px, 1.03vw, 16px);
+  margin-top: 5px;
+}
+.ops-office .ribbon:before {
+  background: #1b405b;
+  border: 2px solid #6394af;
+}
+.ops-office .ribbon.urgent:before {
+  background: #942d2c;
+  border-color: #ef8c81;
+}
+.ops-office .ribbon {
+  width: 37%;
+  height: 91%;
+}
+.investigating .ops-office .ribbon {
+  width: 62%;
+}
+.ops-brief-summary {
+  display: block;
+  max-width: 210px;
+  color: var(--muted);
+  font-size: 0.77rem;
+}
+.investigation {
+  overflow-anchor: none;
+}
+.investigation .episode-voice {
+  min-height: 117px;
+}
+.investigation button {
+  scroll-margin-block: 16px 70px;
+}
+.ops-board .ops-changes button {
+  font-size: 0.9em;
+}
+.ops-board .ops-changes button small {
+  display: block;
+}
+@media (min-width: 761px) {
+  .ops-office .wallet {
+    max-width: 30%;
+  }
+}
+
+.ops-confirmed {
+  display: contents;
+}
+.investigation .ops-confirm {
+  position: sticky;
+  bottom: -24px;
+  z-index: 3;
+  background: var(--panel);
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  max-height: 58dvh;
+  overflow: auto;
+}
+.investigation .ops-confirm .modal-actions {
+  position: static;
+  padding: 8px 0;
+}
+.ops-confirm > .secondary-button {
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  margin-top: 8px;
+}
+.ops-skip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 180px;
+  font-size: 0.81rem;
+}
+.ops-skip button:last-child {
+  color: #8cecff;
+}
+@media (max-width: 760px) {
+  .investigating .ops-skip {
+    display: none;
+  }
+  .investigation .ops-confirm {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}

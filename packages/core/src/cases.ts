@@ -6,8 +6,7 @@ const task = (
   duration: number,
   cost: number,
   predecessors: (
-    | string
-    | { id: string; type?: "FS" | "SS" | "FF" | "SF"; lagDays?: number }
+    string | { id: string; type?: "FS" | "SS" | "FF" | "SF"; lagDays?: number }
   )[],
   resources: string[],
   room: string,
@@ -27,7 +26,11 @@ const change = (
   durationDelta = 0,
   costDelta = 0,
   waitDays = 0,
-  predecessors?: { id: string; type?: "FS" | "SS" | "FF" | "SF"; lagDays?: number }[],
+  predecessors?: {
+    id: string;
+    type?: "FS" | "SS" | "FF" | "SF";
+    lagDays?: number;
+  }[],
 ) => ({
   taskId,
   durationDelta,
@@ -40,10 +43,13 @@ const resource = (id: string, name = id, capacity = 1) => ({
   name,
   capacity,
 });
+const supplierWait = change("C", 5);
+export const sensorCustomer = "Nia";
+const customerApprover = `${sensorCustomer} · Customer representative (simulated)`;
 const shared = [
   "Whole working days, Monday to Friday, without holidays.",
   "Each named resource can work on one activity per day.",
-  "Fixed work-package costs accrue over productive days; waiting adds no idle wages or overhead.",
+  "Package prices are fixed. Waiting adds no wages. Daily overhead, if set, applies once per elapsed working day.",
   "Teaching probabilities are exercise parameters, not measured industry statistics.",
   "Cases approved by the project owner for the prototype; domain validation remains pending.",
 ];
@@ -62,17 +68,14 @@ export const teachingCases: ProjectCase[] = [
     assumptions: [
       ...shared,
       "Component specifications are agreed with requirements, so procurement can overlap electronics design.",
-      "The buyer is reserved for the entire component lead time.",
-      "A substitute component needs one additional day of compatibility checks.",
-      "Calibration drift discovered at the checks station forces rework before delivery documentation closes.",
+      "The buyer places the €1,600 order and spends one day checking receipt (€200). Supplier lead time reserves no staff.",
+      "The original component is agreed with the customer. Substitution needs customer approval and additional compatibility checks.",
+      `In this exercise, ${sensorCustomer} always approves the requested concessions. You must still request and record approval before committing.`,
+      "A pre-check engineering assessment can flag calibration risk before formal testing. Changed acceptance criteria require the simulated customer's approval.",
     ],
-    resources: [
-      "Analyst",
-      "Engineer",
-      "Buyer",
-      "Developer",
-      "Technician",
-    ].map((id) => resource(id)),
+    resources: ["Analyst", "Engineer", "Buyer", "Developer", "Technician"].map(
+      (id) => resource(id),
+    ),
     tasks: [
       task(
         "A",
@@ -94,10 +97,31 @@ export const teachingCases: ProjectCase[] = [
       ),
       task(
         "C",
-        "Obtain components",
-        5,
-        1800,
+        "Obtain components · place order",
+        1,
+        1600,
         ["A"],
+        ["Buyer"],
+        "Finance & Resources",
+      ),
+      {
+        ...task(
+          "C-wait",
+          "Supplier lead time",
+          3,
+          0,
+          ["C"],
+          [],
+          "Finance & Resources",
+        ),
+        supplierWait: true,
+      },
+      task(
+        "C-receive",
+        "Receive and check components",
+        1,
+        200,
+        ["C-wait"],
         ["Buyer"],
         "Finance & Resources",
       ),
@@ -124,7 +148,7 @@ export const teachingCases: ProjectCase[] = [
         "Assemble prototype",
         3,
         900,
-        ["C", "D"],
+        ["C-receive", "D"],
         ["Technician"],
         "Engineering & Innovation Lab",
       ),
@@ -168,18 +192,20 @@ export const teachingCases: ProjectCase[] = [
     events: [
       {
         id: "supplier-delay",
+        criterion: "Agreed component specification",
+        evidenceTaskId: "C-receive",
         taskId: "C",
         category: "Supply chain",
         title: "Components delayed",
         description:
-          "The supplier announces six additional working days before the components arrive. Assembly needs both components and firmware.",
+          "The supplier has lost the original delivery slot. Assembly needs both checked components and firmware.",
         options: [
           {
             id: "wait",
             title: "Accept the delay",
             description:
               "Keep the order. Components arrive six working days later; no direct extra cost.",
-            effects: { taskChanges: [change("C", 6)] },
+            effects: { taskChanges: [change("C-wait", 6)] },
           },
           {
             id: "expedite",
@@ -187,7 +213,7 @@ export const teachingCases: ProjectCase[] = [
             description:
               "Pay 600 €. Reduce the additional delay to two working days.",
             effects: {
-              taskChanges: [change("C", 2)],
+              taskChanges: [change("C-wait", 2)],
               immediateCostCents: 60000,
             },
           },
@@ -195,9 +221,14 @@ export const teachingCases: ProjectCase[] = [
             id: "substitute",
             title: "Use a substitute component",
             description:
-              "Pay 250 €, keep the component schedule and add one day of compatibility checks. A 20% chance of failed checks adds two rework days and 400 €.",
+              "Request customer approval to replace the agreed component. Pay 250 € and add one compatibility day. A failed fit check (20%) requires two rework days and 400 € before formal testing.",
             effects: {
               taskChanges: [change("G", 1)],
+              acceptanceChange: {
+                approver: customerApprover,
+                description:
+                  "Alternate component approved in place of the specified part. Compatibility checks and all performance requirements remain mandatory.",
+              },
               immediateCostCents: 25000,
             },
             risk: {
@@ -206,7 +237,20 @@ export const teachingCases: ProjectCase[] = [
               description:
                 "The substitute component failed compatibility checks. Two rework days and 400 € are required before delivery.",
               effects: {
-                taskChanges: [change("G", 2, 400)],
+                addTasks: [
+                  task(
+                    "C-fit",
+                    "Correct substitute fit",
+                    2,
+                    400,
+                    ["F", "E"],
+                    ["Engineer", "Technician"],
+                    "Engineering & Innovation Lab",
+                  ),
+                ],
+                taskChanges: [
+                  { ...change("G"), predecessors: ["F", "E", "C-fit"] },
+                ],
                 note: "Compatibility rework is mandatory; delivery requires a successful check.",
               },
             },
@@ -215,11 +259,12 @@ export const teachingCases: ProjectCase[] = [
       },
       {
         id: "calibration-drift",
+        criterion: "Original sensor accuracy",
         taskId: "G",
         category: "Quality",
-        title: "Calibration drift detected",
+        title: "Pre-check flags calibration drift",
         description:
-          "The first calibration pass shows sensor drift in humid conditions. The checks station must resolve it before documentation and acceptance can close.",
+          "An engineering pre-check of the assembled unit indicates drift in humid conditions. Before formal calibration checks begin, agree corrective work or request a customer-approved tolerance concession.",
         options: [
           {
             id: "rework",
@@ -234,9 +279,9 @@ export const teachingCases: ProjectCase[] = [
             id: "accredited-lab",
             title: "Send the unit to an accredited lab",
             description:
-              "Pay 900 €. The external lab finishes one day sooner than the in-house rework.",
+              "Pay 900 €. The lab adds one working day to the planned checks, one day less than in-house rework.",
             effects: {
-              taskChanges: [change("G", -1)],
+              taskChanges: [change("G", 1)],
               immediateCostCents: 90000,
             },
           },
@@ -244,26 +289,25 @@ export const teachingCases: ProjectCase[] = [
             id: "accept-tolerance",
             title: "Accept the wider tolerance",
             description:
-              "Ship within the relaxed tolerance at no extra cost. A 30% chance that field feedback forces a recall adds a day, 300 € and one escaped defect.",
+              "Request the customer's approval to accept wider tolerance. In this exercise the customer grants a concession; testing and acceptance duration and cost stay unchanged. After delivery, field drift carries a 30% warranty recall exposure. It does not extend acceptance.",
             effects: {
-              taskChanges: [change("J", -1, -200)],
-            },
-            risk: {
-              probability: 0.3,
-              atTaskId: "J",
-              description:
-                "Field feedback reported the drift to customers. A recall notice and one rework day were required after acceptance.",
-              effects: {
-                taskChanges: [change("J", 1, 300)],
-                escapedDefects: 1,
-                note: "The escaped defect stays on the record even though the recall was handled.",
+              acceptanceChange: {
+                approver: customerApprover,
+                description:
+                  "Wider sensor tolerance accepted; original accuracy requirement is not met. No testing or acceptance work is removed.",
               },
+            },
+            exposure: {
+              probability: 0.3,
+              description:
+                "Field drift may prompt a warranty recall after delivery. Allow one service day and €300 outside the project if it occurs.",
             },
           },
         ],
       },
       {
         id: "client-handover",
+        criterion: "Full prototype and handover coverage",
         taskId: "I",
         category: "Client",
         title: "Client requests an earlier handover",
@@ -285,21 +329,28 @@ export const teachingCases: ProjectCase[] = [
             title: "Hold the agreed date",
             description:
               "Keep the schedule and explain the slip to the client. No cost, no schedule change.",
-            effects: { note: "The client accepted the original handover date." },
+            effects: {
+              note: "The client accepted the original handover date.",
+            },
           },
           {
             id: "partial-delivery",
             title: "Deliver a partial prototype",
             description:
-              "Shorten the handover preparation by one day and save 200 €. A 25% chance that the missing checks hide a defect adds a day, 400 € and one escaped defect.",
+              "Request customer approval for reduced handover coverage. In this exercise it is granted: shorten handover preparation by one day and save 200 €. A 25% chance that the missing checks hide a defect adds a day, 400 € and one escaped defect.",
             effects: {
               taskChanges: [change("I", -1, -200)],
+              acceptanceChange: {
+                approver: customerApprover,
+                description:
+                  "Partial prototype with reduced handover coverage accepted. Full original delivery scope has not been achieved.",
+              },
             },
             risk: {
               probability: 0.25,
               atTaskId: "J",
               description:
-                "The skipped acceptance checks missed a defect that escaped to the customer. One recovery day and 400 € were required.",
+                "Reduced handover coverage let a defect reach the customer. One recovery day and 400 € were required.",
               effects: {
                 taskChanges: [change("J", 1, 400)],
                 escapedDefects: 1,
@@ -325,8 +376,8 @@ export const teachingCases: ProjectCase[] = [
       "Temporary cover is productive immediately.",
       "The developer-absence event introduces one exercise defect. Full verification finds it; shortened verification has a 50% chance of missing it.",
       "An escaped defect requires recovery and remains recorded after correction.",
-      "A one-working-day soak gap separates verification from cutover.",
-      "Training can begin once the rollback plan does; the steerco sign-off waits for cutover and training.",
+      "Cutover requires completed verification and a one-working-day gap after the security review.",
+      "Training can begin one working day after rollback planning starts; the steerco sign-off waits for cutover and training.",
     ],
     resources: [
       "Analyst",
@@ -457,11 +508,13 @@ export const teachingCases: ProjectCase[] = [
     events: [
       {
         id: "developer-absence",
+        criterion: "Mapping defect corrected",
+        evidenceTaskId: "I",
         taskId: "D",
         category: "Resources",
         title: "Developer unavailable",
         description:
-          "The migration developer is unavailable for two working days. A mapping defect will also need verification before cutover.",
+          "The migration developer is unavailable for two working days. This exercise always includes one mapping defect. Full verification catches it. With shortened verification only the chance of missing it is sampled.",
         options: [
           {
             id: "wait",
@@ -472,6 +525,7 @@ export const teachingCases: ProjectCase[] = [
           },
           {
             id: "cover",
+            reserveEarly: true,
             title: "Hire temporary cover",
             description:
               "Pay 700 € to preserve the schedule and keep full verification.",
@@ -481,7 +535,7 @@ export const teachingCases: ProjectCase[] = [
             id: "shorten",
             title: "Shorten verification after waiting",
             description:
-              "Wait two days, then reduce verification to two days and 400 €. A missed defect adds three recovery days, 900 € and one escaped defect.",
+              "Wait two days, then reduce verification to two days and 400 €. There is a 50% chance of missing the exercise defect, adding three recovery days, 900 € and one escaped defect.",
             effects: {
               taskChanges: [change("D", 0, 0, 2), change("I", -2, -400)],
             },
@@ -504,7 +558,7 @@ export const teachingCases: ProjectCase[] = [
         category: "Client",
         title: "Training venue double-booked",
         description:
-          "The booked training room is unavailable for three working days. Communications can still start, but the classroom sessions must move.",
+          "The booked training room is unavailable for three working days. Communications and training share one activity, so waiting delays both.",
         options: [
           {
             id: "wait-venue",
@@ -516,15 +570,14 @@ export const teachingCases: ProjectCase[] = [
           {
             id: "book-alternative",
             title: "Book an alternative venue",
-            description:
-              "Pay 500 € for a nearby room and keep the schedule.",
+            description: "Pay 500 € for a nearby room and keep the schedule.",
             effects: { immediateCostCents: 50000 },
           },
           {
             id: "self-paced",
             title: "Switch to self-paced material",
             description:
-              "Shorten training to one day and save 200 €. A 20% chance that untrained staff cause cutover errors adds a day, 200 € and one escaped defect.",
+              "Shorten training to one day and save 200 €. A 20% chance of errors at cutover adds one recovery day and 200 € to sign-off, plus one escaped defect.",
             effects: {
               taskChanges: [change("K", -1, -200)],
             },
@@ -545,9 +598,9 @@ export const teachingCases: ProjectCase[] = [
         id: "load-test-bottleneck",
         taskId: "G",
         category: "Performance",
-        title: "Load test reveals a bottleneck",
+        title: "Benchmark flags a throughput risk",
         description:
-          "Load tests show the migration scripts run at half the required throughput. Integration cannot start on the current scripts.",
+          "A benchmark shows half the throughput required for cutover. A batch can commit just before a timeout, then be written twice when retried without a duplicate check. Choose mitigation or explicitly accept that cutover risk.",
         options: [
           {
             id: "optimize",
@@ -572,13 +625,15 @@ export const teachingCases: ProjectCase[] = [
             id: "accept-risk",
             title: "Accept the throughput risk",
             description:
-              "Proceed with the current scripts. A 35% chance that the bottleneck corrupts migrated records adds two days, 800 € and one escaped defect at cutover.",
-            effects: { note: "Throughput risk accepted for the cutover window." },
+              "Proceed with the current scripts. A 35% chance of timeouts and duplicate records from batch retries adds two days, 800 € and one escaped defect at cutover.",
+            effects: {
+              note: "Throughput risk accepted for the cutover window.",
+            },
             risk: {
               probability: 0.35,
               atTaskId: "J",
               description:
-                "The throughput bottleneck corrupted tail records during cutover. Two recovery days, 800 € and one escaped defect were recorded.",
+                "Timed-out migration batches were retried, duplicating records at cutover. Two recovery days, 800 € and one escaped defect were recorded.",
               effects: {
                 taskChanges: [change("J", 2, 800)],
                 escapedDefects: 1,
@@ -593,7 +648,7 @@ export const teachingCases: ProjectCase[] = [
         category: "Security",
         title: "Credentials exposed in mappings",
         description:
-          "The security review found legacy credentials embedded in the mapping configuration. They must be removed before verification finishes.",
+          "A configuration scan before the formal security review found legacy credentials embedded in the mappings. Decide how to remediate before cutover.",
         options: [
           {
             id: "remediate",
@@ -602,16 +657,6 @@ export const teachingCases: ProjectCase[] = [
               "Add one working day and 300 € to strip and re-test the configuration.",
             effects: {
               taskChanges: [change("F", 1, 300)],
-            },
-          },
-          {
-            id: "rotate-now",
-            title: "Rotate credentials immediately",
-            description:
-              "Pay 800 € for the rotation service and still add one review day for re-verification.",
-            effects: {
-              taskChanges: [change("F", 1)],
-              immediateCostCents: 80000,
             },
           },
           {
@@ -650,10 +695,10 @@ export const teachingCases: ProjectCase[] = [
     assumptions: [
       ...shared,
       "Rewiring follows room preparation; installation requires both rewiring and equipment.",
-      "The old bench is decommissioned in parallel with installation and shares the technician.",
+      "Decommissioning and installation share one technician and cannot run together.",
       "Safety inspection cannot be skipped and the certification inspector has limited availability.",
       "Laboratory staff training cannot start before the training room booking window opens.",
-      "Ventilation remedial work uses the external electrician so the technician stays on installation.",
+      "A booster fan uses the electrician. In-place remediation extends the engineer’s airflow checks.",
     ],
     resources: [
       "Engineer",
@@ -664,7 +709,15 @@ export const teachingCases: ProjectCase[] = [
       "Analyst",
     ].map((id) => resource(id)),
     tasks: [
-      task("A", "Survey the room", 2, 600, [], ["Engineer"], "Project Control Center"),
+      task(
+        "A",
+        "Survey the room",
+        2,
+        600,
+        [],
+        ["Engineer"],
+        "Project Control Center",
+      ),
       task(
         "B",
         "Approve installation layout",
@@ -778,11 +831,12 @@ export const teachingCases: ProjectCase[] = [
     events: [
       {
         id: "layout-dispute",
+        criterion: "Safety clearance approved",
         taskId: "B",
         category: "Site conditions",
         title: "Layout disputed by the safety officer",
         description:
-          "The safety officer argues the workstation sits too close to the fume extraction. Layout approval is blocked until the placement is resolved.",
+          "The safety officer has flagged the extraction clearance. Before layout approval can start, commit to a revised placement or obtain a specialist compliance ruling. Procurement and room preparation must wait for layout approval.",
         options: [
           {
             id: "revise",
@@ -795,27 +849,12 @@ export const teachingCases: ProjectCase[] = [
           },
           {
             id: "escalate",
-            title: "Escalate for a waiver",
+            title: "Obtain specialist safety approval",
             description:
-              "Pay 600 € for an expedited safety review that grants a waiver without changing the layout.",
-            effects: { immediateCostCents: 60000 },
-          },
-          {
-            id: "proceed-risk",
-            title: "Proceed and defend at inspection",
-            description:
-              "Keep the layout. A 30% chance that the inspector rejects the placement adds one day and 400 € at the safety inspection.",
+              "Pay 600 € for an expedited specialist review. In this exercise the reviewer confirms that the existing placement meets the clearance requirement. Standard layout approval and the final safety inspection are still required.",
             effects: {
-              note: "Layout dispute deferred to the safety inspection.",
-            },
-            risk: {
-              probability: 0.3,
-              atTaskId: "G",
-              description:
-                "The inspector rejected the disputed layout at the safety inspection. One remediation day and 400 € were required.",
-              effects: {
-                taskChanges: [change("G", 1, 400)],
-              },
+              immediateCostCents: 60000,
+              note: "The safety specialist confirmed placement compliance. The standard layout approval and final safety inspection remain mandatory.",
             },
           },
         ],
@@ -825,15 +864,13 @@ export const teachingCases: ProjectCase[] = [
         taskId: "C",
         category: "Supply chain",
         title: "Workstation delivery delayed",
-        description:
-          "The equipment supplier needs three extra weeks for the configured workstation. Installation cannot start without it.",
+        description: `The equipment supplier needs ${supplierWait.durationDelta} additional working days for the configured workstation. Installation cannot start without it.`,
         options: [
           {
             id: "wait-supplier",
             title: "Wait for the supplier",
-            description:
-              "Accept five additional working days on the procurement activity.",
-            effects: { taskChanges: [change("C", 5)] },
+            description: `Extend procurement by ${supplierWait.durationDelta} working days at no extra cost.`,
+            effects: { taskChanges: [supplierWait] },
           },
           {
             id: "expedite-order",
@@ -855,7 +892,7 @@ export const teachingCases: ProjectCase[] = [
               probability: 0.25,
               atTaskId: "F",
               description:
-                "The equivalent model required recalibration. Two extra days and 500 € were spent before the airflow tests.",
+                "The equivalent model requires two more calibration days and 500 € before safety inspection.",
               effects: {
                 taskChanges: [change("F", 2, 500)],
               },
@@ -888,9 +925,7 @@ export const teachingCases: ProjectCase[] = [
                   "Engineering & Innovation Lab",
                 ),
               ],
-              taskChanges: [
-                { ...change("E"), predecessors: ["C", "R"] },
-              ],
+              taskChanges: [{ ...change("E"), predecessors: ["C", "R"] }],
             },
           },
           {
@@ -910,9 +945,7 @@ export const teachingCases: ProjectCase[] = [
                   "Engineering & Innovation Lab",
                 ),
               ],
-              taskChanges: [
-                { ...change("E"), predecessors: ["C", "R"] },
-              ],
+              taskChanges: [{ ...change("E"), predecessors: ["C", "R"] }],
             },
           },
           {
@@ -932,20 +965,19 @@ export const teachingCases: ProjectCase[] = [
                   "Engineering & Innovation Lab",
                 ),
               ],
-              taskChanges: [
-                { ...change("E"), predecessors: ["C", "R"] },
-              ],
+              taskChanges: [{ ...change("E"), predecessors: ["C", "R"] }],
             },
           },
         ],
       },
       {
         id: "airflow-nonconformance",
+        criterion: "Airflow verified to specification",
         taskId: "I",
         category: "Quality",
-        title: "Airflow below specification",
+        title: "Commissioning estimate flags low airflow",
         description:
-          "The airflow and noise tests measure extraction 15% below the specified rate. The ventilation must be corrected before staff training.",
+          "A ventilation commissioning estimate before formal airflow and noise testing indicates extraction 15% below the specified rate. Correction and verification are mandatory before staff training.",
         options: [
           {
             id: "remediate",
@@ -960,7 +992,7 @@ export const teachingCases: ProjectCase[] = [
             id: "booster-fan",
             title: "Install a booster fan",
             description:
-              "The external electrician adds a two-day booster-fan task at 700 € and the tests need one retest day. Sign-off now also waits for the fan.",
+              "The external electrician adds a two-day booster-fan task at 700 €. Airflow tests wait for the installed fan and need one additional verification day. Sign-off also waits for the fan.",
             effects: {
               addTasks: [
                 task(
@@ -974,31 +1006,12 @@ export const teachingCases: ProjectCase[] = [
                 ),
               ],
               taskChanges: [
-                change("I", 1),
+                { ...change("I", 1), predecessors: ["E", "H", "V"] },
                 {
                   ...change("M"),
                   predecessors: ["G", "J", "K", "V"],
                 },
               ],
-            },
-          },
-          {
-            id: "monitor-risk",
-            title: "Accept with monitoring",
-            description:
-              "Proceed at the measured rate with quarterly monitoring. A 35% chance that the deviation fails acceptance adds one day, 300 € and one escaped defect.",
-            effects: {
-              note: "Airflow deviation accepted with a monitoring plan.",
-            },
-            risk: {
-              probability: 0.35,
-              atTaskId: "M",
-              description:
-                "The airflow deviation failed site acceptance. One remediation day, 300 € and one escaped defect were recorded.",
-              effects: {
-                taskChanges: [change("M", 1, 300)],
-                escapedDefects: 1,
-              },
             },
           },
         ],
@@ -1009,7 +1022,7 @@ export const teachingCases: ProjectCase[] = [
         category: "Resources",
         title: "Certification inspector unavailable",
         description:
-          "The certification inspector is committed to another site for three weeks. The safety inspection cannot be skipped or substituted silently.",
+          "The certification inspector is committed to another site for 15 working days. The safety inspection cannot be skipped or substituted silently.",
         options: [
           {
             id: "wait-inspector",
@@ -1017,16 +1030,6 @@ export const teachingCases: ProjectCase[] = [
             description:
               "Delay the inspection by fifteen working days until the inspector returns.",
             effects: { taskChanges: [change("G", 0, 0, 15)] },
-          },
-          {
-            id: "priority-booking",
-            title: "Buy a priority slot",
-            description:
-              "Pay 1 000 € to move the inspector's booking forward to five working days.",
-            effects: {
-              taskChanges: [change("G", 0, 0, 5)],
-              immediateCostCents: 100000,
-            },
           },
           {
             id: "deputy-inspector",

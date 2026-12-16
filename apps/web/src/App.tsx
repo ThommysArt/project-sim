@@ -1,3 +1,4 @@
+import { stationZone } from "../../../packages/world/src/office";
 import { stationRoom } from "../../../packages/world/src/stations";
 import {
   useCallback,
@@ -61,6 +62,17 @@ import {
   type WorldSettings,
 } from "./worldSettings";
 import { Calendar } from "./Calendar";
+import { type PlanAction, planChange } from "@aspen/core";
+import { Investigation, StationEvidence, ChangeList } from "./Operations";
+import { stationChanges, type StationChange } from "@aspen/core";
+import {
+  Approval,
+  SupplierComparison,
+  SupplierOutcome,
+  supplierCase,
+  type Contact,
+} from "./Supplier";
+import { DecisionEffects } from "./DecisionEffects";
 import { Activities, Resources, Budget, Risks, Reports } from "./Panels";
 import { ImportProject } from "./ImportProject";
 import { Modal, projectArt, Loading, today, download, formatDate } from "./ui";
@@ -99,6 +111,7 @@ export function App({
     start,
     advance,
     decide,
+    plan: savePlan,
     replay,
     saveCase,
   } = workspace;
@@ -120,6 +133,9 @@ export function App({
     [startDate, setStartDate] = useState(today),
     [seed, setSeed] = useState("42"),
     [showDecision, setShowDecision] = useState(true),
+    [contact, setContact] = useState<Contact>("lobby"),
+    [reviewSupply, setReviewSupply] = useState(false),
+    [approved, setApproved] = useState(false),
     [selectedOption, setSelectedOption] = useState("");
   const [controller, setController] = useState(loadControllerSettings);
   const [overnight, setOvernight] = useState(false);
@@ -146,26 +162,94 @@ export function App({
   const activeEvent = run?.project.events.find(
     (e) => e.id === run.pendingEventId,
   );
+  const concession = activeEvent?.options.find((o) => o.id === selectedOption)
+    ?.effects.acceptanceChange;
+  const operations = run?.project.origin === "teaching";
+  const episode = !!run && supplierCase(run);
+  const supplierPending = episode && activeEvent?.id === "supplier-delay";
+  const supplied = episode && !!run.decisions["supplier-delay"];
+  const choose = (id: string) => {
+    if (selectedOption !== id) {
+      setApproved(false);
+      if (contact === "client") setContact("lobby");
+    }
+    setSelectedOption(id);
+  };
+  const [changes, setChanges] = useState<StationChange[]>([]);
+  const [flash, setFlash] = useState(false);
+  const [consult, setConsult] = useState(false);
+  const [updates, setUpdates] = useState(false);
+  useEffect(() => {
+    setChanges([]);
+    setFlash(false);
+    setUpdates(false);
+  }, [activeId]);
+  useEffect(() => {
+    if (!flash || overnight) return;
+    const timer = setTimeout(() => setFlash(false), 3200);
+    return () => clearTimeout(timer);
+  }, [flash, overnight, changes]);
+  const meet = (id: Contact) => {
+    setContact(id);
+    setConsult(true);
+    setShowDecision(true);
+    setReviewSupply(false);
+    setTask(null);
+    setUpdates(false);
+  };
+  const selectTask = (t: Task) => {
+    setTask(t);
+    setShowDecision(false);
+    setReviewSupply(false);
+    setUpdates(false);
+    setOfficePanel(null);
+  };
+  const review = () => {
+    setShowDecision(false);
+    setReviewSupply(true);
+    setUpdates(false);
+    setTask(null);
+  };
+  const openEvent = () => {
+    setReviewSupply(false);
+    setTask(null);
+    setUpdates(false);
+    setShowDecision(true);
+  };
   const playing = view === "play" && !!run;
   const overlay = overnight
     ? "overnight"
     : settings
       ? "settings"
-      : playing && activeEvent && showDecision
-        ? "event"
-        : playing && task
-          ? "station"
-          : inspect
-            ? "inspect"
-            : setup
-              ? "setup"
-              : playing && map && tab === "ship"
-                ? "map"
-                : playing && pause
-                  ? "pause"
-                  : playing && tab === "ship" && officePanel
-                    ? "office"
-                    : null;
+      : playing && updates
+        ? "changes"
+        : playing && supplied && reviewSupply
+          ? "supply"
+          : playing && activeEvent && showDecision
+            ? "event"
+            : playing && task
+              ? "station"
+              : inspect
+                ? "inspect"
+                : setup
+                  ? "setup"
+                  : playing && map && tab === "ship"
+                    ? "map"
+                    : playing && pause
+                      ? "pause"
+                      : playing && tab === "ship" && officePanel
+                        ? "office"
+                        : null;
+  const investigating =
+    operations &&
+    !!overlay &&
+    ["changes", "supply", "event", "station"].includes(overlay);
+  const dismiss = () => {
+    setUpdates(false);
+    setReviewSupply(false);
+    setTask(null);
+    setShowDecision(false);
+  };
   const roaming = playing && tab === "ship" && !overlay;
   const openShipMap = () => {
     setPause(false);
@@ -182,6 +266,12 @@ export function App({
     switch (overlay) {
       case "settings":
         closeSettings();
+        break;
+      case "changes":
+        setUpdates(false);
+        break;
+      case "supply":
+        setReviewSupply(false);
         break;
       case "event":
         setShowDecision(false);
@@ -258,9 +348,13 @@ export function App({
       setView("play");
   }, [records === undefined]);
   useEffect(() => {
+    setConsult(false);
+    setContact("lobby");
+    setReviewSupply(false);
+    setApproved(false);
     setSelectedOption("");
     setShowDecision(true);
-  }, [run?.pendingEventId]);
+  }, [activeId, run?.pendingEventId]);
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
@@ -309,6 +403,14 @@ export function App({
         expectedVersion: run.version,
         targetDay,
       });
+      if (operations) {
+        const diff = stationChanges(run, next);
+        setChanges(diff);
+        setFlash(
+          diff.length > 0 &&
+            !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        );
+      }
       if (
         targetDay === run.day + 1 &&
         next.day > run.day &&
@@ -342,19 +444,46 @@ export function App({
     });
     setView("import");
   };
+  const onPlan = (action: PlanAction) => {
+    if (!record || !run || busy) return;
+    void act(async () => {
+      await savePlan({ id: record._id, expectedVersion: run.version, action });
+      setTask(null);
+    });
+  };
   const panel = (): ReactNode => {
     if (!run) return null;
     switch (tab) {
       case "calendar":
-        return <Calendar run={run} busy={busy} onAdvance={advanceTo} />;
+        return (
+          <Calendar
+            changeSummary={
+              changes.filter((c) => c.label === "Risk realized").length
+                ? "Risk realized · " + changes[0].reason
+                : changes.filter((c) => c.label === "Work complete").length +
+                  " completed · " +
+                  changes.filter((c) => c.label === "Blocked").length +
+                  " blockers changed"
+            }
+            onChanges={
+              operations && changes.length ? () => setUpdates(true) : undefined
+            }
+            onBriefing={
+              supplied && !activeEvent ? () => setReviewSupply(true) : undefined
+            }
+            run={run}
+            busy={busy}
+            onAdvance={advanceTo}
+          />
+        );
       case "activities":
-        return <Activities run={run} onTask={setTask} />;
+        return <Activities run={run} onTask={selectTask} />;
       case "resources":
         return <Resources run={run} />;
       case "budget":
         return <Budget run={run} />;
       case "risks":
-        return <Risks run={run} />;
+        return <Risks run={run} onPlan={onPlan} busy={busy} />;
       case "reports":
         return (
           <Reports
@@ -371,11 +500,16 @@ export function App({
     <div
       ref={app}
       data-input-mode={hints.mode}
-      className={`app ${view === "play" && tab === "ship" ? "in-ship" : ""}`}
+      className={`app ${investigating ? "investigating" : ""} ${flash ? "ops-flash" : ""} ${view === "play" && tab === "ship" ? "in-ship" : ""}`}
     >
       <div
         className="game-content"
-        inert={!!overlay && overlay !== "map" && overlay !== "office"}
+        inert={
+          !investigating &&
+          !!overlay &&
+          overlay !== "map" &&
+          overlay !== "office"
+        }
       >
         {view === "play" && run ? (
           <>
@@ -383,7 +517,7 @@ export function App({
               className={
                 overnight
                   ? "world-layer overnight"
-                  : tab === "ship"
+                  : tab === "ship" || investigating
                     ? "world-layer"
                     : "world-layer hidden"
               }
@@ -392,64 +526,106 @@ export function App({
                 key={activeId}
                 run={run}
                 saveKey={activeRunKey + ".office.1." + activeId}
+                inspection={
+                  !investigating
+                    ? undefined
+                    : task
+                      ? stationZone(stationRoom(run, task))
+                      : overlay === "event" && supplierPending
+                        ? contact
+                        : overlay === "event" && activeEvent
+                          ? stationZone(
+                              stationRoom(
+                                run,
+                                run.project.tasks.find(
+                                  (t) => t.id === activeEvent.taskId,
+                                )!,
+                              ),
+                            )
+                          : overlay === "supply" && !run.activities["C-fit"]
+                            ? "legal"
+                            : "it"
+                }
+                changes={changes}
+                highlighted={flash && !overnight}
+                approval={!!concession && !approved}
+                onDecision={openEvent}
+                onReview={review}
                 panel={overlay === "office" ? officePanel : null}
                 onPanel={setOfficePanel}
                 onPause={() => setPause(true)}
                 onHome={() => setView("library")}
                 onSettings={() => setSettings(true)}
-                onTask={setTask}
+                onTask={selectTask}
                 onActivities={() => setTab("activities")}
+                onResources={() => setTab("resources")}
                 onBudget={() => setTab("budget")}
                 onCalendar={() => setTab("calendar")}
                 world={world}
                 map={overlay === "map"}
                 onMapChange={setMap}
                 paused={!roaming && overlay !== "office"}
-                minorIssues={worldSettings.minorIssues}
+                selectedResponse={selectedOption}
+                onSupplier={(role) => {
+                  setOfficePanel(null);
+                  if (supplierPending) meet(role);
+                  else if (activeEvent) openEvent();
+                  else review();
+                }}
+                minorIssues={
+                  episode && !run.decisions["calibration-drift"]
+                    ? 0
+                    : worldSettings.minorIssues
+                }
                 moveSpeed={worldSettings.speed}
               />
             </div>
             {tab !== "ship" && (
-              <>
-                <header className="app-header">
-                  <button className="brand" onClick={() => setView("library")}>
-                    <img className="brand-mark" src="/icon.svg" alt="" />
-                    <strong>ASPEn</strong>
-                  </button>
-                  <div className="header-section">
-                    {tabs.find((t) => t.id === tab)?.label}
-                  </div>
-                  <span className="header-project">{run.project.title}</span>
-                  <div className="header-controls">
-                    {hints.mode === "controller" && <MenuHints />}
-                    <span
-                      className={`connection-badge ${connected ? "online" : ""}`}
-                    >
-                      {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
-                      <span>
-                        {connected
-                          ? mode === "local"
-                            ? "Local workspace"
-                            : "Hosted workspace"
-                          : "Connecting"}
-                      </span>
-                    </span>
+              <div style={{ display: "contents" }} inert={investigating}>
+                <>
+                  <header className="app-header">
                     <button
-                      className="icon-button"
-                      onClick={() => setSettings(true)}
-                      aria-label="Settings"
+                      className="brand"
+                      onClick={() => setView("library")}
                     >
-                      <Settings size={20} />
+                      <img className="brand-mark" src="/icon.svg" alt="" />
+                      <strong>ASPEn</strong>
                     </button>
-                  </div>
-                </header>
-                <main className="panel-main">{panel()}</main>
-              </>
+                    <div className="header-section">
+                      {tabs.find((t) => t.id === tab)?.label}
+                    </div>
+                    <span className="header-project">{run.project.title}</span>
+                    <div className="header-controls">
+                      {hints.mode === "controller" && <MenuHints />}
+                      <span
+                        className={`connection-badge ${connected ? "online" : ""}`}
+                      >
+                        {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
+                        <span>
+                          {connected
+                            ? mode === "local"
+                              ? "Local workspace"
+                              : "Hosted workspace"
+                            : "Connecting"}
+                        </span>
+                      </span>
+                      <button
+                        className="icon-button"
+                        onClick={() => setSettings(true)}
+                        aria-label="Settings"
+                      >
+                        <Settings size={20} />
+                      </button>
+                    </div>
+                  </header>
+                  <main className="panel-main">{panel()}</main>
+                </>
+              </div>
             )}
             <nav
               className="bottom-nav"
               aria-label="Project views"
-              inert={!!overlay}
+              inert={!!overlay && !investigating}
             >
               <button
                 type="button"
@@ -465,6 +641,7 @@ export function App({
                   className={tab === id ? "active" : ""}
                   aria-current={tab === id ? "page" : undefined}
                   onClick={() => {
+                    if (investigating) dismiss();
                     setTab(id);
                     if (id === "ship") world.current?.overview();
                   }}
@@ -483,7 +660,15 @@ export function App({
                 <kbd>{hints.nextTab}</kbd>
               </button>
             </nav>
-            {activeEvent && !overlay && (
+            {supplied && !activeEvent && !overlay && tab === "ship" && (
+              <button
+                className="pending-event-button supply-review"
+                onClick={() => setReviewSupply(true)}
+              >
+                Supplier briefing · D{run.day}
+              </button>
+            )}
+            {activeEvent && !overlay && (!operations || tab !== "ship") && (
               <button
                 className="pending-event-button"
                 data-controller-start=""
@@ -807,13 +992,36 @@ export function App({
           </div>
         </Modal>
       )}
+      {overlay === "changes" && run && (
+        <Investigation
+          enabled
+          title="Latest changes"
+          onClose={() => setUpdates(false)}
+        >
+          <ChangeList run={run} changes={changes} onTask={selectTask} />
+        </Investigation>
+      )}
       {overlay === "station" && task && run && (
-        <Modal title="Project station" onClose={() => setTask(null)}>
+        <Investigation
+          enabled={operations}
+          title="Project station"
+          onClose={() => setTask(null)}
+        >
           <p className="eyebrow">
             <MapPin size={13} />
             {stationRoom(run, task)}
           </p>
           <h3 className="case-detail-title">{task.name}</h3>
+          {operations && (
+            <>
+              <StationEvidence run={run} task={task} />
+              {supplied && task.id.startsWith("C") && (
+                <button className="text-button" onClick={review}>
+                  Review supplier execution
+                </button>
+              )}
+            </>
+          )}
           <div className="task-inspect-stats">
             <span>
               Progress
@@ -840,20 +1048,35 @@ export function App({
                 .join(", ") || "None"}
             </dd>
             <dt>Resources</dt>
-            <dd>{task.resources.join(", ") || "Unassigned"}</dd>
-            <dt>Status</dt>
             <dd>
-              {dependenciesMet(run, task)
-                ? run.activities[task.id]?.status === "waiting"
-                  ? "Waiting for calendar advancement and available resources"
-                  : run.activities[task.id]?.status
-                : "Blocked until all predecessors are complete"}
+              {task.supplierWait
+                ? "Supplier lead time · no staff reserved"
+                : task.resources.join(", ") || "Unassigned"}
             </dd>
+            {!operations && (
+              <>
+                <dt>Status</dt>
+                <dd>
+                  {dependenciesMet(run, task)
+                    ? run.activities[task.id]?.status === "waiting"
+                      ? "Waiting for calendar advancement and available resources"
+                      : run.activities[task.id]?.status
+                    : "Blocked until all predecessors are complete"}
+                </dd>
+              </>
+            )}
           </dl>
-          <p className="muted">
-            This activity progresses automatically when you advance the calendar
-            and its dependencies and resources allow it.
-          </p>
+          {!operations && (
+            <p className="muted">
+              This activity progresses automatically when you advance the
+              calendar and its dependencies and resources allow it.
+            </p>
+          )}
+          {run.status === "running" &&
+            run.activities[task.id].status === "waiting" &&
+            !task.supplierWait && (
+              <Planning run={run} task={task} busy={busy} onPlan={onPlan} />
+            )}
           <div className="station-actions">
             {run.status !== "completed" &&
               !run.pendingEventId &&
@@ -884,69 +1107,163 @@ export function App({
                 : "Open project calendar"}
             </button>
           </div>
-        </Modal>
+        </Investigation>
+      )}
+      {overlay === "supply" && run && (
+        <Investigation
+          enabled={operations}
+          title="Supplier briefing"
+          wide
+          onClose={() => setReviewSupply(false)}
+        >
+          <SupplierOutcome run={run} />
+          <ChangeList run={run} changes={changes} onTask={selectTask} />
+          <div className="modal-actions">
+            <button
+              className="secondary-button"
+              onClick={() => {
+                setReviewSupply(false);
+                setTab("ship");
+              }}
+            >
+              Office
+            </button>
+            <button
+              className="primary-button"
+              onClick={() => {
+                setReviewSupply(false);
+                setTab("calendar");
+              }}
+            >
+              Open calendar
+            </button>
+          </div>
+        </Investigation>
       )}
       {overlay === "event" && activeEvent && (
-        <Modal
+        <Investigation
+          enabled={operations}
           title="Project event"
           wide
           onClose={() => setShowDecision(false)}
         >
-          <div className="event-heading major-event">
-            <div className="event-icon">
-              <AlertTriangle size={28} />
-            </div>
-            <div>
-              <p className="eyebrow">
-                {activeEvent.category} · Day {run!.day}
-              </p>
-              <h3>{activeEvent.title}</h3>
-            </div>
-          </div>
-          <p className="event-description">{activeEvent.description}</p>
-          <p className="eyebrow">CHOOSE YOUR RESPONSE</p>
-          <div className="decision-options">
-            {activeEvent.options.map((option, index) => (
-              <button
-                key={option.id}
-                data-controller-start={index === 0 ? "" : undefined}
-                className={selectedOption === option.id ? "selected" : ""}
-                onClick={() => setSelectedOption(option.id)}
-              >
-                <span className="option-radio">
-                  {selectedOption === option.id && <Check size={13} />}
-                </span>
-                <div>
-                  <strong>{option.title}</strong>
-                  <p>{option.description}</p>
+          {supplierPending ? (
+            <SupplierComparison
+              run={run!}
+              selected={selectedOption}
+              onSelect={choose}
+              contact={contact}
+              onContact={setContact}
+              consulting={consult}
+              onCompare={() => setConsult(false)}
+              onMeet={meet}
+            />
+          ) : (
+            <>
+              {supplied && activeEvent.id === "calibration-drift" && (
+                <>
+                  <SupplierOutcome run={run!} compact />
+                  <button className="text-button" onClick={review}>
+                    Review supplier execution
+                  </button>
+                </>
+              )}
+              <div className="event-heading major-event">
+                <div className="event-icon">
+                  <AlertTriangle size={28} />
                 </div>
+                <div>
+                  <p className="eyebrow">
+                    {activeEvent.category} · Day {run!.day}
+                  </p>
+                  <h3>{activeEvent.title}</h3>
+                </div>
+              </div>
+              <p className="event-description">{activeEvent.description}</p>
+              <p className="eyebrow">CHOOSE YOUR RESPONSE</p>
+              <div className="decision-options">
+                {activeEvent.options.map((option, index) => (
+                  <button
+                    key={option.id}
+                    data-controller-start={index === 0 ? "" : undefined}
+                    className={selectedOption === option.id ? "selected" : ""}
+                    aria-pressed={selectedOption === option.id}
+                    onClick={() => choose(option.id)}
+                  >
+                    <span className="option-radio">
+                      {selectedOption === option.id && <Check size={13} />}
+                    </span>
+                    <div>
+                      <strong>{option.title}</strong>
+                      <p>{option.description}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {!supplierPending &&
+            selectedOption &&
+            activeEvent.options
+              .filter((option) => option.id === selectedOption)
+              .map((option) => (
+                <DecisionEffects
+                  key={option.id}
+                  project={run!.project}
+                  option={option}
+                />
+              ))}
+          {operations && <h3 className="ops-section">Decision record</h3>}
+          <div
+            className={
+              episode && concession && !approved
+                ? "ops-confirm"
+                : "ops-confirmed"
+            }
+          >
+            {concession && (
+              <Approval
+                key={selectedOption}
+                option={activeEvent.options.find(
+                  (o) => o.id === selectedOption,
+                )!}
+                approved={approved}
+                onRequest={() => setContact("client")}
+                onApprove={() => setApproved(true)}
+              />
+            )}
+            <div className="modal-actions">
+              <p className="footnote">
+                {selectedOption
+                  ? activeEvent.options.find((o) => o.id === selectedOption)
+                      ?.title
+                  : "Choose a response to review it."}{" "}
+                · Time paused
+              </p>
+              <button
+                className="primary-button"
+                disabled={
+                  !selectedOption || busy || (!!concession && !approved)
+                }
+                onClick={() =>
+                  void act(async () => {
+                    const next = await decide({
+                      id: record!._id,
+                      expectedVersion: run!.version,
+                      eventId: activeEvent.id,
+                      optionId: selectedOption,
+                      approved,
+                    });
+                    playRunFeedback(run!, next);
+                    setShowDecision(false);
+                  })
+                }
+              >
+                {busy ? "Applying…" : "Confirm decision"}
               </button>
-            ))}
+            </div>
           </div>
-          <div className="modal-actions">
-            <p className="footnote">
-              Time is paused until you decide. Outcomes are recorded for replay.
-            </p>
-            <button
-              className="primary-button"
-              disabled={!selectedOption || busy}
-              onClick={() =>
-                void act(async () => {
-                  const next = await decide({
-                    id: record!._id,
-                    expectedVersion: run!.version,
-                    eventId: activeEvent.id,
-                    optionId: selectedOption,
-                  });
-                  playRunFeedback(run!, next);
-                  setShowDecision(false);
-                })
-              }
-            >
-              {busy ? "Applying…" : "Confirm decision"}
-            </button>
-          </div>
-        </Modal>
+        </Investigation>
       )}
       {overlay === "pause" && (
         <Modal title="Project menu" onClose={() => setPause(false)}>
@@ -1000,6 +1317,22 @@ export function App({
           worldSettings={worldSettings}
           onWorldSettingsChange={updateWorldSettings}
         />
+      )}
+      {flash && !overnight && (
+        <div className="ops-skip">
+          <button
+            onClick={() => {
+              setFlash(false);
+              setUpdates(true);
+            }}
+          >
+            D{run?.day} · {changes.length} changes
+            {changes.some((c) => c.label === "Risk realized")
+              ? " · Risk realized"
+              : ""}
+          </button>
+          <button onClick={() => setFlash(false)}>Skip highlights</button>
+        </div>
       )}
       {overnight && (
         <div className="day-sky">
@@ -1202,5 +1535,66 @@ function SettingsPanel({
         ASSET_CREDITS.md.
       </p>
     </Modal>
+  );
+}
+
+function Planning({
+  run,
+  task,
+  busy,
+  onPlan,
+}: {
+  run: RunState;
+  task: Task;
+  busy: boolean;
+  onPlan: (a: PlanAction) => void;
+}) {
+  const options = (["priority", "defer"] as const).map((kind) => {
+    const action = { kind, target: task.id };
+    try {
+      const preview = planChange(run, action);
+      const delta = preview.log.at(-1)!.impact!;
+      return (
+        <button
+          key={kind}
+          className="secondary-button"
+          disabled={busy}
+          onClick={() => onPlan(action)}
+        >
+          {kind === "priority" ? "Prioritize" : "Defer one day"} · D
+          {delta.before} → D{delta.after}
+        </button>
+      );
+    } catch {
+      return null;
+    }
+  });
+  return (
+    <div className="decision-effects">
+      <h4>Plan the work</h4>
+      <p>
+        {run.priorityId === task.id ? "First in line. " : ""}Priority applies
+        when ready, replaces the previous priority and never interrupts active
+        work. Only ready work that preserves the forecast finish can be
+        deferred.
+      </p>
+      {task.resources.map((id) => {
+        const pool = run.project.resources.find((r) => r.id === id)!;
+        const holders = run.project.tasks.filter(
+          (t) =>
+            t.resources.includes(id) &&
+            run.activities[t.id].status === "active",
+        );
+        return (
+          <p key={id}>
+            {pool.name} · {pool.capacity - holders.length}/{pool.capacity}{" "}
+            available{" "}
+            {holders.length > 0 &&
+              " · assigned to " + holders.map((t) => t.name).join(", ")}
+          </p>
+        );
+      })}
+      <div className="button-row">{options}</div>
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   createRun,
   advanceRun,
   chooseDecision,
+  planChange,
 } from "../packages/core/src/index";
 
 async function accountOwner(ctx: QueryCtx) {
@@ -111,12 +112,18 @@ export const advance = mutation({
     return state;
   },
 });
-export const decide = mutation({
+export const plan = mutation({
   args: {
     id: v.id("runs"),
     expectedVersion: v.number(),
-    eventId: v.string(),
-    optionId: v.string(),
+    action: v.object({
+      kind: v.union(
+        v.literal("priority"),
+        v.literal("defer"),
+        v.literal("reserve"),
+      ),
+      target: v.string(),
+    }),
   },
   handler: async (ctx, args) => {
     const owner = await accountOwner(ctx);
@@ -124,7 +131,31 @@ export const decide = mutation({
     if (!record || record.owner !== owner) throw new Error("Run not found.");
     if (record.state.version !== args.expectedVersion)
       throw new Error("This run changed. Retry with the current state.");
-    const state = chooseDecision(record.state, args.eventId, args.optionId);
+    const state = planChange(record.state, args.action);
+    await ctx.db.patch(args.id, { state, updatedAt: Date.now() });
+    return state;
+  },
+});
+export const decide = mutation({
+  args: {
+    id: v.id("runs"),
+    expectedVersion: v.number(),
+    eventId: v.string(),
+    optionId: v.string(),
+    approved: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const owner = await accountOwner(ctx);
+    const record = await ctx.db.get(args.id);
+    if (!record || record.owner !== owner) throw new Error("Run not found.");
+    if (record.state.version !== args.expectedVersion)
+      throw new Error("This run changed. Retry with the current state.");
+    const state = chooseDecision(
+      record.state,
+      args.eventId,
+      args.optionId,
+      args.approved,
+    );
     await ctx.db.patch(args.id, { state, updatedAt: Date.now() });
     return state;
   },

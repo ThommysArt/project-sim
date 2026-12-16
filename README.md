@@ -34,6 +34,14 @@ Other standard gamepads use the same physical layout with their own button label
 
 The reviewed teaching cases are sensor prototype delivery, service data migration and laboratory workstation installation. Their assumptions are in [the approved case specification](docs%20and%20research/case-proposals.md) and in the app. They are teaching exercises; external domain validation remains pending.
 
+## Plan and review a run
+
+Open an activity in **Activities** or at its office station. Priority gives one unstarted activity first claim on its qualified resources when ready. A new priority replaces the previous one. Work already underway cannot be interrupted. A one-day deferral is offered only for ready work when it would preserve the forecast finish. Both actions show the projected finish before and after the change.
+
+**Risks** opens in learning mode. In Migration you can reserve cover before the developer absence. Instructor view reveals triggers and options. When a decision relaxes a requirement, record the simulated customer approval before confirming.
+
+Sensor procurement uses one buyer day for ordering, an unstaffed supplier interval and one buyer day for receipt. Daily overhead defaults to zero. Set it in a copy to charge once per elapsed working day, including waiting days. **Reports** compares the baseline, commitments and outcome, records approval and delivery evidence separately, and keeps warranty exposure outside the project. The debrief runs without downloads. Resource comparisons hold other known decisions fixed and exclude future events. For projects above 80 activities the simulator records holders and waits without running additional schedule comparisons.
+
 ## Bring project data
 
 The upload/review flow accepts JSON, UTF-8 CSV, Excel XLSX/XLS, modern ProjectLibre POD, Microsoft Project XML exports, PDF and PNG/JPEG/WebP table images.
@@ -42,7 +50,7 @@ Structured imports preserve source records. Modern POD uses its embedded schedul
 
 Review durations, costs, currency, resources, dependency IDs and earliest-start dates before saving. Basic table imports normalize to whole Monday–Friday working days, resource capacity one, fixed activity costs and finish-to-start dependencies without lag. Unsupported links, lags and source-calendar rules require explicit correction. Source finish dates remain reference data rather than hard finish constraints. Fractional days are rejected by the simulation. Missing costs and IDs do not receive fabricated defaults.
 
-Use the JSON editor for the full case schema and event rules. Exporting an existing case supplies an editable example. Customizing a teaching case creates a copy. Runs keep their original case snapshot even after a case is edited.
+Customize a copy opens the activity table. Events and responses lets you edit triggers, costs, durations, waits and conditional risks. Advanced JSON retains access to additional activities, dependency replacements, approvals and warranty rules. Exporting an existing case supplies an editable example. Customizing a teaching case creates a copy. Runs keep their original case snapshot even after a case is edited.
 
 ## Local specialist AI
 
@@ -80,9 +88,9 @@ Run the browser checks with `pnpm dev` running. Backend tests use simulated iden
 
 The Aster Works view is a WebGL 2 cutaway of fourteen work areas. Select a colleague for a close-up conversation. Use **Departments** to talk to a room lead or route the manager to a project station. Scroll to zoom, then click the current room name to reset the camera. All rooms remain explorable while activities are blocked and after project completion. If WebGL 2 is unavailable the directory, conversations and project controls remain usable.
 
-**Start shift** opens the selected number of optional incidents. With four per shift, the rotation takes three shifts. The first shift covers the server outage, coffee machine, board deadline and copier. The next two cover schedule alignment, retention, scope, client requests, deployment, cross-team conflict, compliance and burnout. After the third shift the rotation repeats. Click a yellow marker or a minor issue in the list. A red decision pauses minor timers until resolved. Ask for advice, choose a response and finish any remaining deliveries. **Stats** shows the consequences and recent decisions.
+**Start shift** opens the selected number of optional incidents. With four per shift, the rotation takes three shifts. The first shift covers the server outage, coffee machine, board deadline and copier. The next two cover schedule alignment, retention, scope, client requests, deployment, cross-team conflict, compliance and burnout. After the third shift the rotation repeats. Click a yellow marker or a minor issue in the list. A red decision pauses minor timers until resolved. Ask for advice, choose a response and finish any remaining deliveries. **Shift stats** shows the consequences and recent decisions.
 
-The speed control changes the office clock. Deadlines keep running during conversations. Opening the project menu, changing tabs, hiding the page or opening the directory, stats or upgrades pauses the clock. An overdue case reduces morale and trust once and can still be resolved. Staff feedback, upgrades and shifts are saved locally per run, including for hosted projects. Replaying a project gives it a new office.
+Optional shifts use real seconds. Project team opens the project resource schedule. Shift controls disappear when the project finishes. Deadlines keep running during conversations. Opening the project menu, changing tabs, hiding the page or opening the directory or shift stats pauses the clock. An overdue case reduces morale and trust once and can still be resolved. Staff feedback and shifts are saved locally per run, including for hosted projects. Replaying a project gives it a new office.
 
 The office shows the project's budget ceiling, spending and remaining funds. Select any amount to open Budget. Euro amounts use French formatting. Imported plans keep their specified currency. Activity costs accrue on productive working days and project decisions apply their planned costs. Office shifts and check-ins affect team feedback without changing the project's finances or calendar.
 

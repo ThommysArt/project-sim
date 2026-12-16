@@ -1,3 +1,5 @@
+import { SupplierOutcome, supplierCase } from "./Supplier";
+import { Comparison, Outcomes } from "./Outcomes";
 import { stationRoom } from "../../../packages/world/src/stations";
 import { crewPortraits } from "../../../packages/world/src/crew";
 import { useMemo, useState } from "react";
@@ -21,8 +23,9 @@ import {
   type RunState,
   type Task,
 } from "@aspen/core";
-import { dependenciesMet, linkLabel } from "@aspen/core";
+import { activityLabel, dependenciesMet, linkLabel } from "@aspen/core";
 import { download } from "./ui";
+import { DecisionEffects } from "./DecisionEffects";
 
 export function Activities({
   run,
@@ -43,8 +46,15 @@ export function Activities({
           <p className="eyebrow">PROJECT PLAN</p>
           <h2>Activities</h2>
           <p>
-            Dependencies, resource limits and productive work determine the
-            schedule.
+            Select an activity to inspect dependencies, prioritize unstarted
+            work or defer a ready activity without delaying the forecast.
+            {run.priorityId && (
+              <>
+                {" "}
+                First in line:{" "}
+                {run.project.tasks.find((t) => t.id === run.priorityId)?.name}.
+              </>
+            )}
           </p>
         </div>
         <span className="outline-pill">
@@ -61,7 +71,7 @@ export function Activities({
                 <th>Resources</th>
                 <th>Progress</th>
                 <th>Baseline</th>
-                <th>Forecast</th>
+                <th>{run.status === "completed" ? "Actual" : "Forecast"}</th>
                 <th>Station</th>
               </tr>
             </thead>
@@ -95,7 +105,11 @@ export function Activities({
                       {t.predecessors.map((p) => linkLabel(p)).join(", ") ||
                         "None"}
                     </td>
-                    <td>{t.resources.join(", ") || "Unassigned"}</td>
+                    <td>
+                      {t.supplierWait
+                        ? "Supplier wait · no staff"
+                        : t.resources.join(", ") || "Unassigned"}
+                    </td>
                     <td>
                       <div className="inline-progress">
                         <i
@@ -103,8 +117,8 @@ export function Activities({
                         />
                       </div>
                       <small>
-                        {!dependenciesMet(run, t) && "Blocked · "}
-                        {a.worked}/{t.duration} working days
+                        {activityLabel(run, t)} · {a.worked}/{t.duration}{" "}
+                        working days
                       </small>
                     </td>
                     <td>
@@ -269,14 +283,22 @@ export function Budget({ run }: { run: RunState }) {
           <strong>{money(run.spentCents, run.project.currency)}</strong>
         </div>
         <div>
-          <span>Forecast at completion</span>
+          <span>
+            {run.status === "completed"
+              ? "Final cost"
+              : "Forecast at completion"}
+          </span>
           <strong>{money(projection.spentCents, run.project.currency)}</strong>
         </div>
         <div className={variance > 0 ? "negative" : "positive"}>
           <span>
-            {variance > 0
-              ? "Forecast over budget"
-              : "Forecast contingency left"}
+            {run.status === "completed"
+              ? variance > 0
+                ? "Over budget"
+                : "Contingency left"
+              : variance > 0
+                ? "Forecast over budget"
+                : "Forecast contingency left"}
           </span>
           <strong>{money(Math.abs(variance), run.project.currency)}</strong>
         </div>
@@ -318,6 +340,7 @@ export function Budget({ run }: { run: RunState }) {
           </tbody>
         </table>
       </div>
+      <Comparison run={run} />
       <h3 className="subheading">Direct decision costs</h3>
       {run.log.filter((l) => l.type === "decision" && l.costCents).length ? (
         run.log
@@ -337,62 +360,196 @@ export function Budget({ run }: { run: RunState }) {
   );
 }
 
-export function Risks({ run }: { run: RunState }) {
+const guidance: Record<string, [string, string, string]> = {
+  "Supply chain": [
+    "Buyer",
+    "Late delivery can hold up assembly or installation.",
+    "Check lead times and identify approved alternatives.",
+  ],
+  Resources: [
+    "Project manager",
+    "Missing specialist capacity can delay work.",
+    "Confirm availability and arrange qualified backup.",
+  ],
+  Quality: [
+    "Quality lead",
+    "Failed checks may add rework or limit acceptance.",
+    "Review specifications and allow time for verification.",
+  ],
+  Client: [
+    "Client liaison",
+    "Changes may reduce scope or delay acceptance.",
+    "Confirm commitments and agree how to approve any concession.",
+  ],
+  Security: [
+    "Security reviewer",
+    "A control gap can delay release.",
+    "Review access and plan remediation before release.",
+  ],
+  Performance: [
+    "Platform engineer",
+    "Insufficient capacity may cause timeouts and repeat writes.",
+    "Benchmark throughput and check retry handling.",
+  ],
+  "Site conditions": [
+    "Site engineer",
+    "Site constraints may block installation.",
+    "Confirm clearance, utilities and required approvals.",
+  ],
+};
+export function Risks({
+  run,
+  onPlan,
+  busy,
+}: {
+  run: RunState;
+  onPlan: (a: import("@aspen/core").PlanAction) => void;
+  busy: boolean;
+}) {
+  const [instructor, setInstructor] = useState(false);
+  const reveal = instructor || run.status === "completed";
   return (
     <section className="workspace-panel">
       <div className="panel-heading">
         <div>
           <p className="eyebrow">RISK REGISTER</p>
           <h2>Events and decisions</h2>
-          <p>Every event has an explicit trigger and defined consequences.</p>
+          <p>
+            Scenario issues occur when their work becomes ready unless
+            mitigated. Percentages describe conditional consequences only.
+          </p>
+          {run.status !== "completed" && (
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={instructor}
+                onChange={(e) => setInstructor(e.target.checked)}
+              />
+              Instructor view · reveal triggers and responses
+            </label>
+          )}
         </div>
       </div>
       {run.project.events.length ? (
         <div className="risk-register">
-          {run.project.events.map((event) => (
-            <article
-              className={`risk-entry ${run.pendingEventId === event.id ? "pending" : ""}`}
-              key={event.id}
-            >
-              <div className="risk-entry-title">
-                <span className="event-icon">
-                  <AlertTriangle />
-                </span>
-                <div>
-                  <span className="eyebrow">{event.category}</span>
-                  <h3>{event.title}</h3>
-                </div>
-                <span className="outline-pill">
-                  {run.decisions[event.id]
-                    ? "Resolved"
-                    : run.pendingEventId === event.id
-                      ? "Decision pending"
-                      : "Not triggered"}
-                </span>
-              </div>
-              <p>{event.description}</p>
-              <small>
-                Trigger: before{" "}
-                {run.project.tasks.find((t) => t.id === event.taskId)?.name}
-              </small>
-              <details>
-                <summary>
-                  Defined responses <ChevronDown size={15} />
-                </summary>
-                {event.options.map((option) => (
-                  <div className="risk-option" key={option.id}>
-                    <strong>
-                      {option.title}
-                      {run.decisions[event.id] === option.id && (
-                        <Check size={15} />
-                      )}
-                    </strong>
-                    <p>{option.description}</p>
+          {run.project.events.map((event) => {
+            const selected = event.options.find(
+              (o) => run.decisions[event.id] === o.id,
+            );
+            const current = run.pendingEventId === event.id;
+            const show = reveal || !!selected || current;
+            const early = event.options.find((o) => o.reserveEarly);
+            const [owner, impact, mitigation] = guidance[event.category] ?? [
+              "Project manager",
+              "Work may need replanning.",
+              "Review the affected work with its owner.",
+            ];
+            const realized = run.log.some(
+              (l) => l.type === "risk" && l.eventId === event.id,
+            );
+            const residual =
+              selected?.exposure ||
+              (selected?.risk &&
+              !realized &&
+              run.status !== "completed" &&
+              selected.risk.atTaskId &&
+              run.activities[selected.risk.atTaskId]?.startDay === null
+                ? selected.risk
+                : undefined);
+            return (
+              <article
+                className={`risk-entry ${run.pendingEventId === event.id ? "pending" : ""}`}
+                key={event.id}
+              >
+                <div className="risk-entry-title">
+                  <span className="event-icon">
+                    <AlertTriangle />
+                  </span>
+                  <div>
+                    <span className="eyebrow">{event.category}</span>
+                    <h3>{show ? event.title : impact}</h3>
                   </div>
-                ))}
-              </details>
-            </article>
-          ))}
+                  <span className="outline-pill">
+                    {selected
+                      ? residual
+                        ? "Resolved · residual risk"
+                        : realized
+                          ? "Resolved · risk occurred"
+                          : "Resolved"
+                      : current
+                        ? "Open issue"
+                        : "Known risk"}
+                  </span>
+                </div>
+                <p>
+                  Owner · {owner} ·{" "}
+                  {selected
+                    ? "Response recorded"
+                    : current
+                      ? "Occurring now"
+                      : "Expected in this scenario"}
+                </p>
+                <p>{selected ? selected.title : mitigation}</p>
+                {residual && (
+                  <p>
+                    {residual.probability * 100}% exposure ·{" "}
+                    {selected?.exposure?.description ?? selected?.description}
+                  </p>
+                )}
+                {early && !selected && !current && (
+                  <button
+                    className="secondary-button"
+                    disabled={busy || run.status !== "running"}
+                    onClick={() =>
+                      onPlan({ kind: "reserve", target: event.id })
+                    }
+                  >
+                    Reserve qualified cover ·{" "}
+                    {money(
+                      early.effects.immediateCostCents,
+                      run.project.currency,
+                    )}{" "}
+                    now
+                  </button>
+                )}
+                {early && !selected && !current && (
+                  <p>
+                    Prepay an equally qualified substitute for the absence. This
+                    prevents a wait without increasing normal team capacity. The
+                    payment is committed immediately.
+                  </p>
+                )}
+                {show && <p>{event.description}</p>}
+                {reveal && (
+                  <>
+                    <small>
+                      Trigger: before{" "}
+                      {
+                        run.project.tasks.find((t) => t.id === event.taskId)
+                          ?.name
+                      }
+                    </small>
+                    <details>
+                      <summary>
+                        Defined responses <ChevronDown size={15} />
+                      </summary>
+                      {event.options.map((option) => (
+                        <div className="risk-option" key={option.id}>
+                          <strong>
+                            {option.title}
+                            {run.decisions[event.id] === option.id && (
+                              <Check size={15} />
+                            )}
+                          </strong>
+                          <p>{option.description}</p>
+                        </div>
+                      ))}
+                    </details>
+                  </>
+                )}
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="empty-state">
@@ -475,7 +632,7 @@ export function Reports({
     try {
       const lines = [
         run.original.title,
-        `Forecast completion: ${summary.forecastDays} working days. Baseline: ${summary.baselineDays} days.`,
+        `${run.status === "completed" ? "Actual duration" : "Forecast completion"}: ${summary.forecastDays} working days. Baseline: ${summary.baselineDays} days.`,
         `Schedule slippage: ${summary.slippage} working days. Escaped defects recorded: ${summary.escapedDefects}.`,
       ];
       const events = run.log.filter((entry) =>
@@ -550,7 +707,7 @@ export function Reports({
           <strong>
             {summary.slippage > 0 ? "+" : ""}
             {summary.slippage}
-            <small>days</small>
+            <small>{Math.abs(summary.slippage) === 1 ? "day" : "days"}</small>
           </strong>
         </div>
         <div>
@@ -567,6 +724,7 @@ export function Reports({
           </strong>
         </div>
       </div>
+      <Comparison run={run} />
       <div className="report-chart-header">
         <h3>Cumulative cost</h3>
         <label>
@@ -692,13 +850,57 @@ export function Reports({
           inspect each run’s frozen case definition when comparing edited cases.
         </div>
       )}
+      {supplierCase(run) && run.decisions["supplier-delay"] && (
+        <>
+          <h3 className="subheading">Supplier briefing</h3>
+          <SupplierOutcome run={run} />
+        </>
+      )}
+      <Outcomes run={run} />
+      <h3 className="subheading">Decision effects and outcomes</h3>
+      {run.project.events
+        .filter((event) => run.decisions[event.id])
+        .map((event) => {
+          const option = event.options.find(
+            (o) => o.id === run.decisions[event.id],
+          );
+          if (!option) return null;
+          const realized = run.log.filter(
+            (entry) => entry.eventId === event.id && entry.type === "risk",
+          );
+          const queued = run.deferredEffects.some(
+            (entry) => entry.eventId === event.id,
+          );
+          return (
+            <details className="decision-effects" key={event.id} open>
+              <summary>
+                {event.title} — {option.title}
+              </summary>
+              <DecisionEffects project={run.project} option={option} />
+              {option.risk && (
+                <p>
+                  <strong>Observed outcome: </strong>
+                  {realized.length
+                    ? realized
+                        .map((entry) => `Day ${entry.day}: ${entry.message}`)
+                        .join(" ")
+                    : run.status === "completed"
+                      ? "This risk did not occur in this run. The defined exposure still matters when comparing decisions."
+                      : queued
+                        ? "Awaiting the affected activity; no consequence recorded yet."
+                        : "No consequence recorded yet; this is not a guarantee of success."}
+                </p>
+              )}
+            </details>
+          );
+        })}
       <div className="debrief-section">
         <div>
-          <h3>Decision debrief</h3>
+          <h3>Optional language analysis</h3>
           <p>
-            Review recorded causes and optional local model classification (297
-            MB on first use, plus the WASM runtime). All figures come from the
-            simulation.
+            The effects and outcomes above come directly from simulation rules.
+            Optional local classification downloads 297 MB on first use, plus
+            the WASM runtime.
           </p>
         </div>
         <button
@@ -714,9 +916,37 @@ export function Reports({
       <h3 className="subheading">Resource bottlenecks</h3>
       {summary.bottlenecks.length ? (
         summary.bottlenecks.map((b) => (
-          <div className="ledger-row" key={b.task}>
-            <span>{b.task}</span>
-            <strong>{b.days} blocked working days</strong>
+          <div className="decision-effects" key={b.task}>
+            <strong>
+              {b.task} · {b.days} blocked working days
+            </strong>
+            {b.waits.map((w, i) => (
+              <p key={i}>
+                D{w.start}–D{w.start + w.days - 1} · {w.resource} held by{" "}
+                {w.holders
+                  .map((id) => run.project.tasks.find((t) => t.id === id)?.name)
+                  .join(", ")}
+                .{" "}
+                {w.finishGain === undefined
+                  ? "Finish impact not estimated."
+                  : w.finishGain === 0
+                    ? "Independent cover for this activity would not have moved the forecast finish."
+                    : "Independent cover would have moved the forecast finish " +
+                      Math.abs(w.finishGain) +
+                      " days " +
+                      (w.finishGain > 0 ? "earlier." : "later.")}{" "}
+                {w.priorityGain !== undefined
+                  ? w.priorityGain === 0
+                    ? "Prioritizing this work would leave the finish unchanged."
+                    : "Prioritizing this work would move the forecast " +
+                      Math.abs(w.priorityGain) +
+                      " days " +
+                      (w.priorityGain > 0 ? "earlier." : "later.")
+                  : w.competing
+                    ? "Compare giving this activity priority before dispatch."
+                    : "Active work cannot be interrupted. Set priorities before the other assignment starts."}
+              </p>
+            ))}
           </div>
         ))
       ) : (

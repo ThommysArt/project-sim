@@ -32,23 +32,16 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   );
   await page.screenshot({ path: "/tmp/aspen-ship.png" });
   await page.getByRole("button", { name: "Station map" }).click();
-  await expect(page.locator(".map-plan .here")).toHaveText(
-    "Project Control Center",
-  );
-  await expect(page.locator(".map-plan img")).toHaveJSProperty(
-    "complete",
-    true,
-  );
+  await expect(page.locator(".here")).toHaveText("Project Control Center");
+  await expect(page.locator(".map-plan button")).toHaveCount(14);
   await page.getByRole("button", { name: "Close map" }).click();
-  // Walking south leaves the control center through its open door, crosses
-  // the north corridor and enters the Client Meeting Room, which has no
-  // scheduled work.
-  await page.keyboard.down("s");
+  // The executive suite now opens directly onto project control.
+  await page.keyboard.down("w");
   await expect(page.locator(".ship-room")).toContainText(
-    "Client Meeting Room",
+    "Executive Management",
     { timeout: 15000 },
   );
-  await page.keyboard.up("s");
+  await page.keyboard.up("w");
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
   await page.screenshot({ path: "/tmp/aspen-calendar.png" });

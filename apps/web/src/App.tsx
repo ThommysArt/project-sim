@@ -51,7 +51,7 @@ import {
 import type { WorldHandle } from "@aspen/world";
 import { MenuHints, NavigationHints } from "./ControlHints";
 import { useGameNavigation } from "./useGameNavigation";
-import { Ship } from "./Ship";
+import { Ship, type OfficePanel } from "./Ship";
 import { ControllerSettings } from "./ControllerSettings";
 import { audioEnabled, setAudioEnabled, playSound } from "./audio";
 import {
@@ -111,6 +111,7 @@ export function App({
     [edit, setEdit] = useState<ProjectCase | undefined>(),
     [task, setTask] = useState<Task | null>(null),
     [settings, setSettings] = useState(false),
+    [officePanel, setOfficePanel] = useState<OfficePanel>(null),
     [map, setMap] = useState(false),
     [pause, setPause] = useState(false),
     [busy, setBusy] = useState(false),
@@ -158,7 +159,9 @@ export function App({
               ? "map"
               : playing && pause
                 ? "pause"
-                : null;
+                : playing && tab === "ship" && officePanel
+                  ? "office"
+                  : null;
   const roaming = playing && tab === "ship" && !overlay;
   const openShipMap = () => {
     setPause(false);
@@ -187,6 +190,9 @@ export function App({
         break;
       case "setup":
         setSetup(null);
+        break;
+      case "office":
+        setOfficePanel(null);
         break;
       case "map":
         setMap(false);
@@ -264,6 +270,7 @@ export function App({
     setView("play");
     setTab("ship");
     setTask(null);
+    setOfficePanel(null);
     setMap(false);
     setPause(false);
     playSound("select");
@@ -340,7 +347,10 @@ export function App({
       data-input-mode={hints.mode}
       className={`app ${view === "play" && tab === "ship" ? "in-ship" : ""}`}
     >
-      <div className="game-content" inert={!!overlay && overlay !== "map"}>
+      <div
+        className="game-content"
+        inert={!!overlay && overlay !== "map" && overlay !== "office"}
+      >
         {view === "play" && run ? (
           <>
             <div
@@ -349,6 +359,10 @@ export function App({
               <Ship
                 key={activeId}
                 run={run}
+                saveKey={activeRunKey + ".office.1." + activeId}
+                panel={overlay === "office" ? officePanel : null}
+                onPanel={setOfficePanel}
+                onPause={() => setPause(true)}
                 onHome={() => setView("library")}
                 onSettings={() => setSettings(true)}
                 onTask={setTask}
@@ -357,7 +371,7 @@ export function App({
                 world={world}
                 map={overlay === "map"}
                 onMapChange={setMap}
-                paused={!roaming}
+                paused={!roaming && overlay !== "office"}
                 moveSpeed={worldSettings.speed}
               />
             </div>
@@ -416,7 +430,10 @@ export function App({
                   key={id}
                   className={tab === id ? "active" : ""}
                   aria-current={tab === id ? "page" : undefined}
-                  onClick={() => setTab(id)}
+                  onClick={() => {
+                    setTab(id);
+                    if (id === "ship") world.current?.overview();
+                  }}
                 >
                   <Icon size={19} />
                   <span>{label}</span>
@@ -1096,7 +1113,7 @@ function SettingsPanel({
             setAudioEnabled(e.target.checked);
           }}
         />
-        Station ambience, footsteps and interface sounds
+        Office ambience, footsteps and interface sounds
       </label>
       <h3 className="subheading">Simulation conventions</h3>
       <p>

@@ -1,6 +1,6 @@
 import type { RunState } from "../../core/src/model";
 import { dependenciesMet, roomName } from "../../core/src/index";
-import { shipRooms } from "./rooms";
+import { rooms } from "../../core/src/model";
 
 export type RoomStatus = "open" | "active" | "locked" | "done";
 
@@ -33,8 +33,7 @@ export function stationTasks(run: RunState) {
             : task.duration > 0
               ? activity.worked / task.duration
               : 0,
-        ready:
-          activity.status !== "done" && dependenciesMet(run, task),
+        ready: activity.status !== "done" && dependenciesMet(run, task),
       };
     })
     .sort((a, b) => Number(b.decision) - Number(a.decision));
@@ -53,7 +52,13 @@ export function roomStates(run: RunState): Record<string, RoomStatus> {
 export function roomBoard(run: RunState): Record<string, RoomBoardEntry> {
   const byRoom = new Map<
     string,
-    { total: number; open: number; reachable: boolean; done: number; fill: number }
+    {
+      total: number;
+      open: number;
+      reachable: boolean;
+      done: number;
+      fill: number;
+    }
   >();
   for (const task of run.project.tasks) {
     const name = roomName(task.room);
@@ -79,9 +84,9 @@ export function roomBoard(run: RunState): Record<string, RoomBoardEntry> {
     byRoom.set(name, entry);
   }
   const board: Record<string, RoomBoardEntry> = {};
-  for (const room of shipRooms) {
-    const entry = byRoom.get(room.name);
-    board[room.name] = {
+  for (const room of rooms) {
+    const entry = byRoom.get(room);
+    board[room] = {
       status: !entry?.total
         ? "open"
         : entry.open === 0

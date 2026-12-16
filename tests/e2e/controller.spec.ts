@@ -116,17 +116,22 @@ test("controller bindings, station input and project feedback", async ({
   const task = page.getByRole("dialog", { name: "Project station" });
   await expect(task).toBeVisible();
   await expect(
-    task.getByRole("heading", { name: "Agree requirements and acceptance checks" }),
+    task.getByRole("heading", {
+      name: "Agree requirements and acceptance checks",
+    }),
   ).toBeVisible();
   await expect.poll(pulses).toEqual([85]);
   await task.getByRole("button", { name: "Close", exact: true }).click();
   await expect(task).not.toBeVisible();
   // Walking north leaves the control center through its open door into the
-  // atrium; heading back south returns to the department floor.
+  // executive suite; heading back south returns to the department floor.
   await press(12);
-  await expect(page.locator(".ship-room")).toContainText("Atrium", {
-    timeout: 15000,
-  });
+  await expect(page.locator(".ship-room")).toContainText(
+    "Executive Management",
+    {
+      timeout: 15000,
+    },
+  );
   await press(13);
   await expect(page.locator(".ship-room")).toContainText(
     "Project Control Center",

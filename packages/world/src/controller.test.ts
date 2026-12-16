@@ -30,6 +30,7 @@ function controller({
       value: Number(pressed.includes(i)),
       touched: false,
     })),
+    hapticActuators: [],
     vibrationActuator: undefined as unknown as GamepadHapticActuator,
   };
 }

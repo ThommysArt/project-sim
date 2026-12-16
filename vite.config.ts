@@ -6,7 +6,17 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     optimizeDeps: {
-      include: ["@huggingface/tokenizers", "onnxruntime-web/wasm"],
+      include: [
+        "@huggingface/tokenizers",
+        "onnxruntime-web/wasm",
+        "three",
+        "three/examples/jsm/geometries/RoundedBoxGeometry.js",
+        "papaparse",
+        "@e965/xlsx",
+        "jsonc-parser",
+        "pdfjs-dist",
+        "comlink",
+      ],
     },
     worker: { format: "es" },
     resolve: {

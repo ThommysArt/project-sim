@@ -19,7 +19,7 @@ A configured deployment offers **Hosted workspace** in the project library. Sign
 
 1. Choose one of the three owner-approved prototype cases, or import a project.
 2. Review the case, set a project start date and choose a replay seed.
-3. Move with WASD, arrow keys, touch controls or a click on the floor. Press E near a marked station to inspect an activity.
+3. In Aster Works, click a colleague to talk or choose **Start shift** for four simultaneous alerts. Move with WASD, arrow keys, touch controls or a click on the floor. Press E near a colleague to talk or elsewhere in a department to inspect its project activity.
 4. Open Calendar. Continue for a working day, five days, to a selected date, or until the next decision/completion.
 5. Resolve an event to resume project time. Reports retain its causes and effects.
 6. Replay the frozen case with the same seed and compare actual outcomes. Export the case, run, history CSV or generated charter.
@@ -28,7 +28,7 @@ Connect a controller and press a button with ASPEn focused. The on-screen hints 
 
 - The left stick or D-pad moves in Aster Works and moves the highlight in menus. Cross uses a station, selects the highlighted action, or enters a settings field. Use the D-pad to adjust a field and Cross or Circle to finish.
 - Circle closes the current menu or returns from a project tab to Aster Works. L1 and R1 cycle project tabs.
-- Triangle opens the station map. Options opens the project menu with Resume, the station map, Settings, and the project library.
+- Triangle opens Departments, the station map and staff directory. Options opens the project menu with Resume, the station map, Settings, and the project library.
 
 Other standard gamepads use the same physical layout with their own button labels. In **Settings → Controller** you can select a device, remap navigation and movement by pressing a button or moving an axis, adjust the stick dead zone, and turn vibration down or off. Preferences are saved in this browser. Use **Test vibration** to check feedback. Menu focus, selections, back, tab changes, and station interactions use short taps. Project events and realized risks have stronger feedback when the browser exposes dual rumble.
 
@@ -60,7 +60,7 @@ Structured imports and native PDF text work without model downloads. Enable **Us
 | --- | --- |
 | `apps/web` | React interface, calendar, imports, reports and game overlays |
 | `packages/core` | Shared schemas, reviewed cases, deterministic simulation, import normalization |
-| `packages/world` | Phaser rendering, animation, movement and station navigation |
+| `packages/world` | Three.js office, animation, incident rules, movement and station navigation |
 | `convex` | Persistent reviewed cases and runs and server-authoritative simulation mutations |
 | `services/inference` | Optional Python reference implementation for comparisons and regression checks |
 | `tests` | Browser and backend integration checks, isolated evaluation fixtures |
@@ -76,13 +76,17 @@ pnpm test:e2e
 
 Run the browser checks with `pnpm dev` running. Backend tests use simulated identities and an in-memory Convex database. The OCR test requires model downloads. The Python reference checks in `pnpm check` require uv. Automated checks cover approved baseline/decision outcomes, seeded risks, resource contention, date handling, source preservation, legacy/modern imports, table grouping, workspace isolation, version guards, persistence, replay and the image-review flow. Evaluation fixtures never populate a user's project library.
 
-## World artwork and movement
+## Office shifts
 
-Aster Works is a futuristic corporate headquarters with eight departments: an executive suite, open-plan workspace, project control center, finance, client meeting room, engineering lab, HR and a break room. Movement supports keyboard, touch, click routes, camera follow and station interactions. Navigation follows authored floor rectangles aligned with the new map. The crew use vector artwork shared between the roster and the front, side and rear walking cycles. All audio is synthesized locally from source in `scripts/generate-world-assets.mjs`.
+The Aster Works view is a WebGL 2 cutaway of fourteen work areas. Select a colleague for a close-up conversation. Use **Departments** to talk to a room lead or route the manager to a project station. Scroll to zoom, then click the current room name to reset the camera. All rooms remain explorable while activities are blocked and after project completion. If WebGL 2 is unavailable the directory, conversations and project controls remain usable.
 
-The world uses Phaser's Canvas 2D renderer to keep the scene independent of WebGL context limits across browser tabs. Completed projects remain explorable after their task markers disappear.
+**Start shift** opens four concurrent incidents. The first shift covers the server outage, coffee machine, board deadline and copier. The next two cover schedule alignment, retention, scope, client requests, deployment, cross-team conflict, compliance and burnout. After the third shift the rotation repeats. Click a red marker or a crisis in the list. Ask for advice, choose a response and finish any remaining deliveries. **Stats** shows the consequences and recent decisions.
 
-Run `node scripts/generate-hq-assets.mjs` to rebuild the headquarters floor plan and collision grid from `public/assets/hq-layout.json`, and `node scripts/generate-world-assets.mjs` for the WAV files. Existing project files using former room identifiers remain importable through aliases. Asset provenance and generation prompts are recorded in [ASSET_CREDITS.md](ASSET_CREDITS.md).
+The speed control changes the office clock. Deadlines keep running during conversations. Opening the project menu, changing tabs, hiding the page or opening the directory, stats or shop pauses the clock. Late cases incur a penalty once and can still be resolved. Higher trust reduces the late fee. Morale, incidents and upgrades affect office income every ten office seconds. Completed project activities pay a one-time bonus per run.
+
+Office funds, gems, staff feedback, upgrades and shifts are saved per run in local storage on this browser, including for hosted projects. The reviewed project's working days, costs, event rules and reports remain under the simulation engine's control. Replaying a project gives it a new office.
+
+The scene, figures and navigation grid are built together from code in `packages/world/src`. Existing project files using former room identifiers remain importable through aliases. See [asset credits](ASSET_CREDITS.md) for provenance.
 
 ## Vercel deployments
 

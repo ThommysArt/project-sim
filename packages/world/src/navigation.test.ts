@@ -1,15 +1,9 @@
-import { readFileSync } from "node:fs";
+import { Scene } from "three";
+import { vi } from "vitest";
+import { buildOffice } from "./interior";
+import { zones, zoneIds, zoneAt } from "./office";
 import { describe, expect, it } from "vitest";
 import { Navigation, type NavData } from "./navigation";
-import { shipRooms } from "./rooms";
-
-const data = JSON.parse(
-  readFileSync(
-    new URL("../../../public/assets/navigation.json", import.meta.url),
-    "utf8",
-  ),
-) as NavData;
-
 function smallGrid() {
   // 20x10 open field with a sealed 8x6 block in the middle.
   const cols = 20,
@@ -42,27 +36,34 @@ describe("Navigation sealing", () => {
     nav.setSealed([]);
     expect(nav.open(70, 30)).toBe(true);
   });
-
-  it("seals a real department so its interior is unreachable", () => {
-    const nav = new Navigation(data);
-    const commons = shipRooms.find((r) => r.name === "Open Space")!;
-    const [x, y, w, h] = commons.box;
-    nav.setSealed([{ x, y, w, h }]);
-    const cx = x + w / 2,
-      cy = y + h / 2;
-    expect(nav.open(cx, cy)).toBe(false);
-    expect(nav.isSealed(cx, cy)).toBe(true);
-    // nearest() must snap outside the sealed room.
-    const spot = nav.point(nav.nearest({ x: cx, y: cy }));
-    expect(
-      spot.x >= x && spot.x < x + w && spot.y >= y && spot.y < y + h,
-    ).toBe(false);
-    // Pathing to the room centre stops at its doorway/corredge.
-    const path = nav.path({ x: cx, y: cy + 400 }, { x: cx, y: cy });
-    expect(path.length).toBeGreaterThan(0);
-    for (const p of path)
-      expect(
-        p.x >= x && p.x < x + w && p.y >= y && p.y < y + h,
-      ).toBe(false);
+});
+it("routes from project control through the furnished office to each department", () => {
+  // The collision grid is authored alongside the models. Stub only the label textures.
+  const noop = () => {};
+  vi.stubGlobal("document", {
+    createElement: () => ({
+      getContext: () => ({
+        fillText: noop,
+        fillRect: noop,
+        createRadialGradient: () => ({ addColorStop: noop }),
+      }),
+    }),
   });
+  try {
+    const { nav } = buildOffice(new Scene());
+    const start = { x: 18, y: 10.4 };
+    expect(nav.open(start.x, start.y)).toBe(true);
+    for (const id of zoneIds) {
+      const [, x, z, w] = zones[id];
+      const route = nav.path(start, { x: x + w / 2, y: z + 5.43 });
+      expect(route.length, id).toBeGreaterThan(0);
+      const end = route.at(-1)!;
+      expect(zoneAt(end.x, end.y)).toBe(id);
+      expect(route.every((p) => nav.open(p.x, p.y))).toBe(true);
+    }
+    // A long frame cannot take the manager straight through the reception desk.
+    expect(nav.move({ x: 16.5, y: 12 }, 0, 6).y).toBeLessThan(15);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

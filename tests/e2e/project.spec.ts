@@ -66,14 +66,28 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   ).not.toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
+    page.getByText("Calibration drift detected", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: /Send the unit to an accredited lab/ })
+    .click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(
+    page.getByText("Client requests an earlier handover", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Pay the team overtime/ }).click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(
     page.getByRole("button", { name: "Completed", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Project debrief", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".report-metrics")).toContainText("19");
-  await expect(page.locator(".report-metrics")).toContainText("6,800");
+  await expect(page.locator(".report-metrics")).toContainText("21");
+  await expect(page.locator(".report-metrics")).toContainText("10,000");
   await page.screenshot({ path: "/tmp/aspen-report.png", fullPage: true });
   await page.reload();
   await expect(assembly).toContainText(
@@ -83,16 +97,24 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     timeout: 30000,
   });
   await page.getByRole("button", { name: "Reports", exact: true }).click();
-  await expect(page.locator(".report-metrics")).toContainText("19");
+  await expect(page.locator(".report-metrics")).toContainText("21");
   await page.getByRole("button", { name: "Replay case", exact: true }).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: /Expedite the shipment/ }).click();
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page
+    .getByRole("button", { name: /Send the unit to an accredited lab/ })
+    .click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: /Pay the team overtime/ }).click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.locator(".report-metrics")).toContainText("18");
-  await expect(page.locator(".report-metrics")).toContainText("7,400");
+  await expect(page.locator(".report-metrics")).toContainText("10,600");
   expect(errors).toEqual([]);
 });
 

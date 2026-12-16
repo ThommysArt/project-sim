@@ -2,7 +2,11 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
-import { createRun, teachingCases } from "../../packages/core/src/index";
+import {
+  createRun,
+  teachingCases,
+  type RunState,
+} from "../../packages/core/src/index";
 
 const modules = import.meta.glob("../../convex/**/*.{ts,js}");
 const start = { caseId: "sensor-prototype", startDate: "2026-11-25", seed: 42 };
@@ -109,17 +113,40 @@ describe("hosted workspaces", () => {
     await expect(
       assessor.mutation(api.projects.decide, decide),
     ).rejects.toThrow("This run changed");
-    const finished = await assessor.mutation(api.projects.advance, {
-      ...advance,
-      expectedVersion: chosen.version,
-    });
-    expect(finished.day).toBe(18);
-    expect(finished.spentCents).toBe(740000);
+    const answers: Record<string, string> = {
+      "calibration-drift": "rework",
+      "client-handover": "overtime",
+    };
+    let version = chosen.version;
+    let finished: RunState | undefined;
+    for (let i = 0; i < 10; i++) {
+      const next = await assessor.mutation(api.projects.advance, {
+        id,
+        expectedVersion: version,
+        targetDay: 1000,
+      });
+      version = next.version;
+      if (next.status === "completed") {
+        finished = next;
+        break;
+      }
+      if (!next.pendingEventId) throw new Error("Run stalled without a decision");
+      const decided = await assessor.mutation(api.projects.decide, {
+        id,
+        expectedVersion: version,
+        eventId: next.pendingEventId,
+        optionId: answers[next.pendingEventId] ?? "wait",
+      });
+      version = decided.version;
+    }
+    expect(finished?.day).toBe(21);
+    expect(finished?.spentCents).toBe(1010000);
+    expect(finished).toBeDefined();
     const replayId = await assessor.mutation(api.projects.replay, { id });
     const replay = await assessor.query(api.projects.run, { id: replayId });
     expect(replay?.state.seed).toBe(42);
     expect(replay?.state.day).toBe(0);
-    expect(replay?.state.original).toEqual(finished.original);
+    expect(replay?.state.original).toEqual(finished!.original);
   });
 
   it("moves prior cases and their runs once, leaving draft evidence and run IDs intact", async () => {

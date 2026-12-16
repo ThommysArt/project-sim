@@ -1,28 +1,6 @@
-// Original collision geometry and sounds, no sampled recordings.
-import { readFileSync, writeFileSync } from "node:fs";
-const layout = JSON.parse(
-  readFileSync("public/assets/aster-layout.json", "utf8"),
-);
-const width = 4608,
-  height = 3072,
-  cell = 12,
-  cols = width / cell,
-  rows = height / cell;
-let grid = "";
-for (let y = 0; y < rows; y++)
-  for (let x = 0; x < cols; x++) {
-    const px = ((x + 0.5) * cell) / 3,
-      py = ((y + 0.5) * cell) / 3;
-    grid += layout.walkableRectangles.some(
-      ([a, b, w, h]) => px >= a && px <= a + w && py >= b && py <= b + h,
-    )
-      ? "1"
-      : "0";
-  }
-writeFileSync(
-  "public/assets/navigation.json",
-  JSON.stringify({ width, height, cell, cols, rows, grid }),
-);
+// Synthesized sounds, no sampled recordings. The headquarters floor plan and
+// navigation grid are rebuilt separately by generate-hq-assets.mjs.
+import { writeFileSync } from "node:fs";
 const rate = 22050;
 function wav(name, seconds, sample) {
   const n = Math.round(seconds * rate),

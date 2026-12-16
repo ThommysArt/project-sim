@@ -252,6 +252,41 @@
 .ship-room .room-status.locked {
   color: #9aa7cc;
 }
+.ship-objective {
+  position: absolute;
+  top: calc(var(--pad) + 74px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: min(560px, 86vw);
+  padding: 8px 20px;
+  border-radius: 18px;
+  background: #0e1831f7;
+  border: 1px solid #586c91;
+  box-shadow: var(--float);
+  font:
+    650 0.9rem Outfit,
+    sans-serif;
+  text-align: center;
+}
+.ship-objective small {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.ship-objective.alert {
+  border-color: #ff5566;
+  color: #ffb3bd;
+  animation: objective-pulse 1.6s ease-in-out infinite;
+}
+@keyframes objective-pulse {
+  50% {
+    box-shadow: 0 0 18px #ff556655;
+  }
+}
 .ship-instruction {
   bottom: var(--pad);
   left: var(--pad);

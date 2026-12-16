@@ -41,6 +41,14 @@ test("the world stays drawn through completion, tab switches, resize, and reload
   await page.getByRole("button", { name: /Accept the delay/ }).click();
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page
+    .getByRole("button", { name: /Extend the checks in-house/ })
+    .click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: /Pay the team overtime/ }).click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Completed", exact: true }),
   ).toBeVisible();
@@ -49,7 +57,7 @@ test("the world stays drawn through completion, tab switches, resize, and reload
       .getByRole("button", { name: "Aster Works", exact: true })
       .click();
     await expectWorldDrawn(page);
-    await expect(page.locator(".progress-shell b")).toHaveText("7/7");
+    await expect(page.locator(".progress-shell b")).toHaveText("10/10");
     await page.getByRole("button", { name: "Calendar", exact: true }).click();
   }
   await page.getByRole("button", { name: "Aster Works", exact: true }).click();
@@ -57,14 +65,15 @@ test("the world stays drawn through completion, tab switches, resize, and reload
   await expectWorldDrawn(page);
   await page.reload();
   await expectWorldDrawn(page);
-  // Completed projects still have a world to explore: every task room is
-  // sealed, but the player can keep walking south into Materials, a room the
-  // project never used.
+  // Completed projects still have a world to explore: every task department is
+  // sealed, but the player can keep walking south through the Client Meeting
+  // Room, the one department this project never used.
   await page.keyboard.down("s");
   try {
-    await expect(page.locator(".ship-room")).toContainText("Materials", {
-      timeout: 15000,
-    });
+    await expect(page.locator(".ship-room")).toContainText(
+      "Client Meeting Room",
+      { timeout: 15000 },
+    );
   } finally {
     await page.keyboard.up("s");
   }

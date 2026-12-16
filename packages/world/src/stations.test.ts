@@ -4,7 +4,7 @@ import { teachingCases } from "../../core/src/cases";
 import { advanceRun, createRun, chooseDecision } from "../../core/src/engine";
 
 test("only a pending decision marks a station as urgent, including shared rooms", () => {
-  const start = createRun(teachingCases[0], "2026-11-24");
+  const start = createRun(teachingCases[0], "2026-11-25");
   expect(stationTasks(start).filter((t) => t.decision)).toHaveLength(0);
   const waiting = advanceRun(start, 100);
   const components = waiting.project.tasks.find((t) => t.id === "C")!;
@@ -20,42 +20,59 @@ test("only a pending decision marks a station as urgent, including shared rooms"
 });
 
 test("rooms stay sealed until their activities become reachable, then close", () => {
-  const start = createRun(teachingCases[0], "2026-11-24");
+  const start = createRun(teachingCases[0], "2026-11-25");
   const initial = roomStates(start);
-  // Only "Agree requirements" has no predecessors, so only Planning is open.
-  expect(initial["Planning"]).toBe("active");
-  expect(initial["Stores"]).toBe("locked");
-  expect(initial["Mission Control"]).toBe("locked");
-  expect(initial["Commons"]).toBe("locked");
-  // Rooms without any activity are never sealed.
-  expect(initial["Observatory"]).toBe("open");
+  // Only "Agree requirements" has no predecessors, so only the control center
+  // is active. Every department with scheduled work is still sealed, while
+  // departments the project never uses stay open.
+  expect(initial["Project Control Center"]).toBe("active");
+  for (const room of [
+    "Finance & Resources",
+    "Engineering & Innovation Lab",
+    "Human Resources",
+    "Break Room",
+    "Open Space",
+    "Executive Management",
+  ])
+    expect(initial[room]).toBe("locked");
+  expect(initial["Client Meeting Room"]).toBe("open");
 
   const progressed = advanceRun(start, 2);
   const mid = roomStates(progressed);
-  // Once the requirements activity finishes, its successors' rooms unlock.
-  expect(mid["Planning"]).toBe("done");
-  expect(mid["Stores"]).toBe("active");
-  expect(mid["Mission Control"]).toBe("active");
-  // Firmware still waits on the electronics design, so Power stays sealed.
-  expect(mid["Power"]).toBe("locked");
-  // Downstream rooms remain sealed.
-  expect(mid["Protection Lab"]).toBe("locked");
-  expect(mid["Commons"]).toBe("locked");
+  // Once the requirements activity finishes, electronics design, procurement
+  // and the enclosure design all become reachable in parallel.
+  expect(mid["Project Control Center"]).toBe("active");
+  expect(mid["Finance & Resources"]).toBe("active");
+  expect(mid["Engineering & Innovation Lab"]).toBe("active");
+  // Downstream departments remain sealed; the unused meeting room stays open.
+  expect(mid["Human Resources"]).toBe("locked");
+  expect(mid["Break Room"]).toBe("locked");
+  expect(mid["Open Space"]).toBe("locked");
+  expect(mid["Executive Management"]).toBe("locked");
+  expect(mid["Client Meeting Room"]).toBe("open");
 
   let finished = advanceRun(progressed, 100);
-  if (finished.pendingEventId)
-    finished = chooseDecision(finished, finished.pendingEventId, "wait");
-  finished = advanceRun(finished, 100);
+  while (finished.pendingEventId) {
+    const event = finished.project.events.find(
+      (e) => e.id === finished.pendingEventId,
+    )!;
+    finished = chooseDecision(
+      finished,
+      finished.pendingEventId,
+      event.options[0].id,
+    );
+    finished = advanceRun(finished, 100);
+  }
   const final = roomStates(finished);
   for (const room of [
-    "Planning",
-    "Mission Control",
-    "Stores",
-    "Power",
-    "Protection Lab",
-    "Clinic",
-    "Commons",
+    "Project Control Center",
+    "Finance & Resources",
+    "Engineering & Innovation Lab",
+    "Human Resources",
+    "Break Room",
+    "Open Space",
+    "Executive Management",
   ])
     expect(final[room]).toBe("done");
-  expect(final["Observatory"]).toBe("open");
+  expect(final["Client Meeting Room"]).toBe("open");
 });

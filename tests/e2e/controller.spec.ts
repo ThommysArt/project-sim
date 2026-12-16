@@ -121,16 +121,17 @@ test("controller bindings, station input and project feedback", async ({
   await expect.poll(pulses).toEqual([85]);
   await task.getByRole("button", { name: "Close", exact: true }).click();
   await expect(task).not.toBeVisible();
-  // Sealed rooms are physically closed: walking south leaves Planning through
-  // its open door and enters Observatory, an always-open room.
-  await press(13);
-  await expect(page.locator(".ship-room")).toContainText("Observatory", {
-    timeout: 15000,
-  });
+  // Walking north leaves the control center through its open door into the
+  // atrium; heading back south returns to the department floor.
   await press(12);
-  await expect(page.locator(".ship-room")).toContainText("Planning", {
+  await expect(page.locator(".ship-room")).toContainText("Atrium", {
     timeout: 15000,
   });
+  await press(13);
+  await expect(page.locator(".ship-room")).toContainText(
+    "Project Control Center",
+    { timeout: 15000 },
+  );
   await press();
 
   await page.getByRole("button", { name: "Calendar", exact: true }).click();

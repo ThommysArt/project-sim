@@ -2,7 +2,7 @@ import { walkingSheet } from "./crew";
 import Phaser from "phaser";
 import { roomName } from "@aspen/core";
 import { Navigation, type NavRect, type Point } from "./navigation";
-import { shipRooms } from "./rooms";
+import { departments, departmentInfo, shipRooms } from "./rooms";
 import type { RoomBoardEntry, RoomStatus } from "./stations";
 export { shipRooms };
 export type { RoomStatus };
@@ -34,6 +34,7 @@ export interface WorldHandle {
   locate: (room: string) => void;
   setZoom: (zoom: number) => void;
   setAudio: (enabled: boolean) => void;
+  setSpeed: (value: number) => void;
 }
 interface Worker {
   sprite: Phaser.GameObjects.Sprite;
@@ -45,6 +46,12 @@ interface Worker {
   working: boolean;
   progress: number;
   lastClank: number;
+}
+interface Ambient {
+  sprite: Phaser.GameObjects.Sprite;
+  dept: string;
+  path: Point[];
+  wait: number;
 }
 interface DoorPanel {
   group: Phaser.GameObjects.Container;
@@ -84,6 +91,7 @@ export function createShip(
   let stationHint = "E";
   const pressed = new Set<string>();
   let audio = true;
+  let moveSpeed = 1.5;
   const steps = [1, 2, 3].map((i) => {
     const sound = new Audio(`/assets/audio/step${i}.wav`);
     sound.volume = 0.11;
@@ -245,6 +253,8 @@ export function createShip(
     doors = new Map<string, DoorPanel[]>();
     props = new Map<string, RoomProps>();
     workers = new Map<string, Worker>();
+    ambients: Ambient[] = [];
+    ambientSignature = "";
     prevStatus: Partial<Record<string, RoomStatus>> = {};
     roomsPrimed = false;
     sealedNear = false;
@@ -265,7 +275,7 @@ export function createShip(
       scene = this;
     }
     preload() {
-      this.load.image("ship", "/assets/station.webp");
+      this.load.image("ship", "/assets/hq-floor.svg");
       this.load.json("nav", "/assets/navigation.json");
       this.load.spritesheet("unit", walkingSheet(), {
         frameWidth: 192,
@@ -439,21 +449,25 @@ export function createShip(
         closed: true,
       };
     }
-    // Room equipment that powers on when work starts and dims when finished.
+    // Department equipment that powers on when work starts and dims when
+    // finished. Each department draws its own furniture set along the walls so
+    // the walking lanes in the middle stay clear.
     drawProps(room: (typeof shipRooms)[number]) {
       const [bx, by, bw, bh] = room.box;
       const g = this.add.graphics();
-      const desk = (dx: number, dy: number) => {
+      const info = departmentInfo(room.name);
+      const accent = info ? parseInt(info.accent.slice(1), 16) : 0x57e6ff;
+      const desk = (dx: number, dy: number, w = 110, h = 56) => {
         g.fillStyle(0x1c2a47, 1)
-          .fillRoundedRect(dx, dy, 96, 50, 8)
+          .fillRoundedRect(dx, dy, w, h, 8)
           .lineStyle(3, 0x3a5079, 1)
-          .strokeRoundedRect(dx, dy, 96, 50, 8);
+          .strokeRoundedRect(dx, dy, w, h, 8);
         g.fillStyle(0x0e2a3a, 1)
-          .fillRoundedRect(dx + 14, dy + 8, 40, 26, 4)
-          .lineStyle(2, 0x57e6ff, 0.9)
-          .strokeRoundedRect(dx + 14, dy + 8, 40, 26, 4)
-          .fillStyle(0x57e6ff, 0.5)
-          .fillRect(dx + 20, dy + 14, 28, 4);
+          .fillRoundedRect(dx + w * 0.14, dy + h * 0.16, w * 0.72, h * 0.34, 4)
+          .lineStyle(2, accent, 0.9)
+          .strokeRoundedRect(dx + w * 0.14, dy + h * 0.16, w * 0.72, h * 0.34, 4)
+          .fillStyle(accent, 0.5)
+          .fillRect(dx + w * 0.2, dy + h * 0.26, w * 0.6, 4);
       };
       const crate = (dx: number, dy: number, s: number) => {
         g.fillStyle(0x2a2418, 1)
@@ -463,13 +477,156 @@ export function createShip(
           .lineBetween(dx, dy, dx + s, dy + s)
           .lineBetween(dx + s, dy, dx, dy + s);
       };
-      desk(bx + 70, by + bh * 0.22);
-      desk(bx + bw - 170, by + bh * 0.58);
-      crate(bx + bw * 0.46, by + bh * 0.78, 46);
-      crate(bx + bw * 0.46 + 52, by + bh * 0.78 + 8, 38);
-      // overhead pipe run
-      g.lineStyle(10, 0x141d33, 1).lineBetween(bx + 40, by + 26, bx + bw - 40, by + 26);
-      g.lineStyle(3, 0x3a5079, 0.8).lineBetween(bx + 40, by + 22, bx + bw - 40, by + 22);
+      const tank = (dx: number, dy: number, w: number, h: number) => {
+        g.fillStyle(0x16233c, 1)
+          .fillRoundedRect(dx, dy, w, h, w / 2)
+          .lineStyle(3, 0x0a0f1e, 1)
+          .strokeRoundedRect(dx, dy, w, h, w / 2);
+        g.fillStyle(accent, 0.4).fillRoundedRect(
+          dx + 6,
+          dy + h * 0.5,
+          w - 12,
+          h * 0.42,
+          w / 3,
+        );
+      };
+      const sofa = (dx: number, dy: number, w: number) => {
+        g.fillStyle(0x3a2418, 1)
+          .fillRoundedRect(dx, dy, w, 64, 14)
+          .lineStyle(3, 0x0a0f1e, 1)
+          .strokeRoundedRect(dx, dy, w, 64, 14);
+        g.fillStyle(accent, 0.45)
+          .fillRoundedRect(dx + 8, dy + 8, w - 16, 22, 10);
+      };
+      const screen = (dx: number, dy: number, w: number, h: number) => {
+        g.fillStyle(0x0a1626, 1)
+          .fillRoundedRect(dx, dy, w, h, 6)
+          .lineStyle(3, 0x0a0f1e, 1)
+          .strokeRoundedRect(dx, dy, w, h, 6);
+        g.lineStyle(3, accent, 0.9);
+        for (let i = 1; i <= 3; i++)
+          g.lineBetween(dx + w * 0.15, dy + (h * i) / 4, dx + w * 0.85, dy + (h * i) / 4);
+      };
+      switch (info?.furniture) {
+        case "desks": {
+          // Open Space: shared desk rows up top and bottom, Kanban wall right.
+          for (let r = 0; r < 2; r++)
+            for (let c = 0; c < 5; c++)
+              desk(bx + 60 + c * ((bw - 320) / 4), by + 70 + r * 150);
+          for (let c = 0; c < 4; c++)
+            desk(bx + 120 + c * ((bw - 400) / 3), by + bh - 260);
+          for (let b = 0; b < 3; b++)
+            screen(bx + bw - 150, by + 90 + b * 120, 90, 70);
+          break;
+        }
+        case "screens": {
+          // Control Center: monitoring wall and ops consoles.
+          for (let i = 0; i < 6; i++)
+            screen(bx + 50 + i * ((bw - 140) / 6), by + 60, (bw - 140) / 6 - 30, 90);
+          for (let i = 0; i < 4; i++)
+            desk(bx + 70 + i * ((bw - 240) / 3), by + bh - 140, 130, 70);
+          // Emergency button on the console row.
+          g.fillStyle(0xff4455, 1)
+            .fillCircle(bx + bw / 2, by + bh - 105, 16)
+            .lineStyle(3, 0x0a0f1e, 1)
+            .strokeCircle(bx + bw / 2, by + bh - 105, 16);
+          break;
+        }
+        case "conference": {
+          // Client room: presentation wall, conference table and seats.
+          screen(bx + bw / 2 - 220, by + 55, 440, 110);
+          g.fillStyle(0x2a2350, 1)
+            .fillRoundedRect(bx + bw / 2 - 330, by + bh / 2 - 60, 660, 120, 16)
+            .lineStyle(3, 0x0a0f1e, 1)
+            .strokeRoundedRect(bx + bw / 2 - 330, by + bh / 2 - 60, 660, 120, 16);
+          for (let i = 0; i < 6; i++) {
+            const cx = bx + bw / 2 - 270 + i * 108;
+            g.fillStyle(0x2a3a5f, 1)
+              .fillCircle(cx, by + bh / 2 - 95, 20)
+              .lineStyle(3, 0x0a0f1e, 1)
+              .strokeCircle(cx, by + bh / 2 - 95, 20);
+            g.fillCircle(cx, by + bh / 2 + 95, 20).strokeCircle(cx, by + bh / 2 + 95, 20);
+          }
+          break;
+        }
+        case "boardroom": {
+          // Executive suite: board table, chairs and a sideboard.
+          g.fillStyle(0x2b2416, 1)
+            .fillRoundedRect(bx + bw / 2 - 260, by + bh / 2 - 80, 520, 160, 20)
+            .lineStyle(3, 0x0a0f1e, 1)
+            .strokeRoundedRect(bx + bw / 2 - 260, by + bh / 2 - 80, 520, 160, 20);
+          for (let i = 0; i < 5; i++) {
+            const cx = bx + bw / 2 - 200 + i * 100;
+            g.fillStyle(0x2a3a5f, 1)
+              .fillCircle(cx, by + bh / 2 - 125, 22)
+              .strokeCircle(cx, by + bh / 2 - 125, 22)
+              .fillCircle(cx, by + bh / 2 + 125, 22)
+              .strokeCircle(cx, by + bh / 2 + 125, 22);
+          }
+          crate(bx + 60, by + 70, 60);
+          crate(bx + 130, by + 90, 46);
+          screen(bx + bw - 220, by + 60, 160, 90);
+          break;
+        }
+        case "terminals": {
+          // Finance: terminal rows, ledger cabinets and a vault.
+          for (let r = 0; r < 3; r++)
+            for (let c = 0; c < 2; c++)
+              desk(bx + 60 + c * 330, by + 80 + r * 190, 280, 90);
+          for (let i = 0; i < 3; i++) {
+            g.fillStyle(0x1d2418, 1)
+              .fillRoundedRect(bx + bw - 130, by + 70 + i * 110, 80, 84, 8)
+              .lineStyle(3, 0x0a0f1e, 1)
+              .strokeRoundedRect(bx + bw - 130, by + 70 + i * 110, 80, 84, 8);
+            g.lineStyle(3, accent, 0.9).strokeCircle(bx + bw - 90, by + 112 + i * 110, 18);
+          }
+          break;
+        }
+        case "hr": {
+          // HR: paired interview desks, a waiting bench and filing.
+          desk(bx + bw / 2 - 330, by + bh / 2 - 90, 240, 90);
+          desk(bx + bw / 2 + 90, by + bh / 2 - 90, 240, 90);
+          sofa(bx + 50, by + bh - 120, bw - 100);
+          crate(bx + bw - 170, by + 60, 56);
+          crate(bx + bw - 110, by + 76, 44);
+          break;
+        }
+        case "break": {
+          // Break room: sofas, coffee machine and a snack counter.
+          sofa(bx + 50, by + 70, 380);
+          sofa(bx + bw - 430, by + bh - 134, 380);
+          g.fillStyle(0x241a12, 1)
+            .fillRoundedRect(bx + bw / 2 - 60, by + bh - 160, 120, 80, 10)
+            .lineStyle(3, 0x0a0f1e, 1)
+            .strokeRoundedRect(bx + bw / 2 - 60, by + bh - 160, 120, 80, 10);
+          g.fillStyle(accent, 1).fillRoundedRect(bx + bw / 2 - 34, by + bh - 146, 68, 26, 6);
+          desk(bx + 60, by + bh / 2 - 40, 200, 80);
+          break;
+        }
+        case "lab": {
+          // Innovation lab: benches, prototype tanks and a robot arm.
+          for (let i = 0; i < 3; i++)
+            desk(bx + 50 + i * 220, by + bh - 160, 190, 90);
+          for (let i = 0; i < 3; i++) tank(bx + 60 + i * 110, by + 80, 64, 150);
+          g.lineStyle(10, 0x3a5079, 1);
+          g.lineBetween(bx + bw - 140, by + bh - 80, bx + bw - 60, by + bh - 190);
+          g.lineBetween(bx + bw - 60, by + bh - 190, bx + bw - 20, by + bh - 150);
+          g.fillStyle(accent, 1)
+            .fillCircle(bx + bw - 20, by + bh - 150, 20)
+            .lineStyle(3, 0x0a0f1e, 1)
+            .strokeCircle(bx + bw - 20, by + bh - 150, 20);
+          break;
+        }
+        default: {
+          desk(bx + 70, by + bh * 0.22);
+          desk(bx + bw - 170, by + bh * 0.58);
+          crate(bx + bw * 0.46, by + bh * 0.78, 46);
+          crate(bx + bw * 0.46 + 52, by + bh * 0.78 + 8, 38);
+        }
+      }
+      // Ceiling light strips on every department.
+      g.lineStyle(8, 0x141d33, 1).lineBetween(bx + 40, by + 26, bx + bw - 40, by + 26);
+      g.lineStyle(3, accent, 0.55).lineBetween(bx + 40, by + 22, bx + bw - 40, by + 22);
       const group = this.add.container(0, 0, [g]);
       group.setDepth(7);
       group.setAlpha(0);
@@ -477,7 +634,8 @@ export function createShip(
     }
     create() {
       this.nav = new Navigation(this.cache.json.get("nav"));
-      this.add.image(0, 0, "ship").setOrigin(0).setScale(3);
+      // hq-floor.svg rasterizes at 2x its viewBox, so 1.5 lands on 4608x3072.
+      this.add.image(0, 0, "ship").setOrigin(0).setScale(1.5);
       this.roomLayer = this.add.container(0, 0).setDepth(8);
       const puff = this.make.graphics();
       puff
@@ -546,7 +704,9 @@ export function createShip(
           repeat: -1,
         });
       }
-      const spawn = this.nav.point(this.nav.nearest({ x: 675, y: 540 }));
+      const spawnDept =
+        departmentInfo("Project Control Center") ?? departments[0];
+      const spawn = this.nav.point(this.nav.nearest(spawnDept));
       this.shadow = this.add
         .ellipse(spawn.x, spawn.y, 105, 30, 0x060b25, 0.28)
         .setDepth(9);
@@ -757,7 +917,8 @@ export function createShip(
         const closed = sealedStatuses.includes(status);
         const props = this.props.get(room.name);
         if (props) {
-          const target = status === "active" ? 1 : status === "done" ? 0.22 : 0;
+          const target =
+            status === "active" ? 1 : status === "done" ? 0.3 : 0.55;
           if (props.powered !== (status === "active")) {
             props.powered = status === "active";
             if (!first && status === "active") sfx.powerUp();
@@ -790,6 +951,7 @@ export function createShip(
       }
       this.nav.setSealed(sealedRects);
       this.ejectIfSealed();
+      this.syncAmbients();
     }
     syncAlarm() {
       const target = alarmRoom
@@ -1022,6 +1184,109 @@ export function createShip(
         worker.ring.setPosition(s.x, s.y);
       }
     }
+    // Staff populate every accessible department: executives hold court in the
+    // boardroom, engineers tinker in the lab, everyone mingles in the break
+    // room. Sealed departments empty out; reopened ones refill.
+    ambientSpot(dept: (typeof departments)[number]): Point | null {
+      const [bx, by, bw, bh] = dept.box;
+      for (let i = 0; i < 14; i++) {
+        const target = {
+          x: bx + 100 + Math.random() * (bw - 200),
+          y: by + 100 + Math.random() * (bh - 200),
+        };
+        const index = this.nav.nearest(target);
+        if (index < 0) continue;
+        const p = this.nav.point(index);
+        if (p.x >= bx && p.x < bx + bw && p.y >= by && p.y < by + bh)
+          return p;
+      }
+      return null;
+    }
+    syncAmbients() {
+      const signature = departments
+        .map((d) =>
+          sealedStatuses.includes(rooms[d.name]?.status || "open") ? "0" : "1",
+        )
+        .join("");
+      if (signature === this.ambientSignature) return;
+      this.ambientSignature = signature;
+      for (const ambient of this.ambients) ambient.sprite.destroy();
+      this.ambients = [];
+      const textures = ["crew1", "crew2", "crew3"];
+      departments.forEach((dept, di) => {
+        const status = rooms[dept.name]?.status || "open";
+        if (sealedStatuses.includes(status)) return;
+        for (let i = 0; i < dept.staff; i++) {
+          const spot = this.ambientSpot(dept);
+          if (!spot) continue;
+          const texture = textures[(di * 5 + i * 3) % textures.length];
+          const sprite = this.add
+            .sprite(spot.x, spot.y, texture, 1)
+            .setDisplaySize(80, 106)
+            .setOrigin(0.5, 0.97)
+            .setDepth(9);
+          if (dept.name === "Executive Management")
+            sprite.setTint(0xdfe6f5);
+          this.ambients.push({
+            sprite,
+            dept: dept.name,
+            path: [],
+            wait: 600 + Math.random() * 2400,
+          });
+          sprite.play(`${texture}-work`, true);
+        }
+      });
+    }
+    updateAmbients(delta: number) {
+      for (const ambient of this.ambients) {
+        const s = ambient.sprite;
+        if (ambient.wait > 0) {
+          ambient.wait -= delta;
+          continue;
+        }
+        if (!ambient.path.length) {
+          const dept = departmentInfo(ambient.dept);
+          if (!dept) continue;
+          const [bx, by, bw, bh] = dept.box;
+          for (let tries = 0; tries < 10 && !ambient.path.length; tries++) {
+            const target = {
+              x: bx + 90 + Math.random() * (bw - 180),
+              y: by + 90 + Math.random() * (bh - 180),
+            };
+            const path = this.nav.path(s, target);
+            if (path.length > 1) ambient.path = path;
+          }
+          if (!ambient.path.length) {
+            ambient.wait = 1500;
+            continue;
+          }
+        }
+        const next = ambient.path[0];
+        const dx = next.x - s.x,
+          dy = next.y - s.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 12) {
+          ambient.path.shift();
+          if (!ambient.path.length) {
+            ambient.wait = 1600 + Math.random() * 3800;
+            s.play(`${s.texture.key}-work`, true);
+          }
+          continue;
+        }
+        const step = Math.min((150 * Math.min(delta, 100)) / 1000, dist);
+        const moved = this.nav.move(
+          { x: s.x, y: s.y },
+          (dx / dist) * step,
+          (dy / dist) * step,
+        );
+        s.setPosition(moved.x, moved.y);
+        s.setFlipX(dx < 0);
+        const facing =
+          Math.abs(dx) > Math.abs(dy) ? 4 : dy < 0 ? 8 : 0;
+        const key = `${s.texture.key}-walk-${facing}`;
+        if (s.anims.currentAnim?.key !== key) s.play(key, true);
+      }
+    }
     updateStationHint() {
       if (!this.stationText) return;
       this.stationText.setText(
@@ -1099,6 +1364,7 @@ export function createShip(
       if (!this.player) return;
       this.clock += delta;
       this.updateWorkers(delta);
+      this.updateAmbients(delta);
       if (this.alarmRoomName && audio) {
         this.alarmClock += delta;
         if (this.alarmClock > 560) {
@@ -1142,7 +1408,7 @@ export function createShip(
       const length = Math.hypot(dx, dy);
       if (length) {
         const distance = Math.min(
-          (340 * speed * Math.min(delta, 100)) / 1000,
+          (340 * moveSpeed * speed * Math.min(delta, 100)) / 1000,
           this.path.length ? length : Infinity,
         );
         const before = { x: this.player.x, y: this.player.y };
@@ -1158,7 +1424,7 @@ export function createShip(
           this.facing = Math.abs(dx) > Math.abs(dy) ? 4 : dy < 0 ? 8 : 0;
           this.player.setFlipX(this.facing === 4 && dx < 0);
           this.player.play(`walk-${this.facing}`, true);
-          if (audio && this.clock - lastStep > 260) {
+          if (audio && this.clock - lastStep > 260 / moveSpeed) {
             lastStep = this.clock;
             const sound = steps[stepIndex++ % steps.length];
             sound.currentTime = 0;
@@ -1182,7 +1448,7 @@ export function createShip(
             this.player.y >= r.box[1] &&
             this.player.x < r.box[0] + r.box[2] &&
             this.player.y < r.box[1] + r.box[3],
-        )?.name || "Hallway";
+        )?.name || "Atrium";
       if (room !== this.room) {
         this.room = room;
         onRoom(room);
@@ -1286,6 +1552,9 @@ export function createShip(
     },
     setAudio(value) {
       audio = value;
+    },
+    setSpeed(value) {
+      moveSpeed = Phaser.Math.Clamp(value, 0.25, 4);
     },
   };
 }

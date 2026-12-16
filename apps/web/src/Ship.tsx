@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { type RunState, type Task, money, workingDate } from "@aspen/core";
 import { dependenciesMet, linkLabel, roomName } from "@aspen/core";
-import { shipRooms } from "../../../packages/world/src/rooms";
+import { departmentInfo, shipRooms } from "../../../packages/world/src/rooms";
 import type { WorldHandle } from "@aspen/world";
 import { formatDate, useDialogFocus } from "./ui";
 import { MenuHints, useControlHints } from "./ControlHints";
@@ -43,6 +43,7 @@ export function Ship({
   map,
   onMapChange,
   paused,
+  moveSpeed,
 }: {
   run: RunState;
   onHome: () => void;
@@ -54,17 +55,19 @@ export function Ship({
   map: boolean;
   onMapChange: (open: boolean) => void;
   paused: boolean;
+  moveSpeed: number;
 }) {
   const parent = useRef<HTMLDivElement>(null),
     mapDialog = useRef<HTMLDivElement>(null),
-    callbacks = useRef({ onTask, run });
+    callbacks = useRef({ onTask, run }),
+    speedRef = useRef(moveSpeed);
   const taskNames = new globalThis.Map(
     run.project.tasks.map((t) => [t.id, t.name]),
   );
   const hints = useControlHints();
   useDialogFocus(mapDialog, map);
   callbacks.current = { onTask, run };
-  const [room, setRoom] = useState("Commons"),
+  const [room, setRoom] = useState("Project Control Center"),
     [ready, setReady] = useState(false),
     [showTasks, setShowTasks] = useState(() => window.innerWidth > 760);
   useEffect(() => {
@@ -82,6 +85,7 @@ export function Ship({
         },
         () => setReady(true),
       );
+      world.current?.setSpeed(speedRef.current);
     });
     return () => {
       disposed = true;
@@ -89,6 +93,10 @@ export function Ship({
       world.current = null;
     };
   }, []);
+  speedRef.current = moveSpeed;
+  useEffect(() => {
+    world.current?.setSpeed(moveSpeed);
+  }, [moveSpeed, world]);
   const board = roomBoard(run);
   const states = Object.fromEntries(
     Object.entries(board).map(([name, entry]) => [name, entry.status]),
@@ -147,6 +155,13 @@ export function Ship({
   const complete = run.project.tasks.filter(
     (t) => run.activities[t.id].status === "done",
   ).length;
+  const pendingEvent = run.project.events.find(
+    (e) => e.id === run.pendingEventId,
+  );
+  const objective = run.project.tasks.find(
+    (t) => run.activities[t.id].status !== "done",
+  );
+  const dept = departmentInfo(room);
   const date = workingDate(
     run.startDate,
     Math.max(1, run.day),
@@ -277,7 +292,7 @@ export function Ship({
             <kbd>{hints.menu}</kbd> Menu
           </span>
         </div>
-        <div className="ship-room">
+        <div className="ship-room" title={dept?.blurb}>
           <MapPin size={18} />
           {room}
           {statusLabel[roomStatus] && (
@@ -285,6 +300,19 @@ export function Ship({
               {statusLabel[roomStatus]}
             </span>
           )}
+        </div>
+        <div
+          className={`ship-objective ${pendingEvent ? "alert" : ""}`}
+          role="status"
+        >
+          <span>
+            {pendingEvent
+              ? `Decision required: ${pendingEvent.title}`
+              : objective
+                ? `Objective: ${objective.name}`
+                : "All activities complete"}
+          </span>
+          {dept && <small>{dept.blurb}</small>}
         </div>
         <div className="touch-pad">
           {[
@@ -334,8 +362,8 @@ export function Ship({
           <div className="map-image-wrap">
             <div className="map-plan">
               <img
-                src="/assets/station.webp"
-                alt="Full layout of Aster Works"
+                src="/assets/hq-floor.svg"
+                alt="Full layout of the Aster Works headquarters"
               />
               {shipRooms.map((station) => {
                 const status = states[station.name] || "open";

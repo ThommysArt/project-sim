@@ -43,9 +43,9 @@ describe("Navigation sealing", () => {
     expect(nav.open(70, 30)).toBe(true);
   });
 
-  it("seals a real ship room so its interior is unreachable", () => {
+  it("seals a real department so its interior is unreachable", () => {
     const nav = new Navigation(data);
-    const commons = shipRooms.find((r) => r.name === "Commons")!;
+    const commons = shipRooms.find((r) => r.name === "Open Space")!;
     const [x, y, w, h] = commons.box;
     nav.setSealed([{ x, y, w, h }]);
     const cx = x + w / 2,

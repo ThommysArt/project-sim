@@ -54,6 +54,11 @@ import { useGameNavigation } from "./useGameNavigation";
 import { Ship } from "./Ship";
 import { ControllerSettings } from "./ControllerSettings";
 import { audioEnabled, setAudioEnabled, playSound } from "./audio";
+import {
+  loadWorldSettings,
+  saveWorldSettings,
+  type WorldSettings,
+} from "./worldSettings";
 import { Calendar } from "./Calendar";
 import { Activities, Resources, Budget, Risks, Reports } from "./Panels";
 import { ImportProject } from "./ImportProject";
@@ -115,6 +120,7 @@ export function App({
     [showDecision, setShowDecision] = useState(true),
     [selectedOption, setSelectedOption] = useState("");
   const [controller, setController] = useState(loadControllerSettings);
+  const [worldSettings, setWorldSettings] = useState(loadWorldSettings);
   const app = useRef<HTMLDivElement>(null);
   const world = useRef<WorldHandle | null>(null);
   const controllerRef = useRef(controller);
@@ -122,6 +128,10 @@ export function App({
     controllerRef.current = settings;
     setController(settings);
     saveControllerSettings(settings);
+  }, []);
+  const updateWorldSettings = useCallback((settings: WorldSettings) => {
+    setWorldSettings(settings);
+    saveWorldSettings(settings);
   }, []);
   const closeSettings = useCallback(() => setSettings(false), []);
   const record = records?.find((r) => r._id === activeId),
@@ -348,6 +358,7 @@ export function App({
                 map={overlay === "map"}
                 onMapChange={setMap}
                 paused={!roaming}
+                moveSpeed={worldSettings.speed}
               />
             </div>
             {tab !== "ship" && (
@@ -934,6 +945,8 @@ export function App({
           connected={connected}
           controller={controller}
           onControllerChange={updateController}
+          worldSettings={worldSettings}
+          onWorldSettingsChange={updateWorldSettings}
         />
       )}
       {error && (
@@ -987,12 +1000,16 @@ function SettingsPanel({
   connected,
   controller,
   onControllerChange,
+  worldSettings,
+  onWorldSettingsChange,
 }: {
   onClose: () => void;
   mode: Workspace["mode"];
   connected: boolean;
   controller: ControllerPreferences;
   onControllerChange: (settings: ControllerPreferences) => void;
+  worldSettings: WorldSettings;
+  onWorldSettingsChange: (settings: WorldSettings) => void;
 }) {
   const [sound, setSound] = useState(audioEnabled),
     [message, setMessage] = useState(""),
@@ -1046,6 +1063,29 @@ function SettingsPanel({
           {message}
         </p>
       )}
+      <h3 className="subheading">World</h3>
+      <div className="controller-options">
+        <label>
+          <span>
+            Movement speed{" "}
+            <output>{Math.round(worldSettings.speed * 100)}%</output>
+          </span>
+          <input
+            aria-label="Movement speed"
+            type="range"
+            min="50"
+            max="300"
+            step="5"
+            value={Math.round(worldSettings.speed * 100)}
+            onChange={(e) =>
+              onWorldSettingsChange({
+                ...worldSettings,
+                speed: e.target.valueAsNumber / 100,
+              })
+            }
+          />
+        </label>
+      </div>
       <h3 className="subheading">Audio</h3>
       <label className="checkbox-label">
         <input

@@ -32,18 +32,22 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   );
   await page.screenshot({ path: "/tmp/aspen-ship.png" });
   await page.getByRole("button", { name: "Station map" }).click();
-  await expect(page.locator(".map-plan .here")).toHaveText("Planning");
+  await expect(page.locator(".map-plan .here")).toHaveText(
+    "Project Control Center",
+  );
   await expect(page.locator(".map-plan img")).toHaveJSProperty(
     "complete",
     true,
   );
   await page.getByRole("button", { name: "Close map" }).click();
-  // Observatory is directly south of Planning and has no scheduled work, so
-  // its blast doors stay open while task rooms around it are sealed.
+  // Walking south leaves the control center through its open door, crosses
+  // the north corridor and enters the Client Meeting Room, which has no
+  // scheduled work.
   await page.keyboard.down("s");
-  await expect(page.locator(".ship-room")).toContainText("Observatory", {
-    timeout: 15000,
-  });
+  await expect(page.locator(".ship-room")).toContainText(
+    "Client Meeting Room",
+    { timeout: 15000 },
+  );
   await page.keyboard.up("s");
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
@@ -62,14 +66,28 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   ).not.toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
+    page.getByText("Calibration drift detected", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: /Send the unit to an accredited lab/ })
+    .click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(
+    page.getByText("Client requests an earlier handover", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Pay the team overtime/ }).click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(
     page.getByRole("button", { name: "Completed", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Project debrief", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".report-metrics")).toContainText("19");
-  await expect(page.locator(".report-metrics")).toContainText("6,800");
+  await expect(page.locator(".report-metrics")).toContainText("21");
+  await expect(page.locator(".report-metrics")).toContainText("10,000");
   await page.screenshot({ path: "/tmp/aspen-report.png", fullPage: true });
   await page.reload();
   await expect(assembly).toContainText(
@@ -79,16 +97,24 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     timeout: 30000,
   });
   await page.getByRole("button", { name: "Reports", exact: true }).click();
-  await expect(page.locator(".report-metrics")).toContainText("19");
+  await expect(page.locator(".report-metrics")).toContainText("21");
   await page.getByRole("button", { name: "Replay case", exact: true }).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: /Expedite the shipment/ }).click();
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page
+    .getByRole("button", { name: /Send the unit to an accredited lab/ })
+    .click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: /Pay the team overtime/ }).click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.locator(".report-metrics")).toContainText("18");
-  await expect(page.locator(".report-metrics")).toContainText("7,400");
+  await expect(page.locator(".report-metrics")).toContainText("10,600");
   expect(errors).toEqual([]);
 });
 

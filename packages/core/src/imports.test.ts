@@ -264,7 +264,7 @@ describe("source draft normalization", () => {
             cost: "100",
             predecessors: "",
             resources: "",
-            room: "Planning",
+            room: "Project Control Center",
           },
         ],
         {
@@ -285,6 +285,6 @@ it("imports a former room identifier without changing the project schedule or co
   const legacy = JSON.parse(JSON.stringify(saved));
   legacy.tasks[0].room = "Admin";
   const imported = validateCase(legacy);
-  expect(imported.tasks[0].room).toBe("Planning");
+  expect(imported.tasks[0].room).toBe("Project Control Center");
   expect(imported.tasks).toEqual(saved.tasks);
 });

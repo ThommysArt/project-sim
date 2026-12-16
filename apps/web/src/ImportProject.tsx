@@ -314,7 +314,7 @@ export function ImportProject({
                   cost: "",
                   predecessors: "",
                   resources: "",
-                  room: "Planning",
+                  room: "Project Control Center",
                 },
               ]);
             }}
@@ -619,7 +619,7 @@ export function ImportProject({
                         cost: "",
                         predecessors: "",
                         resources: "",
-                        room: "Planning",
+                        room: "Project Control Center",
                       },
                     ])
                   }

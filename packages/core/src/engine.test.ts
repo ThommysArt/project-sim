@@ -6,109 +6,285 @@ import {
   advanceRun,
   chooseDecision,
   baseline,
+  report,
   seededValue,
   workingDate,
 } from "./engine";
-import { validateCase } from "./model";
+import { validateCase, type ProjectCase, type RunState } from "./model";
 
-const finish = (index: number, option: string, seed = 42) => {
-  let run = advanceRun(
-    createRun(teachingCases[index], "2026-11-24", seed),
-    1000,
-  );
-  expect(run.pendingEventId).not.toBeNull();
-  run = chooseDecision(run, run.pendingEventId!, option);
-  return advanceRun(run, 1000);
+const startDate = (project: ProjectCase) =>
+  project.id === "laboratory-installation" ? "2026-03-02" : "2026-11-25";
+
+// Resolve every pending event with the supplied option per event id,
+// falling back to each event's first option, until the run completes.
+const play = (
+  project: ProjectCase,
+  choices: Record<string, string> = {},
+  seed = 42,
+): RunState => {
+  let run = createRun(project, startDate(project), seed);
+  for (let guard = 0; guard < 60 && run.status !== "completed"; guard++) {
+    run = advanceRun(run, 10000);
+    if (run.status === "completed" || !run.pendingEventId) break;
+    const event = run.project.events.find(
+      (e) => e.id === run.pendingEventId,
+    )!;
+    run = chooseDecision(
+      run,
+      run.pendingEventId,
+      choices[run.pendingEventId] ?? event.options[0].id,
+    );
+  }
+  return run;
 };
+
+// Fixed responses for the events that are not under test, so each
+// expectation isolates a single decision.
+const rest = {
+  "sensor-prototype": {
+    "calibration-drift": "accredited-lab",
+    "client-handover": "overtime",
+  },
+  "service-migration": {
+    "training-venue": "book-alternative",
+    "load-test-bottleneck": "scale-out",
+    "secrets-exposure": "remediate",
+  },
+  "laboratory-installation": {
+    "layout-dispute": "escalate",
+    "equipment-delay": "expedite-order",
+    "airflow-nonconformance": "remediate",
+    "inspector-availability": "deputy-inspector",
+  },
+} as const;
+
 describe("approved teaching cases", () => {
   it.each([
-    [0, 18, 680000],
-    [1, 17, 510000],
-    [2, 16, 640000],
+    [0, 20, 840000],
+    [1, 22, 810000],
+    [2, 20, 990000],
   ])("baseline %i uses dependencies and exact costs", (index, days, cost) => {
     const run = baseline(teachingCases[index]);
     expect(run.day).toBe(days);
     expect(run.spentCents).toBe(cost);
   });
   it.each([
-    ["wait", 19, 680000],
-    ["expedite", 18, 740000],
+    ["wait", 21, 1000000],
+    ["expedite", 18, 1060000],
+    ["substitute", 19, 1025000],
   ])("supplier %s produces approved outcome", (option, days, cost) => {
-    const run = finish(0, option as string);
+    const run = play(teachingCases[0], {
+      "supplier-delay": option,
+      ...rest["sensor-prototype"],
+    });
     expect(run.day).toBe(days);
     expect(run.spentCents).toBe(cost);
+    expect(run.status).toBe("completed");
   });
   it.each([
-    ["wait", 19, 510000],
-    ["cover", 17, 580000],
+    ["wait", 23, 1010000],
+    ["cover", 21, 1080000],
   ])("absence %s produces approved outcome", (option, days, cost) => {
-    const run = finish(1, option as string);
+    const run = play(teachingCases[1], {
+      "developer-absence": option,
+      ...rest["service-migration"],
+    });
     expect(run.day).toBe(days);
     expect(run.spentCents).toBe(cost);
+  });
+  it("shortened verification trades schedule for a possible escaped defect", () => {
+    const hit = play(
+      teachingCases[1],
+      { "developer-absence": "shorten", ...rest["service-migration"] },
+      42,
+    );
+    expect(hit.day).toBe(24);
+    expect(hit.spentCents).toBe(1060000);
+    expect(hit.escapedDefects).toBe(1);
+    const miss = play(
+      teachingCases[1],
+      { "developer-absence": "shorten", ...rest["service-migration"] },
+      1,
+    );
+    expect(miss.day).toBe(21);
+    expect(miss.spentCents).toBe(970000);
+    expect(miss.escapedDefects).toBe(0);
   });
   it.each([
-    ["internal", 18, 730000],
-    ["external", 16, 760000],
-    ["extended", 17, 750000],
-  ])("rewiring %s produces approved outcome", (option, days, cost) => {
-    const run = finish(2, option as string);
-    expect(run.day).toBe(days);
-    expect(run.spentCents).toBe(cost);
-    expect(run.activities.G.status).toBe("done");
-  });
+    ["internal", 25, 1410000, "Technician", 3, 90000],
+    ["external", 24, 1440000, "Electrician", 1, 120000],
+    ["extended", 24, 1430000, "Technician", 2, 110000],
+  ])(
+    "rewiring %s produces approved outcome",
+    (option, days, cost, resource, duration, taskCost) => {
+      const run = play(teachingCases[2], {
+        rewiring: option,
+        ...rest["laboratory-installation"],
+      });
+      expect(run.day).toBe(days);
+      expect(run.spentCents).toBe(cost);
+      const rewire = run.project.tasks.find((t) => t.id === "R")!;
+      expect(rewire.duration).toBe(duration);
+      expect(rewire.costCents).toBe(taskCost);
+      expect(rewire.resources).toEqual([resource]);
+      expect(rewire.predecessors).toEqual([
+        { id: "D", type: "FS", lagDays: 0 },
+      ]);
+      expect(
+        run.project.tasks.find((t) => t.id === "E")!.predecessors,
+      ).toEqual([
+        { id: "C", type: "FS", lagDays: 0 },
+        { id: "R", type: "FS", lagDays: 0 },
+      ]);
+      expect(run.activities.M.status).toBe("done");
+    },
+  );
   it("freezes probabilistic outcomes and exposes them at the affected task", () => {
     for (const hit of [true, false]) {
       let seed = 0;
       while (seededValue(seed, "supplier-delay") < 0.2 !== hit) seed++;
       let run = advanceRun(
-        createRun(teachingCases[0], "2026-11-24", seed),
+        createRun(teachingCases[0], "2026-11-25", seed),
         1000,
       );
       run = chooseDecision(run, "supplier-delay", "substitute");
+      // The substitute always adds one compatibility day; the deferred risk
+      // only lands when the checks task becomes ready.
+      expect(run.project.tasks.find((t) => t.id === "G")!.duration).toBe(4);
       expect(run.log.some((l) => l.type === "risk")).toBe(false);
-      const final = advanceRun(run, 1000);
+      const final = play(
+        teachingCases[0],
+        {
+          "supplier-delay": "substitute",
+          ...rest["sensor-prototype"],
+        },
+        seed,
+      );
+      // Final duration nets the substitute (+1), the deferred risk (+2 on a
+      // hit) and the accredited-lab response (-1).
+      expect(final.project.tasks.find((t) => t.id === "G")!.duration).toBe(
+        hit ? 5 : 3,
+      );
+      expect(final.log.some((l) => l.type === "risk")).toBe(hit);
       expect(final.day).toBe(hit ? 21 : 19);
-      expect(final.spentCents).toBe(hit ? 745000 : 705000);
-      expect(advanceRun(run, 1000)).toEqual(final);
+      expect(final.spentCents).toBe(hit ? 1065000 : 1025000);
+      expect(advanceRun(final, 1000)).toEqual(final);
     }
   });
   it("records escaped defects even after mandatory recovery", () => {
     for (const hit of [true, false]) {
       let seed = 0;
       while (seededValue(seed, "developer-absence") < 0.5 !== hit) seed++;
-      const run = finish(1, "shorten", seed);
-      expect(run.day).toBe(hit ? 20 : 17);
-      expect(run.spentCents).toBe(hit ? 560000 : 470000);
+      const run = play(
+        teachingCases[1],
+        { "developer-absence": "shorten", ...rest["service-migration"] },
+        seed,
+      );
       expect(run.escapedDefects).toBe(hit ? 1 : 0);
+      expect(run.log.some((l) => l.type === "risk")).toBe(hit);
     }
+  });
+  it("resolves chained events one after another", () => {
+    // The procurement delay and the rewiring discovery both become ready on
+    // the same working day in the laboratory case.
+    let run = advanceRun(createRun(teachingCases[2], "2026-03-02"), 1000);
+    const days: number[] = [];
+    const seen: string[] = [];
+    for (let guard = 0; guard < 10 && run.pendingEventId; guard++) {
+      seen.push(run.pendingEventId);
+      days.push(run.day);
+      run = chooseDecision(
+        run,
+        run.pendingEventId,
+        run.project.events.find((e) => e.id === run.pendingEventId)!
+          .options[0].id,
+      );
+      run = advanceRun(run, 10000);
+    }
+    expect(seen).toEqual([
+      "layout-dispute",
+      "equipment-delay",
+      "rewiring",
+      "airflow-nonconformance",
+      "inspector-availability",
+    ]);
+    // equipment-delay and rewiring interrupt the same working day.
+    expect(days[1]).toBe(days[2]);
+    expect(run.status).toBe("completed");
+  });
+  it("keeps added activities out of the baseline plan", () => {
+    const run = play(teachingCases[2], {
+      rewiring: "internal",
+      ...rest["laboratory-installation"],
+    });
+    expect(run.original.tasks.some((t) => t.id === "R")).toBe(false);
+    expect(run.project.tasks.some((t) => t.id === "R")).toBe(true);
+    const plan = baseline(run.original, run.startDate);
+    expect(plan.activities.R).toBeUndefined();
+  });
+  it("honours typed links and calendar release dates", () => {
+    const project = teachingCases[1];
+    const cutover = project.tasks.find((t) => t.id === "J")!;
+    expect(cutover.predecessors).toContainEqual({
+      id: "F",
+      type: "FS",
+      lagDays: 1,
+    });
+    const training = project.tasks.find((t) => t.id === "K")!;
+    expect(training.predecessors).toContainEqual({
+      id: "E",
+      type: "SS",
+      lagDays: 1,
+    });
+    const plan = baseline(project);
+    // The soak gap keeps cutover behind the security review even when the
+    // verification tail is the long pole.
+    expect(plan.activities.J.startDay!).toBeGreaterThan(
+      plan.activities.I.finishDay!,
+    );
+    const lab = teachingCases[2];
+    const staffTraining = lab.tasks.find((t) => t.id === "J")!;
+    expect(staffTraining.notBeforeDate).toBe("2026-03-25");
+    const run = createRun(lab, "2026-03-02");
+    expect(run.activities.J.releaseDay).toBe(18);
+    expect(baseline(lab).activities.J.startDay).toBe(18);
+  });
+  it("surfaces resource contention as bottlenecks in the report", () => {
+    const run = play(teachingCases[2], rest["laboratory-installation"]);
+    const summary = report(run);
+    expect(
+      summary.bottlenecks.some((b) => b.task === "Run airflow and noise tests"),
+    ).toBe(true);
   });
 });
 describe("simulation invariants", () => {
   it("keeps checks behind assembly and acceptance behind successful checks", () => {
     const project = teachingCases[0];
-    expect(project.tasks.find((t) => t.id === "F")!.predecessors).toEqual([
-      { id: "E", type: "FS", lagDays: 0 },
-    ]);
     expect(project.tasks.find((t) => t.id === "G")!.predecessors).toEqual([
       { id: "F", type: "FS", lagDays: 0 },
+      { id: "E", type: "FS", lagDays: 0 },
     ]);
-    let run = createRun(project, "2026-11-24");
+    expect(project.tasks.find((t) => t.id === "J")!.predecessors).toEqual([
+      { id: "I", type: "FS", lagDays: 0 },
+    ]);
+    let run = createRun(project, "2026-11-25");
     while (run.status !== "completed") {
       const before = run;
       run = advanceRun(run, run.day + 1, { ignoreEvents: true });
       for (const [task, predecessor] of [
-        ["F", "E"],
         ["G", "F"],
+        ["G", "E"],
+        ["J", "I"],
       ]) {
         if (before.activities[predecessor].status !== "done")
           expect(run.activities[task].worked).toBe(0);
       }
     }
-    expect(run.activities.F.startDay!).toBeGreaterThan(
-      run.activities.E.finishDay!,
-    );
     expect(run.activities.G.startDay!).toBeGreaterThan(
       run.activities.F.finishDay!,
+    );
+    expect(run.activities.J.startDay!).toBeGreaterThan(
+      run.activities.I.finishDay!,
     );
   });
   it("keeps procurement independent of a one-day design slip", () => {
@@ -124,10 +300,10 @@ describe("simulation invariants", () => {
     expect(slipped.activities.C.startDay).toBe(plan.activities.C.startDay);
     expect(slipped.activities.C.finishDay).toBe(plan.activities.C.finishDay);
     expect(slipped.activities.D.startDay).toBe(plan.activities.D.startDay! + 1);
-    expect(slipped.activities.E.startDay!).toBeGreaterThan(
+    expect(slipped.activities.F.startDay!).toBeGreaterThan(
       slipped.activities.C.finishDay!,
     );
-    expect(slipped.activities.E.startDay!).toBeGreaterThan(
+    expect(slipped.activities.F.startDay!).toBeGreaterThan(
       slipped.activities.D.finishDay!,
     );
   });
@@ -135,14 +311,15 @@ describe("simulation invariants", () => {
     "keeps assembly blocked until the last day of %s is complete",
     (last) => {
       const project = structuredClone(teachingCases[0]);
-      project.tasks.find((t) => t.id === last)!.duration = last === "C" ? 9 : 6;
-      const start = createRun(project, "2026-11-24");
+      project.tasks.find((t) => t.id === last)!.duration =
+        last === "C" ? 9 : 6;
+      const start = createRun(project, "2026-11-25");
       expect(
         project.tasks
           .filter((task) => dependenciesMet(start, task))
           .map((t) => t.id),
       ).toEqual(["A"]);
-      const assembly = project.tasks.find((t) => t.id === "E")!;
+      const assembly = project.tasks.find((t) => t.id === "F")!;
       const before = advanceRun(start, 10, { ignoreEvents: true });
       expect(before.activities[last].worked).toBe(
         project.tasks.find((t) => t.id === last)!.duration - 1,
@@ -151,13 +328,14 @@ describe("simulation invariants", () => {
       expect(dependenciesMet(before, assembly)).toBe(false);
       const complete = advanceRun(before, 11, { ignoreEvents: true });
       expect(dependenciesMet(complete, assembly)).toBe(true);
-      expect(complete.activities.E.worked).toBe(0);
+      expect(complete.activities.F.worked).toBe(0);
       const final = advanceRun(complete, 30, { ignoreEvents: true });
-      expect(final.activities.E.startDay).toBe(12);
+      expect(final.activities.F.startDay).toBe(12);
       for (const task of project.tasks)
         for (const link of task.predecessors) {
+          const id = typeof link === "string" ? link : link.id;
           expect(final.activities[task.id].startDay!).toBeGreaterThan(
-            final.activities[link.id].finishDay!,
+            final.activities[id].finishDay!,
           );
         }
     },
@@ -178,7 +356,7 @@ describe("simulation invariants", () => {
           costCents: 50000,
           predecessors: [],
           resources: ["R"],
-          room: "Planning",
+          room: "Project Control Center",
         },
       ],
       events: [
@@ -246,7 +424,7 @@ describe("simulation invariants", () => {
           costCents: 100,
           predecessors: [],
           resources: ["R"],
-          room: "Planning",
+          room: "Project Control Center",
         },
         {
           id: "B",
@@ -255,7 +433,7 @@ describe("simulation invariants", () => {
           costCents: 100,
           predecessors: [{ id: "A", lagDays: 3 }],
           resources: [],
-          room: "Planning",
+          room: "Project Control Center",
         },
         {
           id: "C",
@@ -264,7 +442,7 @@ describe("simulation invariants", () => {
           costCents: 100,
           predecessors: ["A"],
           resources: [],
-          room: "Planning",
+          room: "Project Control Center",
         },
       ],
     });
@@ -289,7 +467,7 @@ describe("simulation invariants", () => {
           costCents: 100,
           predecessors: [],
           resources: [],
-          room: "Planning",
+          room: "Project Control Center",
         },
         {
           id: "B",
@@ -298,7 +476,7 @@ describe("simulation invariants", () => {
           costCents: 100,
           predecessors: [{ id: "A", type: "SS", lagDays: 1 }],
           resources: [],
-          room: "Planning",
+          room: "Project Control Center",
         },
         {
           id: "C",
@@ -307,7 +485,7 @@ describe("simulation invariants", () => {
           costCents: 100,
           predecessors: [{ id: "B", type: "FF", lagDays: 1 }],
           resources: [],
-          room: "Planning",
+          room: "Project Control Center",
         },
         {
           id: "D",
@@ -316,7 +494,7 @@ describe("simulation invariants", () => {
           costCents: 100,
           predecessors: [{ id: "A", type: "FS", lagDays: -2 }],
           resources: [],
-          room: "Planning",
+          room: "Project Control Center",
         },
       ],
     });
@@ -333,13 +511,13 @@ describe("simulation invariants", () => {
     expect(run.activities.D.finishDay).toBe(3);
   });
   it("stops before a decision activity progresses", () => {
-    const run = advanceRun(createRun(teachingCases[0], "2026-11-24"), 1000);
+    const run = advanceRun(createRun(teachingCases[0], "2026-11-25"), 1000);
     expect(run.day).toBe(2);
     expect(run.activities.C.worked).toBe(0);
     expect(advanceRun(run, 1000)).toEqual(run);
   });
   it("does not mutate a run and does not permit nonpending choices", () => {
-    const run = createRun(teachingCases[0], "2026-11-24");
+    const run = createRun(teachingCases[0], "2026-11-25");
     const saved = structuredClone(run);
     advanceRun(run, 3);
     expect(run).toEqual(saved);
@@ -371,7 +549,7 @@ describe("simulation invariants", () => {
   });
   it("rejects dependency cycles and missing resources", () => {
     const p = structuredClone(teachingCases[0]);
-    p.tasks[0].predecessors = [{ id: "G", type: "FS", lagDays: 0 }];
+    p.tasks[0].predecessors = [{ id: "J", type: "FS", lagDays: 0 }];
     expect(() => validateCase(p)).toThrow(/cycle/);
     p.tasks[0].predecessors = [];
     p.tasks[0].resources = ["missing"];
@@ -400,5 +578,37 @@ describe("simulation invariants", () => {
     expect(chosen.snapshots.at(-1)?.spentCents).toBe(chosen.spentCents);
     expect(chosen.spentCents - pending.spentCents).toBe(60000);
     expect(pending.snapshots.at(-1)?.spentCents).toBe(pending.spentCents);
+  });
+  it("every teaching case completes under its cheapest and costliest decision profiles", () => {
+    for (const project of teachingCases) {
+      const profiles = [
+        Object.fromEntries(
+          project.events.map((e) => [e.id, e.options[0].id]),
+        ),
+        Object.fromEntries(
+          project.events.map((e) => [
+            e.id,
+            e.options[e.options.length - 1].id,
+          ]),
+        ),
+      ];
+      for (const choices of profiles) {
+        for (const seed of [0, 42]) {
+          const run = play(project, choices, seed);
+          expect(run.status, project.id).toBe("completed");
+          expect(run.pendingEventId).toBeNull();
+          expect(Object.keys(run.decisions)).toHaveLength(
+            project.events.length,
+          );
+          const summary = report(run);
+          expect(summary.forecastDays).toBe(run.day);
+          expect(summary.forecastCents).toBe(run.spentCents);
+          expect(summary.slippage).toBe(
+            summary.forecastDays - summary.baselineDays,
+          );
+          expect(run.snapshots.at(-1)?.spentCents).toBe(run.spentCents);
+        }
+      }
+    }
   });
 });

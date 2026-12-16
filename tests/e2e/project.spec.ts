@@ -25,7 +25,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     .locator(".task-list button")
     .filter({ hasText: /^Assemble prototype/ });
   await expect(assembly).toContainText(
-    "Depends on Obtain components, Implement firmware",
+    "Depends on Receive and check components, Implement firmware",
   );
   await expect(page.locator(".task-list button").first()).toContainText(
     "No dependencies",
@@ -33,7 +33,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await page.screenshot({ path: "/tmp/aspen-ship.png" });
   await page.getByRole("button", { name: "Station map" }).click();
   await expect(page.locator(".here")).toHaveText("Project Control Center");
-  await expect(page.locator(".map-plan button")).toHaveCount(14);
+  await expect(page.locator(".map-plan button")).toHaveCount(5);
   await page.getByRole("button", { name: "Close map" }).click();
   // The executive suite now opens directly onto project control.
   await page.keyboard.down("w");
@@ -50,7 +50,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     page.getByRole("dialog", { name: "Project event" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Components delayed", { exact: true }),
+    page.getByRole("heading", { name: "Components delayed", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Accept the delay/ }).click();
   await page.getByRole("button", { name: "Confirm decision" }).click();
@@ -59,15 +59,26 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   ).not.toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
-    page.getByText("Calibration drift detected", { exact: true }),
+    page.getByRole("heading", {
+      name: "Pre-check flags calibration drift",
+      exact: true,
+    }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: /Send the unit to an accredited lab/ })
     .click();
+  const effects = page.getByLabel("Decision effects");
+  await expect(effects).toContainText(
+    "Run functional and calibration checks: +1 working day",
+  );
+  await expect(effects).toContainText(/Direct payment: 900\s*€/);
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
-    page.getByText("Client requests an earlier handover", { exact: true }),
+    page.getByRole("heading", {
+      name: "Client requests an earlier handover",
+      exact: true,
+    }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Pay the team overtime/ }).click();
   await page.getByRole("button", { name: "Confirm decision" }).click();
@@ -75,22 +86,36 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await expect(
     page.getByRole("button", { name: "Completed", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".calendar-mini-stats")).toContainText(
+    "ACTUAL 23 working days",
+  );
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Project debrief", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".report-metrics")).toContainText("21");
+  await expect(page.locator(".report-metrics")).toContainText("23");
   await expect(page.locator(".report-metrics")).toContainText(/10\s000\s€/);
   await page.screenshot({ path: "/tmp/aspen-report.png", fullPage: true });
   await page.reload();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Minor office problems").selectOption("4");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: /Start shift|Next shift|Shift stats|upgrades|Assign staff/i,
+    }),
+  ).toHaveCount(0);
   await expect(assembly).toContainText(
-    "Obtain components (complete), Implement firmware (complete)",
+    "Receive and check components (complete), Implement firmware (complete)",
   );
   await expect(page.locator(".ship-canvas canvas")).toBeVisible({
     timeout: 30000,
   });
   await page.getByRole("button", { name: "Reports", exact: true }).click();
-  await expect(page.locator(".report-metrics")).toContainText("21");
+  await expect(page.locator(".report-metrics")).toContainText("23");
   await page.getByRole("button", { name: "Replay case", exact: true }).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -106,7 +131,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
-  await expect(page.locator(".report-metrics")).toContainText("18");
+  await expect(page.locator(".report-metrics")).toContainText("20");
   await expect(page.locator(".report-metrics")).toContainText(/10\s600\s€/);
   expect(errors).toEqual([]);
 });

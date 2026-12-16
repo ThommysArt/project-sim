@@ -5,6 +5,7 @@ test("a ready task explains paused time and can advance one working day", async 
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page
     .locator(".case-card")

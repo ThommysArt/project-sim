@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { openDB, type DBSchema } from "idb";
 import {
   advanceRun,
+  planChange,
   chooseDecision,
   createRun,
   teachingCases,
@@ -117,9 +118,13 @@ export function LocalWorkspace({ controls }: { controls?: ReactNode }) {
             updateRun(id, expectedVersion, (state) =>
               advanceRun(state, targetDay),
             ),
-          decide: ({ id, expectedVersion, eventId, optionId }) =>
+          plan: ({ id, expectedVersion, action }) =>
             updateRun(id, expectedVersion, (state) =>
-              chooseDecision(state, eventId, optionId),
+              planChange(state, action),
+            ),
+          decide: ({ id, expectedVersion, eventId, optionId, approved }) =>
+            updateRun(id, expectedVersion, (state) =>
+              chooseDecision(state, eventId, optionId, approved),
             ),
           async replay({ id }) {
             const db = await database;

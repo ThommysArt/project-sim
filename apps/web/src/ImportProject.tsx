@@ -1,3 +1,4 @@
+import { EventEditor } from "./EventEditor";
 import { useRef, useState } from "react";
 import {
   Upload,
@@ -82,8 +83,12 @@ export function ImportProject({
     [currency, setCurrency] = useState(initial?.currency || "EUR"),
     [step, setStep] = useState(initial ? 2 : 1),
     [rules, setRules] = useState(initial?.events || []),
-    [advanced, setAdvanced] = useState(!!initial),
+    [advanced, setAdvanced] = useState(false),
     [json, setJson] = useState(initial ? JSON.stringify(initial, null, 2) : "");
+  const [source, setSource] = useState(initial);
+  const [overhead, setOverhead] = useState(
+    String((initial?.overheadCents ?? 0) / 100),
+  );
   const input = useRef<HTMLInputElement>(null);
   const update = (index: number, field: keyof TaskRow, value: string) =>
     setRows((rows) =>
@@ -116,6 +121,9 @@ export function ImportProject({
       }
       const { importProject } = await import("./imports");
       const imported = await importProject(candidate, sheet, useAi);
+      setSource(undefined);
+      setRules([]);
+      setOverhead("0");
       setDraft(imported);
       setRows(draftRows(imported, hours));
       const dates = draftRows(imported, hours)
@@ -132,6 +140,59 @@ export function ImportProject({
       setBusy(false);
     }
   };
+  function tableCase() {
+    const fidelityNotes = [
+      ...(draft?.source.format === "xml" || draft?.source.format === "pod"
+        ? [
+            "Microsoft Project XML/POD milestones, elapsed or percent lags, source calendars, and constraints were approximated to finish-to-start whole working days.",
+          ]
+        : []),
+      ...(draft?.issues.some((issue) => issue.field === "predecessors")
+        ? [
+            "Some source predecessor/link values require review; unresolved references were left for correction.",
+          ]
+        : []),
+    ];
+
+    const project = projectFromRows(rows, {
+      id: source?.id ?? crypto.randomUUID(),
+      title,
+      description,
+      currency,
+      budget,
+      deadline,
+      plannedStartDate,
+      assumptions: source?.assumptions ?? [
+        "Fixed package costs. Waiting incurs no idle wages.",
+        ...fidelityNotes,
+      ],
+    });
+    return validateCase({
+      ...project,
+      sector: source?.sector ?? project.sector,
+      workingDays: source?.workingDays ?? project.workingDays,
+      origin: source?.origin ?? project.origin,
+      overheadCents: Math.round(Number(overhead) * 100),
+      resources: [
+        ...project.resources.map(
+          (r) => source?.resources.find((old) => old.id === r.id) ?? r,
+        ),
+        ...(source?.resources.filter(
+          (old) => !project.resources.some((r) => r.id === old.id),
+        ) ?? []),
+      ],
+      tasks: project.tasks.map((t) => ({
+        ...t,
+        ...(source?.tasks.find((old) => old.id === t.id)?.supplierWait
+          ? { supplierWait: true }
+          : {}),
+        description:
+          source?.tasks.find((old) => old.id === t.id)?.description ??
+          t.description,
+      })),
+      events: rules,
+    });
+  }
   const save = async () => {
     setError("");
     setBusy(true);
@@ -140,39 +201,7 @@ export function ImportProject({
         throw new Error(
           "Confirm the reviewed values and calendar assumptions before saving.",
         );
-      const fidelityNotes = [
-        ...(draft?.source.format === "xml" || draft?.source.format === "pod"
-          ? [
-              "Microsoft Project XML/POD milestones, elapsed or percent lags, source calendars, and constraints were approximated to finish-to-start whole working days.",
-            ]
-          : []),
-        ...(draft?.issues.some((issue) => issue.field === "predecessors")
-          ? [
-              "Some source predecessor/link values require review; unresolved references were left for correction.",
-            ]
-          : []),
-      ];
-      const project = advanced
-        ? validateCase(JSON.parse(json))
-        : validateCase({
-            ...projectFromRows(rows, {
-              id: initial?.id || crypto.randomUUID(),
-              title,
-              description,
-              currency,
-              budget,
-              deadline,
-              plannedStartDate,
-              assumptions: [
-                "Imported and reviewed by the user.",
-                "Whole working days, Monday to Friday, no holidays.",
-                "Dependencies are finish-to-start, start-to-start, finish-to-finish, or start-to-finish with working-day lag or lead where the source provides them. Source calendars, date constraints and rate-based costs require explicit conversion.",
-                "Fixed work-package costs accrue over productive days. Waiting incurs no idle wages.",
-                ...fidelityNotes,
-              ],
-            }),
-            events: rules,
-          });
+      const project = advanced ? validateCase(JSON.parse(json)) : tableCase();
       await onSave(project);
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
@@ -335,16 +364,7 @@ export function ImportProject({
                 onClick={() => {
                   if (!advanced) {
                     try {
-                      const p = projectFromRows(rows, {
-                        id: initial?.id || crypto.randomUUID(),
-                        title,
-                        description,
-                        currency,
-                        budget,
-                        deadline,
-                        plannedStartDate,
-                      });
-                      setJson(JSON.stringify({ ...p, events: rules }, null, 2));
+                      setJson(JSON.stringify(tableCase(), null, 2));
                       setAdvanced(true);
                     } catch (error) {
                       setError(
@@ -360,7 +380,9 @@ export function ImportProject({
                           name: t.name,
                           duration: String(t.duration),
                           cost: String(t.costCents / 100),
-                          predecessors: t.predecessors.map((p) => p.id).join(", "),
+                          predecessors: t.predecessors
+                            .map((p) => p.id)
+                            .join(", "),
                           predecessorLinks: Object.fromEntries(
                             t.predecessors
                               .filter((p) => p.type !== "FS" || p.lagDays !== 0)
@@ -385,6 +407,8 @@ export function ImportProject({
                       setBudget(String(full.budgetCents / 100));
                       setDeadline(String(full.deadlineDays));
                       setPlannedStartDate(full.plannedStartDate || "");
+                      setSource(full);
+                      setOverhead(String((full.overheadCents ?? 0) / 100));
                       setRules(full.events);
                       setAdvanced(false);
                     } catch (error) {
@@ -396,7 +420,7 @@ export function ImportProject({
                 }}
               >
                 <Code2 size={15} />
-                {advanced ? "Table editor" : "Case JSON and event rules"}
+                {advanced ? "Table editor" : "Advanced JSON"}
               </button>
               {!initial && (
                 <button className="text-button" onClick={() => setStep(1)}>
@@ -424,6 +448,11 @@ export function ImportProject({
             </>
           ) : (
             <>
+              <div className="button-row">
+                <a href="#case-activities">Activities</a>
+                <a href="#case-events">Events and responses ({rules.length})</a>
+                <a href="#case-save">Review and save</a>
+              </div>
               <div className="project-fields">
                 <label>
                   Project name
@@ -466,6 +495,16 @@ export function ImportProject({
                   />
                 </label>
                 <label>
+                  Daily overhead ({currency})
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={overhead}
+                    onChange={(e) => setOverhead(e.target.value)}
+                  />
+                </label>
+                <label>
                   Suggested project start
                   <input
                     type="date"
@@ -497,7 +536,7 @@ export function ImportProject({
                 />
               </label>
               <div className="table-scroll">
-                <table className="import-task-table">
+                <table id="case-activities" className="import-task-table">
                   <thead>
                     <tr>
                       <th>ID</th>
@@ -638,6 +677,12 @@ export function ImportProject({
                   Assign missing IDs
                 </button>
               </div>
+              <EventEditor
+                rules={rules}
+                setRules={setRules}
+                rows={rows}
+                currency={currency}
+              />
             </>
           )}
           {draft && (
@@ -670,7 +715,7 @@ export function ImportProject({
               </pre>
             </details>
           )}
-          <div className="import-confirmation">
+          <div id="case-save" className="import-confirmation">
             <label className="checkbox-label">
               <input
                 type="checkbox"
@@ -678,10 +723,10 @@ export function ImportProject({
                 onChange={(e) => setReviewed(e.target.checked)}
               />
               <span>
-                I reviewed these values. For table imports, I accept whole
-                Monday–Friday working days, fixed activity costs and
-                finish-to-start dependencies without lag. Source calendar
-                constraints and formulas need explicit correction.
+                I reviewed the activities, costs, calendar and event rules.
+                Basic table imports use Monday–Friday working days and fixed
+                costs. Verify any source calendar constraints and formulas
+                before saving.
               </span>
             </label>
             <button

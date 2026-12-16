@@ -21,7 +21,13 @@ import type { stationTasks } from "./stations";
 type Task = Pick<
   ReturnType<typeof stationTasks>[number],
   "id" | "room" | "name" | "status"
-> & { decision?: boolean; ready?: boolean };
+> & {
+  decision?: boolean;
+  ready?: boolean;
+  stationLabel?: string;
+  changed?: boolean;
+  approval?: boolean;
+};
 export type WorldHandle = ReturnType<typeof createShip>;
 export function createShip(
   parent: HTMLElement,
@@ -97,7 +103,10 @@ export function createShip(
     f.base.position.set(n.x, 0, n.z);
     const marker = document.createElement("button");
     marker.className = "npc-hit";
-    marker.setAttribute("aria-label", "Talk to " + n.name + " · " + n.role);
+    marker.setAttribute(
+      "aria-label",
+      "Talk to " + n.name + " · " + zones[n.zone][0],
+    );
     marker.addEventListener("click", () => onTalk(n));
     parent.append(marker);
     let commute: T.CatmullRomCurve3 | undefined;
@@ -123,6 +132,33 @@ export function createShip(
   const keys = new Set<string>(),
     floor = new T.Plane(new T.Vector3(0, 1, 0), 0),
     ray = new T.Raycaster();
+  let inspection: Zone | undefined;
+  let decisionDesk: Zone | undefined;
+  // The same prototype moves from assembly to corrective work and back to testing.
+  const prototype = new T.Group();
+  scene.add(prototype);
+  function part(
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+  ) {
+    const mesh = new T.Mesh(
+      new T.BoxGeometry(w, h, d),
+      new T.MeshStandardMaterial({ color }),
+    );
+    mesh.position.set(x, y, z);
+    prototype.add(mesh);
+    return mesh;
+  }
+  const bench = part(1.65, 0.82, 0.92, 0x235578, 0, 0.41, 0);
+  part(1.03, 0.12, 0.58, 0x1b996f, 0, 0.89, 0);
+  part(0.35, 0.17, 0.35, 0x202838, 0, 1.03, 0);
+  for (const x of [-0.38, 0.38]) part(0.12, 0.1, 0.38, 0xffcb45, x, 1, 0);
+  prototype.visible = false;
   let position = { x: 18, y: 10.4 },
     route: Point[] = [],
     speed = 1.5,
@@ -150,7 +186,12 @@ export function createShip(
   function pointCamera(spot: ReturnType<typeof conversationSpot> | null) {
     const aspect = width / height;
     camera.aspect = aspect;
-    if (focus && spot) {
+    if (inspection && !overnight) {
+      const n = lead(inspection);
+      camera.position.set(n.x, 8, n.z + 9);
+      camera.lookAt(n.x, 1, n.z);
+      camera.fov = 39;
+    } else if (focus && spot) {
       const x = (spot.x + spot.managerX) / 2,
         z = (spot.z + spot.managerZ) / 2;
       const distance = aspect < 1 ? 5.4 : 7.55;
@@ -163,7 +204,22 @@ export function createShip(
         0,
         Math.min(1, (1.76 - aspect) * 1.44 + (zoom - 1) * 2.1),
       );
-      const x = overnight ? 18 : 18 + (position.x - 18) * pan,
+      // Keep a pending desk inside the space between the menu and project board.
+      const normalX = 18 + (position.x - 18) * pan;
+      const desk = decisionDesk && zoom === 1 ? lead(decisionDesk) : undefined;
+      const scale = (dist * Math.tan((17 * Math.PI) / 180) * 2) / height;
+      const available =
+        width / 2 -
+        Math.min(width * 0.4, Math.max(250, Math.min(width * 0.2, 320)) + 65);
+      const x = overnight
+          ? 18
+          : desk
+            ? T.MathUtils.clamp(
+                normalX,
+                desk.x - available * scale,
+                desk.x + available * scale,
+              )
+            : normalX,
         z = overnight ? 10 : 10 + (position.y - 10.4) * Math.min(1, zoom - 1);
       camera.position.set(x, dist * 0.735, z + dist * 0.678);
       camera.lookAt(x, 0, z);
@@ -223,7 +279,7 @@ export function createShip(
     else if (office?.active.some((c) => crises[c.id].zone === id))
       onTalk(lead(id));
     else if (task) onInteract(task.id);
-    else onTalk(lead(id));
+    else return false;
     return true;
   }
   const down = (e: KeyboardEvent) => {
@@ -377,6 +433,9 @@ export function createShip(
     people.forEach(({ n, f, marker, routeHome }, i) => {
       const speaking = focus === n;
       const show =
+        (speaking ||
+          (lead(n.zone) === n &&
+            (tasksByZone.has(n.zone) || angry.has(n.zone)))) &&
         (!focus || n.zone === focus.zone) &&
         (!spot ||
           speaking ||
@@ -387,7 +446,10 @@ export function createShip(
       f.base.visible = !!show;
       f.base.scale.setScalar(show ? 1 : 0);
       marker.hidden = !show || !!focus;
-      if (!show) return;
+      if (!show) {
+        delete marker.dataset.alert;
+        return;
+      }
       if (overnight) {
         marker.hidden = true;
         const path = routeHome();
@@ -416,14 +478,21 @@ export function createShip(
           : "calm";
       f.base.rotation.y =
         speaking && (!n.seated || spot?.atDesk) ? 0.4 : n.angle;
-      const roaming = n.name === "Eli" || n.name === "Pete";
+      const operational = staffed.some((t) => t.stationLabel);
+      const roaming = !operational && (n.name === "Eli" || n.name === "Pete");
       const walk =
         roaming && !focus && mood === "calm" ? Math.sin(time * 1.16 + i) : 0;
       if (speaking && spot) f.base.position.set(spot.x, 0, spot.z);
       else f.base.position.set(n.x, 0, n.z + walk * 0.88);
       if (walk)
         f.base.rotation.y = Math.cos(time * 1.16 + i) > 0 ? -0.3 : Math.PI;
-      animate(f, mood, time + i * 1.8, walk * 3.8, speaking && spot?.atDesk);
+      animate(
+        f,
+        mood,
+        operational ? 0 : time + i * 1.8,
+        walk * 3.8,
+        speaking && spot?.atDesk,
+      );
       if (!focus) {
         projected.set(n.x, 1, f.base.position.z).project(camera);
         const size = Math.round(
@@ -442,6 +511,23 @@ export function createShip(
           "px)";
         marker.dataset.mood = mood;
         marker.dataset.name = n.name;
+        const station =
+          staffed.find((t) => t.status === "active") ??
+          staffed.find((t) => t.stationLabel === "Ready") ??
+          staffed.find((t) => t.status !== "done");
+        marker.toggleAttribute(
+          "data-changed",
+          staffed.some((t) => t.changed),
+        );
+        const badge = staffed.some((t) => t.approval)
+          ? "⚑ Approval required"
+          : station?.id === "C-fit"
+            ? "⚒ Prototype rework"
+            : station?.id === "C-wait" && station.status === "active"
+              ? "◷ Order outstanding"
+              : station?.stationLabel;
+        if (badge) marker.dataset.work = badge;
+        else delete marker.dataset.work;
         const problem = office?.active.find(
           (c) => crises[c.id].zone === n.zone,
         );
@@ -487,7 +573,34 @@ export function createShip(
       if (!duration) daylight(0);
       dirty = true;
     },
+    inspect(zone?: Zone) {
+      if (inspection === zone) return;
+      inspection = zone;
+      dirty = true;
+    },
     setTasks(value: Task[]) {
+      const decision = value.find((t) => t.decision && t.stationLabel);
+      decisionDesk = decision && stationZone(decision.room);
+      const unit = value.find(
+        (t) =>
+          t.id === "F" &&
+          t.stationLabel &&
+          value.some((job) => job.id === "C-receive"),
+      );
+      const fit = value.find((t) => t.id === "C-fit");
+      const correcting = fit && fit.status !== "done";
+      const engineer = lead("it");
+      prototype.visible =
+        !!unit &&
+        unit.status !== "waiting" &&
+        !value.some((t) => t.id === "I" && t.status === "done");
+      prototype.position.set(
+        engineer.x + (correcting ? -1.5 : 1.5),
+        0,
+        engineer.z + 0.5,
+      );
+      bench.material.color.setHex(correcting ? 0xc94821 : 0x235578);
+
       tasksByZone.clear();
       for (const task of value) {
         const zone = stationZone(task.room);
@@ -540,6 +653,12 @@ export function createShip(
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", stop);
       canvas.removeEventListener("webglcontextrestored", restore);
+      prototype.children.forEach((child) => {
+        if (child instanceof T.Mesh) {
+          child.geometry.dispose();
+          child.material.dispose();
+        }
+      });
       props.dispose();
       for (const kit of [...kits, actors]) kit.dispose();
       scene.traverse((m) => {

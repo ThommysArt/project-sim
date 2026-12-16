@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("the prototype starts with nine blocked activities that can still be inspected", async ({
+test("the prototype starts with eleven blocked activities that can still be inspected", async ({
   page,
 }) => {
   await page.goto("/");
@@ -11,12 +11,14 @@ test("the prototype starts with nine blocked activities that can still be inspec
     .click();
   await page.getByRole("button", { name: "Board Aster Works" }).click();
   const list = page.locator(".task-list");
-  await expect(list.getByText("Blocked", { exact: true })).toHaveCount(9);
+  await expect(list.getByText("Blocked", { exact: true })).toHaveCount(11);
   await list.getByRole("button", { name: /^Assemble prototype/ }).click();
   const dialog = page.getByRole("dialog", { name: "Project station" });
-  await expect(dialog).toContainText("Obtain components, Implement firmware");
   await expect(dialog).toContainText(
-    "Blocked until all predecessors are complete",
+    "Receive and check components, Implement firmware",
+  );
+  await expect(dialog).toContainText(
+    "Blocked by Receive and check components, Implement firmware",
   );
 });
 
@@ -31,7 +33,7 @@ test("the final testing and acceptance dependencies are accessible from the task
     .getByRole("button", { name: "Begin", exact: true })
     .click();
   await page.getByRole("button", { name: "Board Aster Works" }).click();
-  const all = page.getByRole("button", { name: "View all 10 activities" });
+  const all = page.getByRole("button", { name: "View all 12 activities" });
   await expect(all).toBeInViewport();
   await all.click();
   const checks = page
@@ -45,5 +47,5 @@ test("the final testing and acceptance dependencies are accessible from the task
   await acceptance.click();
   await expect(
     page.getByRole("dialog", { name: "Project station" }),
-  ).toContainText("Blocked until all predecessors are complete");
+  ).toContainText("Blocked by Prepare delivery and handover");
 });

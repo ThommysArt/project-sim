@@ -1,4 +1,5 @@
 import { roomName } from "../../core/src/model";
+import { sensorCustomer } from "../../core/src/cases";
 
 // Floor coordinates are shared by the renderer, room picker and walking grid.
 export const zones = {
@@ -411,8 +412,8 @@ export const team = [
   ),
   staff(
     "client",
-    "Sam",
-    "Client sponsor",
+    sensorCustomer,
+    "Customer representative",
     "The launch is a week away. I’ve got a few last requests.",
     31.9,
     1.8,
@@ -423,7 +424,7 @@ export const team = [
   ),
   staff(
     "client",
-    "Nia",
+    "Sam",
     "Account lead",
     "We can trade features, but we can’t miss the launch.",
     30,

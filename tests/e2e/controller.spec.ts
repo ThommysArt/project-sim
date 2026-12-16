@@ -146,6 +146,8 @@ test("controller bindings, station input and project feedback", async ({
   await page
     .getByRole("button", { name: /Use a substitute component/ })
     .click();
+  await page.getByRole("button", { name: /Request approval/ }).click();
+  await page.getByRole("button", { name: /Record approval/ }).click();
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await expect(
     page.getByRole("dialog", { name: "Project event" }),

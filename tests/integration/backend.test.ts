@@ -28,6 +28,24 @@ function setup() {
 }
 
 describe("hosted workspaces", () => {
+  it("applies planning changes only to the owner's current run version", async () => {
+    const { assessor, student } = setup();
+    const id = await assessor.mutation(api.projects.startRun, start);
+    const args = {
+      id,
+      expectedVersion: 0,
+      action: { kind: "priority" as const, target: "E" },
+    };
+    await expect(student.mutation(api.projects.plan, args)).rejects.toThrow(
+      "Run not found",
+    );
+    const result = await assessor.mutation(api.projects.plan, args);
+    expect(result.priorityId).toBe("E");
+    expect(result.log.at(-1)?.impact).toMatchObject({ before: 20, after: 23 });
+    await expect(assessor.mutation(api.projects.plan, args)).rejects.toThrow(
+      "This run changed",
+    );
+  });
   it("requires a verified account and scopes case and run operations to it", async () => {
     const { backend, assessor, student } = setup();
     const document = { ...teachingCases[0]!, id: "reviewed-schedule" };
@@ -130,7 +148,8 @@ describe("hosted workspaces", () => {
         finished = next;
         break;
       }
-      if (!next.pendingEventId) throw new Error("Run stalled without a decision");
+      if (!next.pendingEventId)
+        throw new Error("Run stalled without a decision");
       const decided = await assessor.mutation(api.projects.decide, {
         id,
         expectedVersion: version,

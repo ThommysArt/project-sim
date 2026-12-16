@@ -60,7 +60,7 @@ test("the world stays drawn through completion, tab switches, resize, and reload
       .getByRole("button", { name: "Aster Works", exact: true })
       .click();
     await expectWorldDrawn(page);
-    await expect(page.locator(".progress-shell b")).toHaveText("10/10");
+    await expect(page.locator(".progress-shell b")).toHaveText("12/12");
     await page.getByRole("button", { name: "Calendar", exact: true }).click();
   }
   await page.getByRole("button", { name: "Aster Works", exact: true }).click();

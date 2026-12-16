@@ -57,9 +57,7 @@ export type PredecessorLink = z.infer<typeof predecessorLinkSchema>;
 export function linkLabel(link: PredecessorLink, name = link.id) {
   if (link.type === "FS" && link.lagDays === 0) return name;
   const lag =
-    link.lagDays === 0
-      ? ""
-      : `${link.lagDays > 0 ? "+" : ""}${link.lagDays}d`;
+    link.lagDays === 0 ? "" : `${link.lagDays > 0 ? "+" : ""}${link.lagDays}d`;
   return `${name} ${link.type}${lag}`;
 }
 const cents = z.number().int().min(0).max(1e12);
@@ -76,6 +74,7 @@ export const taskSchema = z.object({
     z.enum(rooms).default("Project Control Center"),
   ),
   description: z.string().default(""),
+  supplierWait: z.boolean().optional(),
   notBeforeDate: z.string().date().optional(),
 });
 export type Task = z.infer<typeof taskSchema>;
@@ -95,6 +94,12 @@ export const effectsSchema = z.object({
   immediateCostCents: cents.default(0),
   escapedDefects: z.number().int().min(0).default(0),
   note: z.string().default(""),
+  acceptanceChange: z
+    .object({
+      approver: z.string().trim().min(1),
+      description: z.string().trim().min(1),
+    })
+    .optional(),
 });
 export type Effects = z.infer<typeof effectsSchema>;
 export const eventSchema = z.object({
@@ -103,6 +108,8 @@ export const eventSchema = z.object({
   description: z.string(),
   taskId: z.string(),
   category: z.string(),
+  criterion: z.string().optional(),
+  evidenceTaskId: z.string().optional(),
   options: z
     .array(
       z.object({
@@ -110,6 +117,13 @@ export const eventSchema = z.object({
         title: z.string(),
         description: z.string(),
         effects: effectsSchema,
+        reserveEarly: z.boolean().optional(),
+        exposure: z
+          .object({
+            probability: z.number().min(0).max(1),
+            description: z.string().min(1),
+          })
+          .optional(),
         risk: z
           .object({
             probability: z.number().min(0).max(1),
@@ -129,6 +143,7 @@ export const caseSchema = z.object({
   description: z.string().default(""),
   sector: z.string().default("Custom project"),
   currency: z.string().regex(/^[A-Z]{3}$/),
+  overheadCents: cents.optional(),
   budgetCents: cents,
   deadlineDays: z.number().int().min(1).max(3650),
   plannedStartDate: z.string().date().optional(),
@@ -164,6 +179,8 @@ export function validateCase(value: unknown): ProjectCase {
     taskIds.add(t.id);
   }
   for (const t of project.tasks) {
+    if (t.supplierWait && (t.resources.length || t.costCents))
+      throw new Error("Supplier lead time must have zero cost and no staff.");
     for (const link of t.predecessors)
       if (!taskIds.has(link.id))
         throw new Error(`${t.name}: predecessor ${link.id} does not exist.`);
@@ -191,11 +208,27 @@ export function validateCase(value: unknown): ProjectCase {
   for (const event of project.events) {
     if (eventIds.has(event.id)) throw new Error("Duplicate event ID.");
     eventIds.add(event.id);
+    if (event.evidenceTaskId && !taskIds.has(event.evidenceTaskId))
+      throw new Error("Missing acceptance evidence activity.");
     if (!taskIds.has(event.taskId))
       throw new Error(`Event ${event.title} has no trigger activity.`);
     if (new Set(event.options.map((o) => o.id)).size !== event.options.length)
       throw new Error("Duplicate decision ID.");
-    for (const option of event.options)
+    for (const option of event.options) {
+      if (
+        option.risk?.atTaskId &&
+        !taskIds.has(option.risk.atTaskId) &&
+        !option.effects.addTasks.some((t) => t.id === option.risk?.atTaskId)
+      )
+        throw new Error("Risk references a missing activity.");
+      if (
+        option.reserveEarly &&
+        (option.effects.acceptanceChange ||
+          option.risk ||
+          option.effects.taskChanges.length ||
+          option.effects.addTasks.length)
+      )
+        throw new Error("Early reservations must be fixed-price cover.");
       for (const effects of [option.effects, option.risk?.effects].filter(
         Boolean,
       ) as Effects[]) {
@@ -213,6 +246,7 @@ export function validateCase(value: unknown): ProjectCase {
               throw new Error(`Decision references missing resource ${r}.`);
         }
       }
+    }
   }
   return project;
 }
@@ -226,6 +260,15 @@ export interface ActivityState {
   releaseDay: number;
   spentCents: number;
   blockedDays: number;
+  waits?: {
+    resource: string;
+    holders: string[];
+    start: number;
+    days: number;
+    finishGain?: number;
+    priorityGain?: number;
+    competing: boolean;
+  }[];
 }
 export interface RunLog {
   day: number;
@@ -234,6 +277,8 @@ export interface RunLog {
   taskId?: string;
   eventId?: string;
   optionId?: string;
+  impact?: { before: number; after: number; cost: number };
+  approvedBy?: string;
   costCents?: number;
 }
 export interface RunSnapshot {
@@ -249,6 +294,7 @@ export interface RunState {
   day: number;
   version: number;
   activities: Record<string, ActivityState>;
+  priorityId?: string;
   decisions: Record<string, string>;
   pendingEventId: string | null;
   spentCents: number;

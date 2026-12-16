@@ -22,9 +22,15 @@ export function Calendar({
   run,
   busy,
   onAdvance,
+  changeSummary,
+  onChanges,
+  onBriefing,
 }: {
   run: RunState;
   busy: boolean;
+  changeSummary?: string;
+  onChanges?: () => void;
+  onBriefing?: () => void;
   onAdvance: (target: number) => void;
 }) {
   const current = workingDate(
@@ -46,7 +52,7 @@ export function Calendar({
   }, [run.day, run.startDate]);
   const plan = useMemo(
     () => baseline(run.original, run.startDate),
-    [run.original],
+    [run.original, run.startDate],
   );
   const projection = useMemo(() => forecast(run), [run]);
   const deadline = workingDate(
@@ -159,9 +165,28 @@ export function Calendar({
                 : "Project time is paused"}
           </p>
           <strong className="days-remaining">
-            {Math.max(0, run.project.deadlineDays - run.day)}
-            <span>working days remaining</span>
+            {run.status === "completed"
+              ? run.day
+              : Math.max(0, run.project.deadlineDays - run.day)}
+            <span>
+              {run.status === "completed"
+                ? "working days elapsed"
+                : "working days remaining"}
+            </span>
           </strong>
+          {onChanges && (
+            <button className="text-button" onClick={onChanges}>
+              Latest changes · D{run.day}
+              <small className="ops-brief-summary" role="status">
+                {changeSummary}
+              </small>
+            </button>
+          )}
+          {onBriefing && (
+            <button className="text-button" onClick={onBriefing}>
+              Supplier briefing &middot; D{run.day}
+            </button>
+          )}
           <div className="selected-day-activities">
             <h5>
               {selected === deadline
@@ -273,7 +298,11 @@ export function Calendar({
               <Flag size={13} />
               Deadline
             </span>
-            <span>Forecast uses decisions already taken.</span>
+            <span>
+              {run.status === "completed"
+                ? "Actual duration includes the final working day."
+                : "Forecast uses decisions already taken."}
+            </span>
           </div>
         </div>
       </div>
@@ -286,7 +315,8 @@ export function Calendar({
             BASELINE <b>{plan.day} days</b>
           </span>
           <span>
-            FORECAST <b>{projection.day} days</b>
+            {run.status === "completed" ? "ACTUAL" : "FORECAST"}{" "}
+            <b>{projection.day} working days</b>
           </span>
         </div>
         <label className="advance-select">

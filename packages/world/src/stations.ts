@@ -1,5 +1,5 @@
 import type { RunState, Task } from "../../core/src/model";
-import { dependenciesMet, roomName } from "../../core/src/index";
+import { activityLabel, dependenciesMet, roomName } from "../../core/src/index";
 import { teachingCases } from "../../core/src/cases";
 import { rooms } from "../../core/src/model";
 
@@ -57,6 +57,10 @@ export function stationTasks(run: RunState) {
         name: task.name,
         room: stationRoom(run, task),
         status: activity.status,
+        stationLabel:
+          run.project.origin === "teaching"
+            ? activityLabel(run, task)
+            : undefined,
         decision: task.id === pending,
         progress:
           activity.status === "done"

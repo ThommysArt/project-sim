@@ -1,3 +1,4 @@
+import { money } from "./engine";
 import {
   validateCase,
   type LinkType,
@@ -340,5 +341,5 @@ export function projectFromRows(
   });
 }
 export function charterText(project: ProjectCase) {
-  return `# ${project.title}\n\n${project.description}\n\n## Objectives and scope\n\n${project.tasks.map((t) => `- ${t.name}`).join("\n")}\n\n## Constraints\n\nBudget: ${(project.budgetCents / 100).toFixed(2)} ${project.currency}\nDeadline: ${project.deadlineDays} working days\n\n## Resources\n\n${project.resources.map((r) => `- ${r.name}: capacity ${r.capacity}`).join("\n")}\n\n## Assumptions\n\n${project.assumptions.map((a) => `- ${a}`).join("\n")}\n\n## Risks and responses\n\n${project.events.map((e) => `### ${e.title}\n\n${e.description}\n\n${e.options.map((o) => `- ${o.title}: ${o.description}`).join("\n")}`).join("\n\n") || "No risk events have been defined. Review required."}\n\n## Approval\n\nPrepared from the reviewed project case. Sponsor and project manager approval remain to be recorded.\n`;
+  return `# ${project.title}\n\n${project.description}\n\n## Objectives and scope\n\n${project.tasks.map((t) => `- ${t.name}`).join("\n")}\n\n## Constraints\n\nBudget: ${money(project.budgetCents, project.currency)}\nDeadline: ${project.deadlineDays} working days\n\n## Resources\n\n${project.resources.map((r) => `- ${r.name}: capacity ${r.capacity}`).join("\n")}\n\n## Assumptions\n\n${project.assumptions.map((a) => `- ${a}`).join("\n")}\n\n## Risks and responses\n\n${project.events.map((e) => `### ${e.title}\n\n${e.description}\n\n${e.options.map((o) => `- ${o.title}: ${o.description}`).join("\n")}`).join("\n\n") || "No risk events have been defined. Review required."}\n\n## Approval\n\nPrepared from the reviewed project case. Sponsor and project manager approval remain to be recorded.\n`;
 }

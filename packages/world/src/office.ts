@@ -1,3 +1,5 @@
+import { roomName } from "../../core/src/model";
+
 // Floor coordinates are shared by the renderer, room picker and walking grid.
 export const zones = {
   cafe: ["Break Room", 0, 0, 12, "Break Room"],
@@ -17,6 +19,10 @@ export const zones = {
 } as const;
 export type Zone = keyof typeof zones;
 export const zoneIds = Object.keys(zones) as Zone[];
+// Some departments have several rooms. Route work and alerts to the same lead.
+export function stationZone(room: string) {
+  return zoneIds.find((id) => zones[id][0] === roomName(room));
+}
 export function zoneAt(x: number, z: number) {
   return (
     zoneIds.find((id) => {
@@ -36,6 +42,31 @@ export interface Person {
   shirt: number;
   hair: number;
   seated: boolean;
+}
+// Desk workers step out into the aisle for a conversation. Keep chairs
+// aligned with their workstations and leave space for the manager on the right.
+export function conversationSpot(person: Person) {
+  const [, left, top, width] = zones[person.zone];
+  const atDesk = person.seated && person.angle === Math.PI;
+  const atTable = person.seated && !atDesk;
+  const x = atTable
+    ? person.x
+    : Math.min(
+        person.x,
+        left +
+          width -
+          (person.zone === "hr" || person.zone === "reception" ? 4.1 : 2.85),
+      );
+  const z = atDesk ? top + 4.65 : person.z;
+  return {
+    x,
+    z,
+    atDesk,
+    managerX: atTable ? Math.min(left + width - 1, person.x + 2.54) : x + 1.76,
+    managerZ: atTable
+      ? top + 5.1
+      : Math.min(top + 5.65, z + (atDesk ? 0.53 : 1.29)),
+  };
 }
 function staff(
   zone: Zone,
@@ -91,7 +122,7 @@ export const team = [
     "Analyst",
     "I’m checking the figures before the board meeting.",
     9.2,
-    1.1,
+    3.05,
     Math.PI,
     0,
     0,
@@ -175,7 +206,7 @@ export const team = [
     "Assistant",
     "We’re tracking every request since the last review.",
     34,
-    4,
+    5,
     -0.9,
     3,
     3,
@@ -327,7 +358,7 @@ export const team = [
     "Auditor",
     "A good paper trail can save us a whole sprint.",
     5.6,
-    4,
+    4.5,
     -0.6,
     3,
     4,
@@ -396,7 +427,7 @@ export const team = [
     "Account lead",
     "We can trade features, but we can’t miss the launch.",
     30,
-    4,
+    4.5,
     0.65,
     2,
     4,
@@ -415,3 +446,13 @@ export const team = [
 ];
 
 export const lead = (zone: Zone) => team.find((n) => n.zone === zone)!;
+
+export const manager: Person = {
+  ...lead("lobby"),
+  name: "Amir",
+  role: "Floor manager",
+  line: "I’ve negotiated an extra thirty seconds for every emergency.",
+  x: 19.79,
+  z: 16.8,
+  zone: "reception",
+};

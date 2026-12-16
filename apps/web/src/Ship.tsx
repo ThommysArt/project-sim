@@ -40,22 +40,27 @@ import {
   type Task,
   dependenciesMet,
   linkLabel,
-  roomName,
+  money,
 } from "@aspen/core";
-import { stationTasks, roomStates } from "../../../packages/world/src/stations";
+import {
+  stationTasks,
+  stationRoom,
+  roomStates,
+} from "../../../packages/world/src/stations";
 import {
   crises,
   newOffice,
   officeReducer,
   productivity,
-  price,
-  shop,
+  restoreOffice,
+  support,
   type Item,
   type Office,
 } from "../../../packages/world/src/crises";
 import {
   zones,
   zoneIds,
+  stationZone,
   lead,
   type Person,
 } from "../../../packages/world/src/office";
@@ -71,15 +76,14 @@ import {
 import { OfficeIcon } from "./OfficeIcons";
 
 export type OfficePanel =
-  null | "staff" | "stats" | "shop" | { person: Person } | { item: Item };
-const dollars = (n: number) => "$" + n.toLocaleString("en-US");
+  null | "staff" | "stats" | "support" | { person: Person } | { item: Item };
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 const timer = (n: number) =>
   n ? Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0") : "Overdue";
 function loadOffice(key: string): Office {
   try {
     const saved = localStorage.getItem(key);
-    if (saved) return JSON.parse(saved);
+    if (saved) return restoreOffice(JSON.parse(saved));
   } catch {
     /* An unavailable storage area should still allow an in-memory shift. */
   }
@@ -95,6 +99,7 @@ interface Props {
   onSettings: () => void;
   onTask: (t: Task) => void;
   onActivities: () => void;
+  onBudget: () => void;
   onCalendar: () => void;
   world: RefObject<WorldHandle | null>;
   map: boolean;
@@ -112,6 +117,7 @@ export function Ship({
   onSettings,
   onTask,
   onActivities,
+  onBudget,
   onCalendar,
   world,
   map,
@@ -144,12 +150,16 @@ export function Ship({
   const crisis = incident && crises[incident.id];
   const departmentTasks = person
     ? run.project.tasks.filter(
-        (t) => roomName(t.room) === zones[person.zone][0],
+        (t) => stationZone(stationRoom(run, t)) === person.zone,
       )
     : [];
   const pending = run.project.events.find((e) => e.id === run.pendingEventId);
   const related =
     departmentTasks.find((t) => t.id === pending?.taskId) ??
+    departmentTasks.find((t) => run.activities[t.id].status === "active") ??
+    departmentTasks.find(
+      (t) => run.activities[t.id].status !== "done" && dependenciesMet(run, t),
+    ) ??
     departmentTasks.find((t) => run.activities[t.id].status !== "done");
   const resolution = Object.entries(office.responses).find(
     ([id]) => crises[+id].zone === person?.zone,
@@ -159,7 +169,11 @@ export function Ship({
   const complete = run.project.tasks.filter(
     (t) => run.activities[t.id].status === "done",
   ).length;
-  const level = 3 + Math.floor(office.finished.length / 4);
+  const budget = [
+    ["Budget", run.project.budgetCents],
+    ["Remaining", run.project.budgetCents - run.spentCents],
+    ["Spent", run.spentCents],
+  ] as const;
   const tasks = new globalThis.Map(
     run.project.tasks.map((t) => [t.id, t.name]),
   );
@@ -228,9 +242,6 @@ export function Ship({
     return () => shipAmbience(false);
   }, [ready, paused, sound, world]);
   useEffect(() => {
-    dispatch({ type: "project", done: complete });
-  }, [complete]);
-  useEffect(() => {
     world.current?.setOffice(office);
     try {
       localStorage.setItem(saveKey, JSON.stringify(office));
@@ -239,12 +250,18 @@ export function Ship({
     }
   }, [office, saveKey, ready, world]);
   useEffect(() => {
-    if (paused || (busy && !person) || (!ready && !unavailable)) return;
+    if (
+      !office.active.length ||
+      paused ||
+      (busy && !person) ||
+      (!ready && !unavailable)
+    )
+      return;
     const interval = setInterval(() => {
       if (!document.hidden) dispatch({ type: "tick" });
     }, 1000 / speed);
     return () => clearInterval(interval);
-  }, [paused, busy, person, ready, unavailable, speed]);
+  }, [paused, busy, person, ready, unavailable, speed, office.active.length]);
   const [notice, setNotice] = useState("");
   const latest = office.history[0];
   const previous = useRef(latest);
@@ -264,7 +281,7 @@ export function Ship({
     playSound("select");
   };
   const startLabel = office.shift ? "Next shift" : "Start shift";
-  const isShop = item || panel === "shop" || panel === "staff";
+  const isSupport = item || panel === "support" || panel === "staff";
   const title = crisis
     ? (office.shift % 3 === 1 ? "Alert " : "Case ") +
       ((incident!.id % 4) + 1) +
@@ -295,21 +312,21 @@ export function Ship({
         )}
         <header className="office-bar">
           <div className="wallet">
-            <button onClick={() => onPanel("stats")} aria-label="Office cash">
-              <OfficeIcon id="cash" />
-              {dollars(office.cash)}
-            </button>
-            <button onClick={() => onPanel("stats")} className="rank">
-              <span>
-                <OfficeIcon id="level" />
-                {level}
-              </span>
-              Level {level} · {level >= 5 ? "Senior " : ""}Project Manager
-            </button>
-            <button onClick={() => onPanel("shop")} aria-label="Office gems">
-              <OfficeIcon id="gems" />
-              {office.gems}
-            </button>
+            {budget.map(([label, amount]) => {
+              const value = money(amount, run.project.currency);
+              return (
+                <button
+                  key={label}
+                  onClick={onBudget}
+                  title={label + " · " + value}
+                >
+                  <small>{label}</small>
+                  <b className={amount < 0 ? "over-budget" : undefined}>
+                    {value}
+                  </b>
+                </button>
+              );
+            })}
             <button className="progress-shell" onClick={onActivities}>
               <i
                 style={{
@@ -378,10 +395,10 @@ export function Ship({
           </button>
           <button onClick={() => onPanel("staff")}>
             <UserRoundPlus />
-            <span>Hire staff</span>
+            <span>Assign staff</span>
             <ChevronRight />
           </button>
-          <button onClick={() => onPanel("shop")}>
+          <button onClick={() => onPanel("support")}>
             <Wrench />
             <span>Upgrades</span>
             <ChevronRight />
@@ -499,33 +516,13 @@ export function Ship({
           )}
         </aside>
         <div className="office-dock">
-          {(
-            [
-              "desk",
-              "hire",
-              urgent ? "budget" : "boost",
-              urgent ? "pizza" : "coffee",
-            ] as Item[]
-          ).map((k) => (
+          {(Object.keys(support) as Item[]).map((k) => (
             <button key={k} onClick={() => onPanel({ item: k })}>
               <OfficeIcon id={k} />
-              {shop[k][0]}
+              {support[k][0]}
               {office.upgrades.includes(k) && <Check className="installed" />}
             </button>
           ))}
-          <div className="earnings">
-            {office.earnings.length ? (
-              office.earnings.map((n, i) => (
-                <span key={i}>
-                  <OfficeIcon id="cash" />+{n}
-                </span>
-              ))
-            ) : (
-              <span>
-                <OfficeIcon id="cash" />+{Math.round(productivity(office) / 2)}
-              </span>
-            )}
-          </div>
         </div>
         {notice && !pending && (
           <div className="office-notice" role="status">
@@ -579,7 +576,7 @@ export function Ship({
               ? person.name
               : map
                 ? "Station map"
-                : isShop
+                : isSupport
                   ? "Office upgrades"
                   : "Office stats"
           }
@@ -603,7 +600,7 @@ export function Ship({
                     : panel === "stats"
                       ? "Office stats"
                       : panel === "staff"
-                        ? "Hire staff"
+                        ? "Assign staff"
                         : "Upgrades"}
               </strong>
               <button aria-label={map ? "Close map" : "Close"} onClick={close}>
@@ -663,7 +660,7 @@ export function Ship({
                   <button
                     onClick={() => {
                       close();
-                      onPanel("shop");
+                      onPanel("support");
                     }}
                   >
                     Upgrades
@@ -686,6 +683,19 @@ export function Ship({
                     ? crisis.advice
                     : crisis?.question || answer?.result || person.line}
                 </p>
+                {related && (!crisis || pending?.taskId === related.id) && (
+                  <button
+                    onClick={() => {
+                      close();
+                      onTask(related);
+                    }}
+                  >
+                    {pending?.taskId === related.id
+                      ? "Decision required · " + pending.title
+                      : "Project station"}{" "}
+                    · {related.name}
+                  </button>
+                )}
                 {crisis && incident ? (
                   <>
                     <div className="mood-bar">
@@ -706,10 +716,7 @@ export function Ship({
                         <button
                           key={i}
                           data-controller-start={i === 0 ? "" : undefined}
-                          disabled={
-                            locked ||
-                            (!incident.step && office.cash + o.cash < 0)
-                          }
+                          disabled={locked}
                           onClick={() => {
                             dispatch({
                               type: "respond",
@@ -728,13 +735,6 @@ export function Ship({
                             ? " (" + incident.step + "/" + o.steps + ")"
                             : ""}
                           <small>
-                            {incident.step && !locked && o.cash < 0
-                              ? "Paid · "
-                              : o.cash
-                                ? (o.cash > 0 ? "+" : "−") +
-                                  dollars(Math.abs(o.cash)) +
-                                  " · "
-                                : ""}
                             {signed(o.morale)} morale · {signed(o.trust)} trust
                           </small>
                         </button>
@@ -755,8 +755,7 @@ export function Ship({
                     {answer && (
                       <div className="outcome">
                         <Check size={18} />
-                        {answer.label} · Resolved · +{resolution![1].reward}{" "}
-                        gems
+                        {answer.label} · Resolved
                       </div>
                     )}
                     {!office.talked.includes(person.name) ? (
@@ -765,63 +764,42 @@ export function Ship({
                           dispatch({ type: "talk", name: person.name })
                         }
                       >
-                        Check in <small>+2 trust · +5 gems</small>
+                        Check in <small>+2 trust</small>
                       </button>
                     ) : (
                       <p>Thanks for checking in!</p>
-                    )}
-                    {related && (
-                      <button
-                        onClick={() => {
-                          close();
-                          onTask(related);
-                        }}
-                      >
-                        {pending?.taskId === related.id
-                          ? "Decision required"
-                          : "Project station"}{" "}
-                        · {related.name}
-                      </button>
                     )}
                     <button onClick={close}>Back to office</button>
                   </>
                 )}
               </>
-            ) : isShop ? (
-              <div className="shop-grid">
+            ) : isSupport ? (
+              <div className="support-grid">
                 {(item
                   ? [item]
                   : panel === "staff"
                     ? ["hire" as const]
-                    : (Object.keys(shop) as Item[])
+                    : (Object.keys(support) as Item[])
                 ).map((k) => {
-                  const [name, cost, description] = shop[k],
-                    currency = price(k);
+                  const [name, description] = support[k];
                   return (
                     <article key={k}>
                       <OfficeIcon id={k} />
                       <strong>{name}</strong>
                       <p>{description}</p>
                       <button
-                        disabled={
-                          office.upgrades.includes(k) ||
-                          office[currency] < cost ||
-                          (k === "boost" && !!office.boost)
-                        }
+                        disabled={office.upgrades.includes(k)}
                         onClick={() => {
-                          dispatch({ type: "shop", item: k });
+                          dispatch({ type: "support", item: k });
                           playSound("complete");
                           close();
                         }}
                       >
                         {office.upgrades.includes(k)
-                          ? "Installed"
-                          : k === "boost" && office.boost
-                            ? office.boost + "s remaining"
-                            : (office[currency] < cost ? "Need " : "Buy · ") +
-                              (currency === "cash"
-                                ? dollars(cost)
-                                : cost + " gems")}
+                          ? "Active"
+                          : k === "hire"
+                            ? "Assign Amir"
+                            : "Set up"}
                       </button>
                     </article>
                   );
@@ -844,14 +822,18 @@ export function Ship({
                   </span>
                 </div>
                 <p>
-                  Every ten office seconds your team earns cash based on
-                  productivity. Trust of 80% cuts late fees from $500 to $100.
-                  Completed project activities earn $100 each.
+                  Project spending follows the calendar and your project
+                  decisions. Office shifts affect morale, trust and productivity
+                  only.
                 </p>
-                <p>
-                  Office funds and shifts are saved on this browser. Calendar
-                  controls project time and project costs stay separate.
-                </p>
+                <button
+                  onClick={() => {
+                    close();
+                    onBudget();
+                  }}
+                >
+                  Review project budget
+                </button>
                 {!urgent && (
                   <button
                     onClick={() => {

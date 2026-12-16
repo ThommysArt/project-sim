@@ -222,10 +222,13 @@ export function officeProps(scene: T.Scene) {
   }
   return {
     update(s: Office | undefined, zone: Zone | undefined, time: number) {
-      for (const entry of special)
-        entry.kit.group.visible =
-          !!s && (!zone || entry.zone === zone) && entry.show(s);
-      if (!server.group.visible) return;
+      let changed = false;
+      for (const entry of special) {
+        const visible = !!s && (!zone || entry.zone === zone) && entry.show(s);
+        if (visible !== entry.kit.group.visible) changed = true;
+        entry.kit.group.visible = visible;
+      }
+      if (!server.group.visible) return changed;
       flash.scale.setScalar(1 + Math.sin(18 * time) * 0.37);
       smoke.forEach((sprite, i) => {
         const phase = (i / 10 + time * 0.58) % 1;
@@ -237,6 +240,7 @@ export function officeProps(scene: T.Scene) {
         sprite.scale.setScalar(0.52 + phase * 1.11);
         sprite.material.opacity = 1 - phase;
       });
+      return changed;
     },
     dispose() {
       for (const entry of special) entry.kit.dispose();

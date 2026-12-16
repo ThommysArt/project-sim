@@ -19,12 +19,17 @@ test("the manager meets colleagues, upgrades the office and handles all three sh
   await expect(page.locator(".ship-screen[data-ready=true]")).toBeVisible({
     timeout: 30000,
   });
+  const budget = page.locator(".wallet");
+  await expect(budget).toContainText(/Budget\s*11\s000\s*€/);
+  await expect(budget).toContainText(/Spent\s*0\s*€/);
   await button("Talk to Ruth").click();
   await button("Check in").click();
-  await expect(page.locator(".wallet button").nth(2)).toHaveText("325");
+  await expect(page.getByRole("dialog")).toContainText(
+    "Thanks for checking in!",
+  );
   await button("Back to office").click();
-  await button("Hire staff").click();
-  await button(/Buy/).click();
+  await button("Assign staff").click();
+  await button("Assign Amir").click();
   await expect(button(/Talk to Amir/)).toBeVisible({ timeout: 10000 });
   for (let i = 0; i < crises.length; i++) {
     if (i % 4 === 0) await button(/^(Start|Next) shift/).click();
@@ -52,6 +57,8 @@ test("the manager meets colleagues, upgrades the office and handles all three sh
   await expect(page.locator(".office-metrics")).toContainText("Resolved 12");
   await page.keyboard.press("Escape");
   await expect(page.locator(".ship-day")).toHaveText("Working day 0");
+  await expect(budget).toContainText(/Remaining\s*11\s000\s*€/);
+  await expect(budget).not.toContainText(/gems|[$]/i);
   expect(errors).toEqual([]);
 });
 
@@ -84,4 +91,59 @@ test("a narrow screen without WebGL still has the staff directory and project vi
   await button("Back to office").click();
   await button(/^Calendar$/).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
+});
+
+test("the HR decision posts the planned cover cost to the office and Budget", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const button = (name: string | RegExp) => page.getByRole("button", { name });
+  await page
+    .locator(".case-card")
+    .filter({ hasText: "Small service data migration" })
+    .getByRole("button", { name: "Begin", exact: true })
+    .click();
+  await button("Board Aster Works").click();
+  await expect(page.locator(".ship-screen[data-ready=true]")).toBeVisible({
+    timeout: 30000,
+  });
+  const wallet = page.locator(".wallet");
+  await expect(wallet).toContainText(/Budget\s*10\s500\s*€/);
+  await button(/^Audit data and agree/).click();
+  const advance = button("Advance one working day");
+  const calendar = page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Open project calendar" });
+  const first = (await advance.boundingBox())!;
+  expect(
+    (await calendar.boundingBox())!.y - first.y - first.height,
+  ).toBeGreaterThanOrEqual(15);
+  await advance.click();
+  await expect(wallet).toContainText(/Spent\s*200\s*€/);
+  await button(/^Calendar$/).click();
+  await button(/^Continue$/).click();
+  const event = page.getByRole("dialog", { name: "Project event" });
+  await expect(event).toContainText("Developer unavailable");
+  await event.getByRole("button", { name: "Close", exact: true }).click();
+  await button(/^Aster Works$/).click();
+  await expect(
+    page.locator('.npc-hit[data-alert="Decision required"]'),
+  ).toHaveAttribute("data-name", "Mina");
+  await expect(wallet).toContainText(/Spent\s*1\s900\s*€/);
+  await button("Talk to Mina").click();
+  await button(/Decision required · Developer unavailable/).click();
+  await expect(page.getByRole("dialog")).toContainText("Human Resources");
+  await button("Review pending decision").click();
+  await button(/Hire temporary cover/).click();
+  await button("Confirm decision").click();
+  await expect(wallet).toContainText(/Spent\s*2\s600\s*€/);
+  await expect(wallet).toContainText(/Remaining\s*7\s900\s*€/);
+  await expect(
+    page.locator('.npc-hit[data-alert="Decision required"]'),
+  ).toHaveCount(0);
+  await wallet.getByRole("button", { name: /Spent/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Budget", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".workspace-panel")).toContainText(/2\s600\s*€/);
 });

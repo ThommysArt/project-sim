@@ -1,3 +1,4 @@
+import { stationZone } from "./office";
 import { test, expect } from "vitest";
 import { roomStates, stationTasks } from "./stations";
 import { teachingCases } from "../../core/src/cases";
@@ -26,30 +27,26 @@ test("rooms stay sealed until their activities become reachable, then close", ()
   // is active. Every department with scheduled work is still sealed, while
   // departments the project never uses stay open.
   expect(initial["Project Control Center"]).toBe("active");
-  for (const room of [
+  const downstream = [
     "Finance & Resources",
     "Engineering & Innovation Lab",
-    "Human Resources",
-    "Break Room",
     "Open Space",
-    "Executive Management",
-  ])
-    expect(initial[room]).toBe("locked");
-  expect(initial["Client Meeting Room"]).toBe("open");
+    "Client Meeting Room",
+  ];
+  const unused = ["Human Resources", "Break Room", "Executive Management"];
+  for (const room of downstream) expect(initial[room]).toBe("locked");
+  for (const room of unused) expect(initial[room]).toBe("open");
 
   const progressed = advanceRun(start, 2);
   const mid = roomStates(progressed);
   // Once the requirements activity finishes, electronics design, procurement
   // and the enclosure design all become reachable in parallel.
-  expect(mid["Project Control Center"]).toBe("active");
+  expect(mid["Project Control Center"]).toBe("done");
   expect(mid["Finance & Resources"]).toBe("active");
   expect(mid["Engineering & Innovation Lab"]).toBe("active");
-  // Downstream departments remain sealed; the unused meeting room stays open.
-  expect(mid["Human Resources"]).toBe("locked");
-  expect(mid["Break Room"]).toBe("locked");
   expect(mid["Open Space"]).toBe("locked");
-  expect(mid["Executive Management"]).toBe("locked");
-  expect(mid["Client Meeting Room"]).toBe("open");
+  expect(mid["Client Meeting Room"]).toBe("locked");
+  for (const room of unused) expect(mid[room]).toBe("open");
 
   let finished = advanceRun(progressed, 100);
   while (finished.pendingEventId) {
@@ -64,15 +61,38 @@ test("rooms stay sealed until their activities become reachable, then close", ()
     finished = advanceRun(finished, 100);
   }
   const final = roomStates(finished);
-  for (const room of [
-    "Project Control Center",
-    "Finance & Resources",
-    "Engineering & Innovation Lab",
-    "Human Resources",
-    "Break Room",
-    "Open Space",
-    "Executive Management",
-  ])
+  for (const room of ["Project Control Center", ...downstream])
     expect(final[room]).toBe("done");
-  expect(final["Client Meeting Room"]).toBe("open");
+  for (const room of unused) expect(final[room]).toBe("open");
+});
+
+test("staff availability goes to HR and the activity returns to development after cover", () => {
+  const run = advanceRun(createRun(teachingCases[1], "2026-11-25"), 100);
+  expect(run.pendingEventId).toBe("developer-absence");
+  const task = run.project.tasks.find((t) => t.id === "D")!;
+  task.room = "Engineering & Innovation Lab"; // Previously saved teaching run
+  const decision = stationTasks(run)[0];
+  expect(decision).toMatchObject({
+    id: "D",
+    decision: true,
+    room: "Human Resources",
+  });
+  expect(stationZone(decision.room)).toBe("hr");
+  expect(roomStates(run)["Human Resources"]).toBe("active");
+  const resolved = chooseDecision(run, "developer-absence", "cover");
+  expect(resolved.spentCents - run.spentCents).toBe(70000);
+  expect(
+    stationZone(stationTasks(resolved).find((t) => t.id === "D")!.room),
+  ).toBe("dev");
+  expect(roomStates(resolved)["Human Resources"]).toBe("open");
+  expect(task.room).toBe("Engineering & Innovation Lab");
+});
+
+test("custom project work retains the station set by its author", () => {
+  const run = createRun(
+    { ...teachingCases[0], origin: "imported" },
+    "2026-11-25",
+  );
+  run.project.tasks[0].room = "Executive Management";
+  expect(stationTasks(run)[0].room).toBe("Executive Management");
 });

@@ -1,3 +1,4 @@
+import { stationRoom } from "../../../packages/world/src/stations";
 import { crewPortraits } from "../../../packages/world/src/crew";
 import { useMemo, useState } from "react";
 import {
@@ -20,7 +21,7 @@ import {
   type RunState,
   type Task,
 } from "@aspen/core";
-import { dependenciesMet, linkLabel, roomName } from "@aspen/core";
+import { dependenciesMet, linkLabel } from "@aspen/core";
 import { download } from "./ui";
 
 export function Activities({
@@ -117,7 +118,7 @@ export function Activities({
                     <td>
                       <span className="station-tag">
                         <MapPin size={12} />
-                        {roomName(t.room)}
+                        {stationRoom(run, t)}
                       </span>
                     </td>
                   </tr>

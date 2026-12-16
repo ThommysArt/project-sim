@@ -365,10 +365,11 @@ export function workingDayIndex(
   return count;
 }
 export function money(cents: number, currency = "EUR") {
-  return new Intl.NumberFormat("en-GB", {
+  return new Intl.NumberFormat(currency === "EUR" ? "fr-FR" : undefined, {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+    maximumFractionDigits: 2,
   }).format(cents / 100);
 }
 export function report(run: RunState) {

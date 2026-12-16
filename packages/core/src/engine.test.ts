@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { teachingCases } from "./cases";
 import {
   createRun,
+  money,
   dependenciesMet,
   advanceRun,
   chooseDecision,
@@ -611,4 +612,10 @@ describe("simulation invariants", () => {
       }
     }
   });
+});
+
+it("formats euro plans for France without discarding cents or changing imported currencies", () => {
+  expect(money(1050000)).toMatch(/^10\s500\s€$/);
+  expect(money(-123456)).toMatch(/^-1\s234,56\s€$/);
+  expect(money(70000, "USD")).toContain("$");
 });

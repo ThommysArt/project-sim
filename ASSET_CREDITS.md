@@ -2,7 +2,7 @@
 
 ## Aster Works artwork
 
-The 3D office and staff are built with Three.js from repository-authored geometry, materials and animation in [interior.ts](packages/world/src/interior.ts), [bricks.ts](packages/world/src/bricks.ts) and [figure.ts](packages/world/src/figure.ts). The user supplied reference images for the direction of the cutaway, characters, HUD and incidents. The screenshots are not shipped. The shop icons and crew portraits use original vector paths.
+The 3D office and staff are built with Three.js from repository-authored geometry, materials and animation in [interior.ts](packages/world/src/interior.ts), [bricks.ts](packages/world/src/bricks.ts) and [figure.ts](packages/world/src/figure.ts). The user supplied reference images for the direction of the cutaway, characters, HUD and incidents. The screenshots are not shipped. The office toolbar icons and crew portraits use original vector paths.
 
 The station exterior and project illustrations were generated with the built-in OpenAI image generation tool.
 

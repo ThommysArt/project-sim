@@ -80,7 +80,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     page.getByRole("heading", { name: "Project debrief", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".report-metrics")).toContainText("21");
-  await expect(page.locator(".report-metrics")).toContainText("10,000");
+  await expect(page.locator(".report-metrics")).toContainText(/10\s000\s€/);
   await page.screenshot({ path: "/tmp/aspen-report.png", fullPage: true });
   await page.reload();
   await expect(assembly).toContainText(
@@ -107,7 +107,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.locator(".report-metrics")).toContainText("18");
-  await expect(page.locator(".report-metrics")).toContainText("10,600");
+  await expect(page.locator(".report-metrics")).toContainText(/10\s600\s€/);
   expect(errors).toEqual([]);
 });
 

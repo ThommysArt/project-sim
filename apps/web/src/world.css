@@ -215,7 +215,7 @@
   inset: 13% auto 13% 0.9%;
   width: 27%;
   display: grid;
-  grid-template-columns: 34% 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14% 4%;
   font-size: clamp(12px, 1.18vw, 22px);
 }
@@ -223,7 +223,6 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.44em;
   padding: 0 0.4em;
   border-radius: 0.54em;
   white-space: nowrap;
@@ -231,36 +230,24 @@
   box-shadow:
     inset 1px 2px 3px #142b40,
     0 1px 1px #87a7be80;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 0.25em;
 }
-.wallet button > svg,
-.wallet .rank > span {
-  width: 2.26em;
-  margin-left: -0.29em;
-  filter: drop-shadow(0 2px 1px #05182e87);
-  position: relative;
-  flex-shrink: 0;
-  height: 100%;
+.wallet small {
+  color: #b6d4eb;
+  font-size: 0.79em;
 }
-.wallet svg {
-  position: absolute;
-  max-height: 150%;
-  overflow: visible;
+.wallet b {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.wallet .rank {
-  font-size: clamp(10px, 0.98vw, 18px);
-  text-transform: uppercase;
+.wallet .over-budget {
+  color: #ff9986;
 }
-.wallet .rank > span {
+.station-actions {
   display: grid;
-  place-items: center;
-  font-size: 1.05em;
-  color: #803a0a;
-  text-shadow: none;
-  isolation: isolate;
-}
-.wallet .rank svg {
-  z-index: -1;
-  width: 123%;
+  gap: 16px;
 }
 .wallet .progress-shell {
   overflow: hidden;
@@ -553,25 +540,6 @@
   right: 4px;
   color: #99fa95;
 }
-.earnings {
-  display: grid;
-  align-content: center;
-  gap: 0.18em;
-  border-left: 1px solid #526b80;
-  padding-left: 0.56em;
-}
-.earnings span {
-  display: flex;
-  align-items: center;
-  gap: 0.47em;
-  background: #172e44;
-  border-radius: 0.29em;
-  padding: 0.1em 0.88em 0.1em 0.4em;
-  font-size: 0.88em;
-}
-.earnings svg {
-  width: 1.55em;
-}
 .in-ship .bottom-nav {
   left: auto;
   bottom: -2px;
@@ -719,7 +687,7 @@
 }
 .map-plan,
 .station-grid,
-.shop-grid,
+.support-grid,
 .office-metrics {
   display: grid;
   gap: 0.52em;
@@ -748,10 +716,10 @@
 .office-metrics b {
   font-size: 1.55em;
 }
-.shop-grid {
+.support-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
 }
-.shop-grid article {
+.support-grid article {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -761,11 +729,11 @@
   padding: 0.85em;
   background: #fff9;
 }
-.shop-grid article svg {
+.support-grid article svg {
   height: 4.5em;
   margin-bottom: 0.51em;
 }
-.shop-grid button {
+.support-grid button {
   margin-top: auto;
 }
 .office-window .menu-hints {
@@ -822,12 +790,6 @@
   .office-controls {
     width: 14em;
   }
-  .wallet .rank {
-    font-size: 0.7em;
-  }
-  .office-dock .earnings {
-    display: none;
-  }
 }
 @media (max-width: 900px), (max-height: 560px) {
   .ship-screen {
@@ -842,9 +804,6 @@
   }
   .ribbon strong {
     font-size: 3.47vw;
-  }
-  .wallet .rank {
-    font-size: 8px;
   }
   .office-controls {
     gap: 0.35em;
@@ -888,9 +847,6 @@
     width: 54%;
     bottom: 4px;
     font-size: 11px;
-  }
-  .wallet .rank {
-    font-size: 8px;
   }
   .wallet .progress-shell {
     font-size: 10px;

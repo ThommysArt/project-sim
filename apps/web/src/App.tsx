@@ -1,3 +1,4 @@
+import { stationRoom } from "../../../packages/world/src/stations";
 import {
   useCallback,
   useEffect,
@@ -39,7 +40,7 @@ import {
   type RunState,
   type Task,
 } from "@aspen/core";
-import { dependenciesMet, linkLabel, roomName } from "@aspen/core";
+import { dependenciesMet, linkLabel } from "@aspen/core";
 import {
   loadControllerSettings,
   playControllerFeedback,
@@ -367,6 +368,7 @@ export function App({
                 onSettings={() => setSettings(true)}
                 onTask={setTask}
                 onActivities={() => setTab("activities")}
+                onBudget={() => setTab("budget")}
                 onCalendar={() => setTab("calendar")}
                 world={world}
                 map={overlay === "map"}
@@ -449,10 +451,9 @@ export function App({
                 <kbd>{hints.nextTab}</kbd>
               </button>
             </nav>
-            {activeEvent && !showDecision && (
+            {activeEvent && !overlay && (
               <button
                 className="pending-event-button"
-                inert={!!overlay}
                 data-controller-start=""
                 onClick={() => setShowDecision(true)}
               >
@@ -778,7 +779,7 @@ export function App({
         <Modal title="Project station" onClose={() => setTask(null)}>
           <p className="eyebrow">
             <MapPin size={13} />
-            {roomName(task.room)}
+            {stationRoom(run, task)}
           </p>
           <h3 className="case-detail-title">{task.name}</h3>
           <div className="task-inspect-stats">
@@ -821,34 +822,36 @@ export function App({
             This activity progresses automatically when you advance the calendar
             and its dependencies and resources allow it.
           </p>
-          {run.status !== "completed" &&
-            !run.pendingEventId &&
-            dependenciesMet(run, task) &&
-            run.activities[task.id]?.status !== "done" && (
-              <button
-                className="primary-button full"
-                disabled={busy}
-                onClick={() => {
-                  setTask(null);
-                  advanceTo(run.day + 1);
-                }}
-              >
-                Advance one working day
-              </button>
-            )}
-          <button
-            className="primary-button full"
-            data-controller-start=""
-            onClick={() => {
-              setTask(null);
-              if (activeEvent?.taskId === task.id) setShowDecision(true);
-              else setTab("calendar");
-            }}
-          >
-            {activeEvent?.taskId === task.id
-              ? "Review pending decision"
-              : "Open project calendar"}
-          </button>
+          <div className="station-actions">
+            {run.status !== "completed" &&
+              !run.pendingEventId &&
+              dependenciesMet(run, task) &&
+              run.activities[task.id]?.status !== "done" && (
+                <button
+                  className="primary-button full"
+                  disabled={busy}
+                  onClick={() => {
+                    setTask(null);
+                    advanceTo(run.day + 1);
+                  }}
+                >
+                  Advance one working day
+                </button>
+              )}
+            <button
+              className="primary-button full"
+              data-controller-start=""
+              onClick={() => {
+                setTask(null);
+                if (activeEvent?.taskId === task.id) setShowDecision(true);
+                else setTab("calendar");
+              }}
+            >
+              {activeEvent?.taskId === task.id
+                ? "Review pending decision"
+                : "Open project calendar"}
+            </button>
+          </div>
         </Modal>
       )}
       {overlay === "event" && activeEvent && (

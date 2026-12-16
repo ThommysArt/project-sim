@@ -82,11 +82,9 @@ The Aster Works view is a WebGL 2 cutaway of fourteen work areas. Select a colle
 
 **Start shift** opens four concurrent incidents. The first shift covers the server outage, coffee machine, board deadline and copier. The next two cover schedule alignment, retention, scope, client requests, deployment, cross-team conflict, compliance and burnout. After the third shift the rotation repeats. Click a red marker or a crisis in the list. Ask for advice, choose a response and finish any remaining deliveries. **Stats** shows the consequences and recent decisions.
 
-The speed control changes the office clock. Deadlines keep running during conversations. Opening the project menu, changing tabs, hiding the page or opening the directory, stats or shop pauses the clock. Late cases incur a penalty once and can still be resolved. Higher trust reduces the late fee. Morale, incidents and upgrades affect office income every ten office seconds. Completed project activities pay a one-time bonus per run.
+The speed control changes the office clock. Deadlines keep running during conversations. Opening the project menu, changing tabs, hiding the page or opening the directory, stats or upgrades pauses the clock. An overdue case reduces morale and trust once and can still be resolved. Staff feedback, upgrades and shifts are saved locally per run, including for hosted projects. Replaying a project gives it a new office.
 
-Office funds, gems, staff feedback, upgrades and shifts are saved per run in local storage on this browser, including for hosted projects. The reviewed project's working days, costs, event rules and reports remain under the simulation engine's control. Replaying a project gives it a new office.
-
-The scene, figures and navigation grid are built together from code in `packages/world/src`. Existing project files using former room identifiers remain importable through aliases. See [asset credits](ASSET_CREDITS.md) for provenance.
+The office shows the project's budget ceiling, spending and remaining funds. Select any amount to open Budget. Euro amounts use French formatting. Imported plans keep their specified currency. Activity costs accrue on productive working days and project decisions apply their planned costs. Office shifts and check-ins affect team feedback without changing the project's finances or calendar.
 
 ## Vercel deployments
 

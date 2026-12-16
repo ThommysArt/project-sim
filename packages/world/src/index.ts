@@ -1,5 +1,4 @@
 import * as T from "three";
-import { roomName } from "@aspen/core";
 import { type Point } from "./navigation";
 import { figure, face, type Mood } from "./figure";
 import { Kit } from "./bricks";
@@ -7,9 +6,11 @@ import { officeProps } from "./effects";
 import { buildOffice } from "./interior";
 import {
   team,
+  manager,
   zoneAt,
   zones,
-  zoneIds,
+  stationZone,
+  conversationSpot,
   lead,
   type Person,
   type Zone,
@@ -30,7 +31,7 @@ export function createShip(
   onTalk: (person: Person) => void = () => {},
 ) {
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(34, 1, 0.1, 120);
+    camera = new T.PerspectiveCamera(34, 1, 0.3, 80);
   scene.background = new T.Color(0x99cc71);
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
   const canvas = renderer.domElement;
@@ -56,6 +57,8 @@ export function createShip(
   });
   sunlight.shadow.mapSize.set(2048, 2048);
   sunlight.shadow.normalBias = 0.027;
+  // Use the GPU's bilinear depth comparison without screen-space jitter as the camera pans.
+  sunlight.shadow.radius = 0;
   sunlight.castShadow = true;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
@@ -74,15 +77,6 @@ export function createShip(
     for (const glasses of [false, true])
       prints.set(mood + glasses, face(mood, glasses));
   const player = figure(actors);
-  const manager = {
-    ...lead("lobby"),
-    name: "Amir",
-    role: "Floor manager",
-    line: "I’ve negotiated an extra thirty seconds for every emergency.",
-    x: 19.79,
-    z: 16.5,
-    zone: "reception" as Zone,
-  };
   const people = [...team, manager].map((n) => {
     const f = figure(actors, n);
     f.base.position.set(n.x, 0, n.z);
@@ -94,12 +88,12 @@ export function createShip(
     return { n, f, marker };
   });
   const props = officeProps(scene);
+  const tasksByZone = new Map<Zone, Task[]>();
   const keys = new Set<string>(),
     floor = new T.Plane(new T.Vector3(0, 1, 0), 0),
     ray = new T.Raycaster();
   let position = { x: 18, y: 10.4 },
     route: Point[] = [],
-    tasks: Task[] = [],
     speed = 1.5,
     paused = false,
     audio = true;
@@ -122,12 +116,12 @@ export function createShip(
   );
   let foot = 0;
 
-  function pointCamera() {
+  function pointCamera(spot: ReturnType<typeof conversationSpot> | null) {
     const aspect = width / height;
     camera.aspect = aspect;
-    if (focus) {
-      const x = focus.x + 0.79,
-        z = focus.z + 0.48;
+    if (focus && spot) {
+      const x = (spot.x + spot.managerX) / 2,
+        z = (spot.z + spot.managerZ) / 2;
       const distance = aspect < 1 ? 5.4 : 7.55;
       camera.position.set(x + 0.85, focus.seated ? 3.6 : 2.86, z + distance);
       camera.lookAt(x, aspect < 1 ? 0.41 : 0.87, z);
@@ -166,7 +160,7 @@ export function createShip(
     renderer.shadowMap.needsUpdate = true;
   }
   function locate(name: string) {
-    const id = zoneIds.find((id) => zones[id][0] === roomName(name));
+    const id = stationZone(name);
     if (!id) return;
     const [, x, z, w] = zones[id];
     zoom = 1.48;
@@ -186,14 +180,15 @@ export function createShip(
           f.base.position.z - position.y,
         ) < 1.52,
     );
-    const task = tasks
-      .filter((t) => roomName(t.room) === room && t.status !== "done")
+    const task = (tasksByZone.get(id) ?? [])
+      .filter((t) => t.status !== "done")
       .sort(
         (a, b) =>
           Number(!!b.decision) - Number(!!a.decision) ||
           Number(!!b.ready) - Number(!!a.ready),
       )[0];
-    if (nearby) onTalk(nearby.n);
+    if (task?.decision) onInteract(task.id);
+    else if (nearby) onTalk(nearby.n);
     else if (office?.active.some((c) => crises[c.id].zone === id))
       onTalk(lead(id));
     else if (task) onInteract(task.id);
@@ -310,32 +305,29 @@ export function createShip(
     }
     dirty = false;
     lastDraw = now;
-    pointCamera();
+    const spot = focus && conversationSpot(focus);
+    pointCamera(spot);
     const angry = new Set(office?.active.map((c) => crises[c.id].zone));
     const solved = new Set(
       Object.keys(office?.responses ?? {}).map((id) => crises[+id].zone),
     );
-    for (const t of tasks)
-      if (t.decision)
-        for (const id of zoneIds)
-          if (zones[id][0] === roomName(t.room)) angry.add(id);
-    props.update(office, focus?.zone, time);
+    for (const [zone, tasks] of tasksByZone)
+      if (tasks.some((t) => t.decision)) angry.add(zone);
+    if (props.update(office, focus?.zone, time))
+      renderer.shadowMap.needsUpdate = true;
     function animate(
       f: ReturnType<typeof figure>,
       mood: Mood,
       t: number,
       walk = 0,
+      standing = false,
     ) {
-      f.pose(t, walk, mood);
+      f.pose(t, walk, mood, standing);
       f.print.material.map = prints.get(mood + f.glasses)!;
     }
     player.base.position.set(position.x, 0, position.y);
-    if (focus) {
-      player.base.position.set(
-        focus.x + (focus.seated ? 2.54 : 1.76),
-        0,
-        focus.z + (focus.seated ? 2.59 : 1.29),
-      );
+    if (spot) {
+      player.base.position.set(spot.managerX, 0, spot.managerZ);
       player.base.rotation.y = -0.67;
     }
     animate(
@@ -346,17 +338,20 @@ export function createShip(
     );
     const projected = new T.Vector3();
     people.forEach(({ n, f, marker }, i) => {
+      const speaking = focus === n;
       const show =
         (!focus || n.zone === focus.zone) &&
+        (!spot ||
+          speaking ||
+          (Math.hypot(n.x - spot.x, n.z - spot.z) > 1.25 &&
+            Math.hypot(n.x - spot.managerX, n.z - spot.managerZ) > 1.25)) &&
         (n !== manager || office?.upgrades.includes("hire")) &&
         !(n.name === "Kai" && office?.responses[5]?.choice === 2 && !focus);
       f.base.visible = !!show;
       f.base.scale.setScalar(show ? 1 : 0);
       marker.hidden = !show || !!focus;
       if (!show) return;
-      const staffed = tasks.filter(
-        (t) => roomName(t.room) === zones[n.zone][0],
-      );
+      const staffed = tasksByZone.get(n.zone) ?? [];
       const done =
         staffed.length > 0 && staffed.every((t) => t.status === "done");
       const mood: Mood = angry.has(n.zone)
@@ -364,14 +359,16 @@ export function createShip(
         : solved.has(n.zone) || office?.talked.includes(n.name) || done
           ? "happy"
           : "calm";
-      f.base.rotation.y = focus === n ? 0.4 : n.angle;
+      f.base.rotation.y =
+        speaking && (!n.seated || spot?.atDesk) ? 0.4 : n.angle;
       const roaming = n.name === "Eli" || n.name === "Pete";
       const walk =
         roaming && !focus && mood === "calm" ? Math.sin(time * 1.16 + i) : 0;
-      f.base.position.z = n.z + walk * 0.88;
+      if (speaking && spot) f.base.position.set(spot.x, 0, spot.z);
+      else f.base.position.set(n.x, 0, n.z + walk * 0.88);
       if (walk)
         f.base.rotation.y = Math.cos(time * 1.16 + i) > 0 ? -0.3 : Math.PI;
-      animate(f, mood, time + i * 1.8, walk * 3.8);
+      animate(f, mood, time + i * 1.8, walk * 3.8, speaking && spot?.atDesk);
       if (!focus) {
         projected.set(n.x, 1, f.base.position.z).project(camera);
         const size = Math.round(
@@ -396,10 +393,10 @@ export function createShip(
         const label =
           lead(n.zone) !== n
             ? ""
-            : problem
-              ? crises[problem.id].warning
-              : staffed.some((t) => t.decision)
-                ? "Decision required"
+            : staffed.some((t) => t.decision)
+              ? "Decision required"
+              : problem
+                ? crises[problem.id].warning
                 : "";
         if (label) marker.dataset.alert = label;
         else delete marker.dataset.alert;
@@ -428,7 +425,14 @@ export function createShip(
   onReady();
   return {
     setTasks(value: Task[]) {
-      tasks = value;
+      tasksByZone.clear();
+      for (const task of value) {
+        const zone = stationZone(task.room);
+        if (!zone) continue;
+        const tasks = tasksByZone.get(zone) ?? [];
+        tasks.push(task);
+        tasksByZone.set(zone, tasks);
+      }
       dirty = true;
     },
     setOffice(value: Office) {

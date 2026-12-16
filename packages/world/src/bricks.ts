@@ -93,7 +93,8 @@ export class Kit {
   ) {
     return this.part(soft ? "soft" : "box", p, color, x, y, z, w, h, d);
   }
-  shade(p: T.Object3D, x: number, z: number, w: number, d: number, y = 0.015) {
+  // Keep contact shadows above both the carpet and the 0.053-high floor studs.
+  shade(p: T.Object3D, x: number, z: number, w: number, d: number, y = 0.06) {
     return this.part("shade", p, 0xffffff, x, y, z, w, 1, d);
   }
   update() {

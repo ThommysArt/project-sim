@@ -90,7 +90,7 @@ export const teachingCases: ProjectCase[] = [
         900,
         ["A"],
         ["Engineer"],
-        "Project Control Center",
+        "Engineering & Innovation Lab",
       ),
       task(
         "C",
@@ -108,7 +108,7 @@ export const teachingCases: ProjectCase[] = [
         1500,
         ["B"],
         ["Developer"],
-        "Engineering & Innovation Lab",
+        "Open Space",
       ),
       task(
         "E",
@@ -126,7 +126,7 @@ export const teachingCases: ProjectCase[] = [
         900,
         ["C", "D"],
         ["Technician"],
-        "Finance & Resources",
+        "Engineering & Innovation Lab",
       ),
       task(
         "G",
@@ -135,7 +135,7 @@ export const teachingCases: ProjectCase[] = [
         900,
         ["F", "E"],
         ["Engineer", "Technician"],
-        "Human Resources",
+        "Engineering & Innovation Lab",
       ),
       task(
         "H",
@@ -153,7 +153,7 @@ export const teachingCases: ProjectCase[] = [
         400,
         ["G", "H"],
         ["Analyst"],
-        "Break Room",
+        "Client Meeting Room",
       ),
       task(
         "J",
@@ -162,7 +162,7 @@ export const teachingCases: ProjectCase[] = [
         400,
         ["I"],
         ["Analyst"],
-        "Executive Management",
+        "Client Meeting Room",
       ),
     ],
     events: [
@@ -185,7 +185,7 @@ export const teachingCases: ProjectCase[] = [
             id: "expedite",
             title: "Expedite the shipment",
             description:
-              "Pay €600. Reduce the additional delay to two working days.",
+              "Pay 600 €. Reduce the additional delay to two working days.",
             effects: {
               taskChanges: [change("C", 2)],
               immediateCostCents: 60000,
@@ -195,7 +195,7 @@ export const teachingCases: ProjectCase[] = [
             id: "substitute",
             title: "Use a substitute component",
             description:
-              "Pay €250, keep the component schedule and add one day of compatibility checks. A 20% chance of failed checks adds two rework days and €400.",
+              "Pay 250 €, keep the component schedule and add one day of compatibility checks. A 20% chance of failed checks adds two rework days and 400 €.",
             effects: {
               taskChanges: [change("G", 1)],
               immediateCostCents: 25000,
@@ -204,7 +204,7 @@ export const teachingCases: ProjectCase[] = [
               probability: 0.2,
               atTaskId: "G",
               description:
-                "The substitute component failed compatibility checks. Two rework days and €400 are required before delivery.",
+                "The substitute component failed compatibility checks. Two rework days and 400 € are required before delivery.",
               effects: {
                 taskChanges: [change("G", 2, 400)],
                 note: "Compatibility rework is mandatory; delivery requires a successful check.",
@@ -225,7 +225,7 @@ export const teachingCases: ProjectCase[] = [
             id: "rework",
             title: "Extend the checks in-house",
             description:
-              "Add two working days and €400 of fixture work to the checks activity.",
+              "Add two working days and 400 € of fixture work to the checks activity.",
             effects: {
               taskChanges: [change("G", 2, 400)],
             },
@@ -234,7 +234,7 @@ export const teachingCases: ProjectCase[] = [
             id: "accredited-lab",
             title: "Send the unit to an accredited lab",
             description:
-              "Pay €900. The external lab finishes one day sooner than the in-house rework.",
+              "Pay 900 €. The external lab finishes one day sooner than the in-house rework.",
             effects: {
               taskChanges: [change("G", -1)],
               immediateCostCents: 90000,
@@ -244,7 +244,7 @@ export const teachingCases: ProjectCase[] = [
             id: "accept-tolerance",
             title: "Accept the wider tolerance",
             description:
-              "Ship within the relaxed tolerance at no extra cost. A 30% chance that field feedback forces a recall adds a day, €300 and one escaped defect.",
+              "Ship within the relaxed tolerance at no extra cost. A 30% chance that field feedback forces a recall adds a day, 300 € and one escaped defect.",
             effects: {
               taskChanges: [change("J", -1, -200)],
             },
@@ -274,7 +274,7 @@ export const teachingCases: ProjectCase[] = [
             id: "overtime",
             title: "Pay the team overtime",
             description:
-              "Pay €700 and compress the handover preparation into one day.",
+              "Pay 700 € and compress the handover preparation into one day.",
             effects: {
               taskChanges: [change("I", -1)],
               immediateCostCents: 70000,
@@ -291,7 +291,7 @@ export const teachingCases: ProjectCase[] = [
             id: "partial-delivery",
             title: "Deliver a partial prototype",
             description:
-              "Shorten the handover preparation by one day and save €200. A 25% chance that the missing checks hide a defect adds a day, €400 and one escaped defect.",
+              "Shorten the handover preparation by one day and save 200 €. A 25% chance that the missing checks hide a defect adds a day, 400 € and one escaped defect.",
             effects: {
               taskChanges: [change("I", -1, -200)],
             },
@@ -299,7 +299,7 @@ export const teachingCases: ProjectCase[] = [
               probability: 0.25,
               atTaskId: "J",
               description:
-                "The skipped acceptance checks missed a defect that escaped to the customer. One recovery day and €400 were required.",
+                "The skipped acceptance checks missed a defect that escaped to the customer. One recovery day and 400 € were required.",
               effects: {
                 taskChanges: [change("J", 1, 400)],
                 escapedDefects: 1,
@@ -352,7 +352,7 @@ export const teachingCases: ProjectCase[] = [
         900,
         ["A"],
         ["Developer"],
-        "Project Control Center",
+        "Open Space",
       ),
       task(
         "C",
@@ -370,7 +370,7 @@ export const teachingCases: ProjectCase[] = [
         1200,
         ["B", "C"],
         ["Developer"],
-        "Engineering & Innovation Lab",
+        "Open Space",
       ),
       task(
         "E",
@@ -406,7 +406,7 @@ export const teachingCases: ProjectCase[] = [
         900,
         ["D", "G"],
         ["Developer"],
-        "Client Meeting Room",
+        "Open Space",
       ),
       task(
         "I",
@@ -415,7 +415,7 @@ export const teachingCases: ProjectCase[] = [
         800,
         ["H"],
         ["Tester"],
-        "Human Resources",
+        "Engineering & Innovation Lab",
       ),
       task(
         "J",
@@ -424,7 +424,7 @@ export const teachingCases: ProjectCase[] = [
         300,
         ["I", { id: "F", type: "FS", lagDays: 1 }],
         ["Platform engineer"],
-        "Finance & Resources",
+        "Engineering & Innovation Lab",
       ),
       task(
         "K",
@@ -474,14 +474,14 @@ export const teachingCases: ProjectCase[] = [
             id: "cover",
             title: "Hire temporary cover",
             description:
-              "Pay €700 to preserve the schedule and keep full verification.",
+              "Pay 700 € to preserve the schedule and keep full verification.",
             effects: { immediateCostCents: 70000 },
           },
           {
             id: "shorten",
             title: "Shorten verification after waiting",
             description:
-              "Wait two days, then reduce verification to two days and €400. A missed defect adds three recovery days, €900 and one escaped defect.",
+              "Wait two days, then reduce verification to two days and 400 €. A missed defect adds three recovery days, 900 € and one escaped defect.",
             effects: {
               taskChanges: [change("D", 0, 0, 2), change("I", -2, -400)],
             },
@@ -489,7 +489,7 @@ export const teachingCases: ProjectCase[] = [
               probability: 0.5,
               atTaskId: "J",
               description:
-                "A mapping defect escaped shortened verification. Cutover needs three days of mandatory recovery and €900.",
+                "A mapping defect escaped shortened verification. Cutover needs three days of mandatory recovery and 900 €.",
               effects: {
                 taskChanges: [change("J", 3, 900)],
                 escapedDefects: 1,
@@ -517,14 +517,14 @@ export const teachingCases: ProjectCase[] = [
             id: "book-alternative",
             title: "Book an alternative venue",
             description:
-              "Pay €500 for a nearby room and keep the schedule.",
+              "Pay 500 € for a nearby room and keep the schedule.",
             effects: { immediateCostCents: 50000 },
           },
           {
             id: "self-paced",
             title: "Switch to self-paced material",
             description:
-              "Shorten training to one day and save €200. A 20% chance that untrained staff cause cutover errors adds a day, €200 and one escaped defect.",
+              "Shorten training to one day and save 200 €. A 20% chance that untrained staff cause cutover errors adds a day, 200 € and one escaped defect.",
             effects: {
               taskChanges: [change("K", -1, -200)],
             },
@@ -532,7 +532,7 @@ export const teachingCases: ProjectCase[] = [
               probability: 0.2,
               atTaskId: "L",
               description:
-                "Untrained staff caused errors during cutover that escaped into production. One recovery day and €200 were required.",
+                "Untrained staff caused errors during cutover that escaped into production. One recovery day and 200 € were required.",
               effects: {
                 taskChanges: [change("L", 1, 200)],
                 escapedDefects: 1,
@@ -553,7 +553,7 @@ export const teachingCases: ProjectCase[] = [
             id: "optimize",
             title: "Optimise the scripts",
             description:
-              "Add two working days and €400 of profiling and rework to the load-test activity.",
+              "Add two working days and 400 € of profiling and rework to the load-test activity.",
             effects: {
               taskChanges: [change("G", 2, 400)],
             },
@@ -562,7 +562,7 @@ export const teachingCases: ProjectCase[] = [
             id: "scale-out",
             title: "Scale out the sandbox",
             description:
-              "Pay €1,200 for parallel workers and recover one day.",
+              "Pay 1 200 € for parallel workers and recover one day.",
             effects: {
               taskChanges: [change("G", -1)],
               immediateCostCents: 120000,
@@ -572,13 +572,13 @@ export const teachingCases: ProjectCase[] = [
             id: "accept-risk",
             title: "Accept the throughput risk",
             description:
-              "Proceed with the current scripts. A 35% chance that the bottleneck corrupts migrated records adds two days, €800 and one escaped defect at cutover.",
+              "Proceed with the current scripts. A 35% chance that the bottleneck corrupts migrated records adds two days, 800 € and one escaped defect at cutover.",
             effects: { note: "Throughput risk accepted for the cutover window." },
             risk: {
               probability: 0.35,
               atTaskId: "J",
               description:
-                "The throughput bottleneck corrupted tail records during cutover. Two recovery days, €800 and one escaped defect were recorded.",
+                "The throughput bottleneck corrupted tail records during cutover. Two recovery days, 800 € and one escaped defect were recorded.",
               effects: {
                 taskChanges: [change("J", 2, 800)],
                 escapedDefects: 1,
@@ -599,7 +599,7 @@ export const teachingCases: ProjectCase[] = [
             id: "remediate",
             title: "Remediate inside the review",
             description:
-              "Add one working day and €300 to strip and re-test the configuration.",
+              "Add one working day and 300 € to strip and re-test the configuration.",
             effects: {
               taskChanges: [change("F", 1, 300)],
             },
@@ -608,7 +608,7 @@ export const teachingCases: ProjectCase[] = [
             id: "rotate-now",
             title: "Rotate credentials immediately",
             description:
-              "Pay €800 for the rotation service and still add one review day for re-verification.",
+              "Pay 800 € for the rotation service and still add one review day for re-verification.",
             effects: {
               taskChanges: [change("F", 1)],
               immediateCostCents: 80000,
@@ -618,7 +618,7 @@ export const teachingCases: ProjectCase[] = [
             id: "defer-risk",
             title: "Defer rotation to the cutover window",
             description:
-              "Keep the review on schedule. A 40% chance that auditors flag the live credentials adds one day and €500 at cutover.",
+              "Keep the review on schedule. A 40% chance that auditors flag the live credentials adds one day and 500 € at cutover.",
             effects: {
               note: "Credential rotation deferred to the cutover window.",
             },
@@ -626,7 +626,7 @@ export const teachingCases: ProjectCase[] = [
               probability: 0.4,
               atTaskId: "J",
               description:
-                "Auditors flagged the unrotated credentials during cutover. One day and €500 were spent on emergency rotation.",
+                "Auditors flagged the unrotated credentials during cutover. One day and 500 € were spent on emergency rotation.",
               effects: {
                 taskChanges: [change("J", 1, 500)],
               },
@@ -708,7 +708,7 @@ export const teachingCases: ProjectCase[] = [
         900,
         ["C", "D"],
         ["Technician"],
-        "Finance & Resources",
+        "Engineering & Innovation Lab",
       ),
       task(
         "F",
@@ -717,7 +717,7 @@ export const teachingCases: ProjectCase[] = [
         600,
         ["E"],
         ["Engineer"],
-        "Human Resources",
+        "Engineering & Innovation Lab",
       ),
       task(
         "G",
@@ -772,7 +772,7 @@ export const teachingCases: ProjectCase[] = [
         300,
         ["G", "J", "K"],
         ["Inspector"],
-        "Finance & Resources",
+        "Executive Management",
       ),
     ],
     events: [
@@ -788,7 +788,7 @@ export const teachingCases: ProjectCase[] = [
             id: "revise",
             title: "Revise the layout",
             description:
-              "Add one working day and €300 to redraw and re-approve the placement.",
+              "Add one working day and 300 € to redraw and re-approve the placement.",
             effects: {
               taskChanges: [change("B", 1, 300)],
             },
@@ -797,14 +797,14 @@ export const teachingCases: ProjectCase[] = [
             id: "escalate",
             title: "Escalate for a waiver",
             description:
-              "Pay €600 for an expedited safety review that grants a waiver without changing the layout.",
+              "Pay 600 € for an expedited safety review that grants a waiver without changing the layout.",
             effects: { immediateCostCents: 60000 },
           },
           {
             id: "proceed-risk",
             title: "Proceed and defend at inspection",
             description:
-              "Keep the layout. A 30% chance that the inspector rejects the placement adds one day and €400 at the safety inspection.",
+              "Keep the layout. A 30% chance that the inspector rejects the placement adds one day and 400 € at the safety inspection.",
             effects: {
               note: "Layout dispute deferred to the safety inspection.",
             },
@@ -812,7 +812,7 @@ export const teachingCases: ProjectCase[] = [
               probability: 0.3,
               atTaskId: "G",
               description:
-                "The inspector rejected the disputed layout at the safety inspection. One remediation day and €400 were required.",
+                "The inspector rejected the disputed layout at the safety inspection. One remediation day and 400 € were required.",
               effects: {
                 taskChanges: [change("G", 1, 400)],
               },
@@ -839,7 +839,7 @@ export const teachingCases: ProjectCase[] = [
             id: "expedite-order",
             title: "Expedite the order",
             description:
-              "Pay €1,500 to cut the delay to two additional working days.",
+              "Pay 1 500 € to cut the delay to two additional working days.",
             effects: {
               taskChanges: [change("C", 2)],
               immediateCostCents: 150000,
@@ -849,13 +849,13 @@ export const teachingCases: ProjectCase[] = [
             id: "alternative-model",
             title: "Source an equivalent model",
             description:
-              "Pay €800 for a catalogue-equivalent unit on the original schedule. A 25% chance that it needs recalibration adds two days and €500.",
+              "Pay 800 € for a catalogue-equivalent unit on the original schedule. A 25% chance that it needs recalibration adds two days and 500 €.",
             effects: { immediateCostCents: 80000 },
             risk: {
               probability: 0.25,
               atTaskId: "F",
               description:
-                "The equivalent model required recalibration. Two extra days and €500 were spent before the airflow tests.",
+                "The equivalent model required recalibration. Two extra days and 500 € were spent before the airflow tests.",
               effects: {
                 taskChanges: [change("F", 2, 500)],
               },
@@ -875,7 +875,7 @@ export const teachingCases: ProjectCase[] = [
             id: "internal",
             title: "Use the existing technician",
             description:
-              "Add three working days of rewiring at €900. The technician cannot perform two activities simultaneously, so decommissioning queues ahead.",
+              "Add three working days of rewiring at 900 €. The technician cannot perform two activities simultaneously, so decommissioning queues ahead.",
             effects: {
               addTasks: [
                 task(
@@ -897,7 +897,7 @@ export const teachingCases: ProjectCase[] = [
             id: "external",
             title: "Hire an external electrician",
             description:
-              "One day of rewiring at €1,200 by the external electrician, leaving the technician free for decommissioning and installation.",
+              "One day of rewiring at 1 200 € by the external electrician, leaving the technician free for decommissioning and installation.",
             effects: {
               addTasks: [
                 task(
@@ -919,7 +919,7 @@ export const teachingCases: ProjectCase[] = [
             id: "extended",
             title: "Arrange an extended shift",
             description:
-              "Two working days of rewiring at €1,100 using the existing technician in an extended shift.",
+              "Two working days of rewiring at 1 100 € using the existing technician in an extended shift.",
             effects: {
               addTasks: [
                 task(
@@ -951,7 +951,7 @@ export const teachingCases: ProjectCase[] = [
             id: "remediate",
             title: "Remediate and retest",
             description:
-              "Add two working days and €500 to rework the ventilation and repeat the tests.",
+              "Add two working days and 500 € to rework the ventilation and repeat the tests.",
             effects: {
               taskChanges: [change("I", 2, 500)],
             },
@@ -960,7 +960,7 @@ export const teachingCases: ProjectCase[] = [
             id: "booster-fan",
             title: "Install a booster fan",
             description:
-              "The external electrician adds a two-day booster-fan task at €700 and the tests need one retest day. Sign-off now also waits for the fan.",
+              "The external electrician adds a two-day booster-fan task at 700 € and the tests need one retest day. Sign-off now also waits for the fan.",
             effects: {
               addTasks: [
                 task(
@@ -986,7 +986,7 @@ export const teachingCases: ProjectCase[] = [
             id: "monitor-risk",
             title: "Accept with monitoring",
             description:
-              "Proceed at the measured rate with quarterly monitoring. A 35% chance that the deviation fails acceptance adds one day, €300 and one escaped defect.",
+              "Proceed at the measured rate with quarterly monitoring. A 35% chance that the deviation fails acceptance adds one day, 300 € and one escaped defect.",
             effects: {
               note: "Airflow deviation accepted with a monitoring plan.",
             },
@@ -994,7 +994,7 @@ export const teachingCases: ProjectCase[] = [
               probability: 0.35,
               atTaskId: "M",
               description:
-                "The airflow deviation failed site acceptance. One remediation day, €300 and one escaped defect were recorded.",
+                "The airflow deviation failed site acceptance. One remediation day, 300 € and one escaped defect were recorded.",
               effects: {
                 taskChanges: [change("M", 1, 300)],
                 escapedDefects: 1,
@@ -1022,7 +1022,7 @@ export const teachingCases: ProjectCase[] = [
             id: "priority-booking",
             title: "Buy a priority slot",
             description:
-              "Pay €1,000 to move the inspector's booking forward to five working days.",
+              "Pay 1 000 € to move the inspector's booking forward to five working days.",
             effects: {
               taskChanges: [change("G", 0, 0, 5)],
               immediateCostCents: 100000,
@@ -1032,7 +1032,7 @@ export const teachingCases: ProjectCase[] = [
             id: "deputy-inspector",
             title: "Use the deputy inspector",
             description:
-              "Pay €700 for the deputy inspector to run the same checklist on schedule.",
+              "Pay 700 € for the deputy inspector to run the same checklist on schedule.",
             effects: { immediateCostCents: 70000 },
           },
         ],

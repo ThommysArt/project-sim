@@ -1,7 +1,16 @@
-import { Scene } from "three";
-import { vi } from "vitest";
+import { Matrix4, Scene } from "three";
+import { Kit } from "./bricks";
+import { figure } from "./figure";
+import { afterEach, beforeEach, vi } from "vitest";
 import { buildOffice } from "./interior";
-import { zones, zoneIds, zoneAt } from "./office";
+import {
+  zones,
+  zoneIds,
+  zoneAt,
+  manager,
+  team,
+  conversationSpot,
+} from "./office";
 import { describe, expect, it } from "vitest";
 import { Navigation, type NavData } from "./navigation";
 function smallGrid() {
@@ -37,19 +46,23 @@ describe("Navigation sealing", () => {
     expect(nav.open(70, 30)).toBe(true);
   });
 });
-it("routes from project control through the furnished office to each department", () => {
-  // The collision grid is authored alongside the models. Stub only the label textures.
-  const noop = () => {};
-  vi.stubGlobal("document", {
-    createElement: () => ({
-      getContext: () => ({
-        fillText: noop,
-        fillRect: noop,
-        createRadialGradient: () => ({ addColorStop: noop }),
+describe("Furnished office", () => {
+  beforeEach(() => {
+    // The collision grid is authored alongside the models. Stub only the label textures.
+    const noop = () => {};
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        getContext: () => ({
+          fillText: noop,
+          fillRect: noop,
+          createRadialGradient: () => ({ addColorStop: noop }),
+        }),
       }),
-    }),
+    });
   });
-  try {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("routes from project control through the furnished office to each department", () => {
     const { nav } = buildOffice(new Scene());
     const start = { x: 18, y: 10.4 };
     expect(nav.open(start.x, start.y)).toBe(true);
@@ -63,7 +76,44 @@ it("routes from project control through the furnished office to each department"
     }
     // A long frame cannot take the manager straight through the reception desk.
     expect(nav.move({ x: 16.5, y: 12 }, 0, 6).y).toBeLessThan(15);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  });
+
+  it("keeps conversations clear of the furniture and seated staff aligned with their chairs", () => {
+    const { nav } = buildOffice(new Scene());
+    for (const person of [...team, manager]) {
+      const spot = conversationSpot(person);
+      if (person.seated && !spot.atDesk) {
+        expect
+          .soft([spot.x, spot.z], person.name)
+          .toEqual([person.x, person.z]);
+      } else {
+        expect.soft(nav.open(spot.x, spot.z), person.name).toBe(true);
+      }
+      expect
+        .soft(nav.open(spot.managerX, spot.managerZ), person.name)
+        .toBe(true);
+      expect
+        .soft(zoneAt(spot.managerX, spot.managerZ), person.name)
+        .toBe(person.zone);
+    }
+  });
+
+  it("keeps the moving contact shadow above the studs and steady through turns", () => {
+    const actors = new Kit();
+    const player = figure(actors);
+    const matrix = new Matrix4();
+    for (const angle of [0, Math.PI / 2, Math.PI, -0.5]) {
+      player.base.position.set(18 + angle, 0, 10.4);
+      player.base.rotation.y = angle;
+      player.pose(angle, 2 * angle, "calm");
+      actors.update();
+      actors.batches.get("shade")!.getMatrixAt(0, matrix);
+      expect(matrix.elements[12]).toBeCloseTo(player.base.position.x);
+      expect(matrix.elements[13]).toBeGreaterThan(0.053);
+      expect(matrix.elements[14]).toBeCloseTo(player.base.position.z);
+      expect(matrix.elements[2]).toBeCloseTo(0);
+      expect(matrix.elements[0]).toBeGreaterThan(0);
+    }
+    actors.dispose();
+  });
 });

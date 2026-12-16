@@ -65,7 +65,7 @@ export function figure(k: Kit, person?: Person) {
     hair = hairs[style],
     pants = person?.shirt === 3 ? 0x805034 : 0x18365b;
   const glasses = person?.name === "Kai" || person?.name === "Frank";
-  k.shade(base, 0, 0, 1.55, 1.15);
+  const shadow = k.shade(base, 0, 0, 1.55, 1.15);
   p("torso", body, shirt, 0, 0.98, 0, 0.72, 0.61, 0.41);
   b(body, pants, 0, 0.651, 0, 0.69, 0.14, 0.41, true);
   b(body, 0x352827, 0, 0.72, 0.21, 0.65, 0.059, 0.022);
@@ -152,8 +152,9 @@ export function figure(k: Kit, person?: Person) {
     }
     return { arm, leg, s };
   });
-  const seated = person?.seated;
-  function pose(t: number, walk: number, mood: Mood) {
+  function pose(t: number, walk: number, mood: Mood, standing = false) {
+    const seated = person?.seated && !standing;
+    shadow.rotation.y = -base.rotation.y;
     const wave = Math.sin(t * 3);
     body.position.y = (seated ? -0.066 : 0) + Math.abs(Math.sin(walk)) * 0.067;
     head.rotation.y = Math.sin(t * 1.4) * 0.23;

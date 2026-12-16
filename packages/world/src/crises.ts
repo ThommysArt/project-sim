@@ -3,7 +3,6 @@ import type { Zone } from "./office";
 export interface Response {
   label: string;
   result: string;
-  cash: number;
   morale: number;
   trust: number;
   steps: number;
@@ -11,12 +10,11 @@ export interface Response {
 function option(
   label: string,
   result: string,
-  cash: number,
   morale: number,
   trust: number,
   steps = 1,
 ): Response {
-  return { label, result, cash, morale, trust, steps };
+  return { label, result, morale, trust, steps };
 }
 export interface Crisis {
   zone: Zone;
@@ -35,21 +33,19 @@ export const crises: Crisis[] = [
     warning: "Server offline!",
     question:
       "The primary rack is smoking. Nobody can connect. How do we get back online?",
-    advice: "Failover costs more, but the team can get straight back to work.",
+    advice: "Failover lets the team get straight back to work.",
     seconds: 90,
     penalty: "−90% productivity",
     choices: [
       option(
         "Reroute to backup",
         "The backup is serving traffic. We didn’t lose a single file.",
-        -800,
         6,
         8,
       ),
       option(
         "Repair the rack",
         "We’re online again. The team had to redo their last changes.",
-        0,
         -4,
         3,
         2,
@@ -62,21 +58,20 @@ export const crises: Crisis[] = [
     warning: "Coffee machine broken",
     question:
       "People are queuing down the hall. The pump is shot. What’s the plan?",
-    advice: "A replacement will last. We can borrow a kettle if funds are low.",
+    advice:
+      "There’s a spare pump in storage. We can borrow a kettle in the meantime.",
     seconds: 120,
     penalty: "Morale drains",
     choices: [
       option(
         "Repair coffee station",
         "The espresso is flowing again. Hear that cheer?",
-        -250,
         12,
         2,
       ),
       option(
         "Put the kettle on",
         "Tea it is. I’ll cancel the coffee order.",
-        0,
         -2,
         1,
       ),
@@ -96,7 +91,6 @@ export const crises: Crisis[] = [
       option(
         "Deliver Q3 report",
         "All three directors have the figures. The budget passed.",
-        750,
         3,
         12,
         3,
@@ -104,7 +98,6 @@ export const crises: Crisis[] = [
       option(
         "Send a summary",
         "They accepted the summary, but postponed our funding vote.",
-        0,
         0,
         -6,
       ),
@@ -123,7 +116,6 @@ export const crises: Crisis[] = [
       option(
         "Clear jam & reboot",
         "The rollers are clear. I’ve restarted the queue.",
-        0,
         4,
         4,
         2,
@@ -131,7 +123,6 @@ export const crises: Crisis[] = [
       option(
         "Call a technician",
         "They replaced the rollers and cleared the backlog.",
-        -350,
         7,
         5,
       ),
@@ -151,21 +142,18 @@ export const crises: Crisis[] = [
       option(
         "Explain tech debt",
         "They understand the debt. The engineers can finally tackle it.",
-        -400,
         8,
         2,
       ),
       option(
         "Propose phased release",
-        "The board approved two milestones and released funding.",
-        650,
+        "The board agreed to review progress at two milestones.",
         -3,
         10,
       ),
       option(
         "Ask for a two-week buffer",
         "We have breathing room. I’ll take the heat for the delay.",
-        0,
         10,
         -6,
       ),
@@ -184,21 +172,18 @@ export const crises: Crisis[] = [
       option(
         "Make a counteroffer",
         "I’ll stay for the raise. Let’s review the rota next month.",
-        -1500,
         5,
         6,
       ),
       option(
         "Share the on-call rota",
         "I’m unpacking. Having a real weekend makes all the difference.",
-        -450,
         10,
         8,
       ),
       option(
         "Arrange a handover",
         "I’ve left my notes with Jo. Today is my last day.",
-        0,
         -12,
         -7,
       ),
@@ -218,14 +203,12 @@ export const crises: Crisis[] = [
       option(
         "Defend the team",
         "I’ll freeze the backlog. We’ll have to drop the new requests.",
-        0,
         9,
         -4,
       ),
       option(
         "Negotiate budget",
-        "Extra funding approved. You owe me a weekly forecast.",
-        1000,
+        "I’ll review your request at the next forecast meeting.",
         -4,
         6,
       ),
@@ -245,21 +228,18 @@ export const crises: Crisis[] = [
       option(
         "Negotiate a trade-off",
         "We’ll swap the dashboard for the export. Launch stays on track.",
-        0,
         4,
         6,
       ),
       option(
         "Request extra budget",
-        "Procurement released more money. Our expectations just went up.",
-        1200,
+        "Procurement wants a revised estimate before they’ll release funds.",
         -3,
         -4,
       ),
       option(
         "Overtime rush",
         "The client is delighted. The whole team worked through Sunday.",
-        -650,
         -16,
         12,
       ),
@@ -271,28 +251,26 @@ export const crises: Crisis[] = [
     warning: "Deployment meltdown!",
     question:
       "Error rates are climbing. Do we roll back or stay late to fix production?",
-    advice: "The last build is stable. A rollback costs the release bonus.",
+    advice:
+      "The last build is stable. A rollback gives us time to investigate.",
     seconds: 65,
     penalty: "−75% productivity",
     choices: [
       option(
         "Emergency rollback",
         "The last build is live. Everyone can go home.",
-        -750,
         10,
         8,
       ),
       option(
-        "Buy midnight coffee",
+        "Stay for a hotfix",
         "The hotfix shipped at midnight. We’re running on fumes.",
-        -180,
         -10,
         5,
       ),
       option(
         "Pray it works",
         "The release failed. We spent the weekend rebuilding it.",
-        0,
         -14,
         -12,
       ),
@@ -311,21 +289,18 @@ export const crises: Crisis[] = [
       option(
         "Cut scope by 50%",
         "The demo is smaller. Engineering can breathe again.",
-        0,
         9,
         -4,
       ),
       option(
         "Promise phase two",
         "Both teams signed the plan. We’ve booked the demo.",
-        -600,
         6,
         8,
       ),
       option(
         "Enforce tech reality",
         "We cancelled the demo. Marketing lost the launch slot.",
-        350,
         -5,
         -6,
       ),
@@ -340,12 +315,11 @@ export const crises: Crisis[] = [
     advice:
       "Rewrite the policy and remove the unnecessary fields. An appeal takes longer.",
     seconds: 115,
-    penalty: "Office income frozen",
+    penalty: "Sprint blocked",
     choices: [
       option(
         "File compliance appeal",
         "The reviewer accepted our evidence after a second hearing.",
-        -300,
         -4,
         4,
         2,
@@ -353,14 +327,12 @@ export const crises: Crisis[] = [
       option(
         "Rewrite privacy policy",
         "The new consent flow passed review. We can resume.",
-        -1000,
         3,
         10,
       ),
       option(
         "Delay launch one month",
         "We have time to fix the flow. Our sponsor is furious.",
-        0,
         6,
         -12,
       ),
@@ -379,7 +351,6 @@ export const crises: Crisis[] = [
       option(
         "Deliver pizza",
         "All four teams are sharing lunch. Nobody is eating at their desk today.",
-        -480,
         50,
         4,
         4,
@@ -387,33 +358,33 @@ export const crises: Crisis[] = [
       option(
         "Force a rest day",
         "Everyone went home early. We’ll pick this up tomorrow.",
-        -250,
         30,
         -5,
       ),
       option(
         "Give a motivating speech",
         "We appreciate the thanks. We still need a day off.",
-        0,
         10,
         -3,
       ),
     ],
   },
 ];
-export const shop = {
-  desk: ["Desk upgrade", 1200, "Earn $25 more per payday."],
-  hire: [
-    "Hire manager",
-    2400,
-    "Add a floor manager and 30 seconds to every deadline.",
+export const support = {
+  desk: [
+    "Desk upgrade",
+    "Set up spare monitors to offset up to 10 points of lost productivity while the team is working.",
   ],
-  boost: ["Speed boost", 80, "Double office income for 60 office seconds."],
-  coffee: ["Coffee station", 900, "Restore 2 morale every payday."],
-  pizza: ["Order pizza", 350, "Restore 15 morale now."],
-  budget: ["Emergency budget", 50, "Exchange 50 gems for $2,000."],
+  hire: [
+    "Assign manager",
+    "Ask Amir to coordinate the floor. Each open and future case gets 30 extra seconds.",
+  ],
+  coffee: [
+    "Coffee station",
+    "Open the reserve station to restore 2 morale every ten seconds during shifts.",
+  ],
 } as const;
-export type Item = keyof typeof shop;
+export type Item = keyof typeof support;
 export type Incident = {
   id: number;
   remaining: number;
@@ -422,47 +393,65 @@ export type Incident = {
   expired?: boolean;
 };
 export interface Office {
-  cash: number;
-  gems: number;
   morale: number;
   trust: number;
   shift: number;
   seconds: number;
   upgrades: Item[];
-  boost: number;
   active: Incident[];
   finished: number[];
   talked: string[];
   history: string[];
-  responses: Record<number, { choice: number; reward: number }>;
-  milestones: number;
-  earnings: number[];
+  responses: Record<number, { choice: number }>;
 }
 export function newOffice(): Office {
   return {
-    cash: 14580,
-    gems: 320,
     morale: 76,
     trust: 65,
     shift: 0,
     seconds: 0,
     upgrades: [],
-    boost: 0,
     active: [],
     finished: [],
     talked: [],
     history: [],
     responses: {},
-    milestones: 0,
-    earnings: [],
+  };
+}
+// Migrate existing shifts without carrying over the retired wallet or its log entries.
+export function restoreOffice(saved: Office): Office {
+  const {
+    morale,
+    trust,
+    shift,
+    seconds,
+    upgrades,
+    active,
+    finished,
+    talked,
+    history,
+    responses,
+  } = saved;
+  return {
+    morale,
+    trust,
+    shift,
+    seconds,
+    upgrades,
+    active,
+    finished,
+    talked,
+    history: history.filter((line) => !/[$]|gems/.test(line)),
+    responses: Object.fromEntries(
+      Object.entries(responses).map(([id, { choice }]) => [id, { choice }]),
+    ),
   };
 }
 export type Action =
   | { type: "tick" | "start" }
-  | { type: "shop"; item: Item }
+  | { type: "support"; item: Item }
   | { type: "talk"; name: string }
-  | { type: "respond"; id: number; choice: number }
-  | { type: "project"; done: number };
+  | { type: "respond"; id: number; choice: number };
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
 export function productivity(s: Office) {
   const losses: Record<number, number> = {
@@ -474,10 +463,12 @@ export function productivity(s: Office) {
     10: 100,
   };
   const loss = Math.max(0, ...s.active.map((c) => losses[c.id] ?? 0));
-  return Math.round((100 - loss) * Math.min(1, (s.morale + 25) / 85));
-}
-export function price(item: Item) {
-  return item === "boost" || item === "budget" ? "gems" : "cash";
+  if (loss === 100) return 0;
+  const base = (100 - loss) * Math.min(1, (s.morale + 25) / 85);
+  return Math.min(
+    100,
+    Math.round(base) + (s.upgrades.includes("desk") ? 10 : 0),
+  );
 }
 export function officeReducer(state: Office, a: Action): Office {
   const s = { ...state };
@@ -485,14 +476,6 @@ export function officeReducer(state: Office, a: Action): Office {
     s.history = [msg, ...s.history].slice(0, 40);
   };
   switch (a.type) {
-    case "project": {
-      if (a.done <= s.milestones) return state;
-      const bonus = (a.done - s.milestones) * 100;
-      s.milestones = a.done;
-      s.cash += bonus;
-      log("Project milestone bonus +$" + bonus);
-      break;
-    }
     case "start": {
       if (s.active.length) return state;
       const first = (s.shift % 3) * 4;
@@ -509,80 +492,47 @@ export function officeReducer(state: Office, a: Action): Office {
       break;
     }
     case "tick": {
+      if (!s.active.length) return state;
       s.seconds++;
 
       s.active = s.active.map((c) => {
         if (c.expired) return c;
         if (c.remaining > 1) return { ...c, remaining: c.remaining - 1 };
-        const loss = s.trust >= 80 ? 100 : 500;
-        s.cash = Math.max(0, s.cash - loss);
         s.morale -= 8;
         s.trust -= 10;
-        log(
-          crises[c.id].title +
-            " overdue. −$" +
-            loss +
-            " · −8 morale · −10 trust",
-        );
+        log(crises[c.id].title + " overdue. −8 morale · −10 trust");
         return { ...c, remaining: 0, expired: true };
       });
       if (s.seconds % 10 === 0) {
         if (s.active.some((c) => c.id === 1 || c.id === 11)) s.morale -= 3;
         if (s.upgrades.includes("coffee")) s.morale += 2;
-        const pay =
-          Math.round(
-            ((s.upgrades.includes("desk") ? 75 : 50) * productivity(s)) / 100,
-          ) * (s.boost ? 2 : 1);
-        s.cash += pay;
-        s.earnings = [pay, ...s.earnings].slice(0, 3);
       }
-      if (s.boost) s.boost--;
       break;
     }
     case "talk": {
       if (s.talked.includes(a.name)) return state;
       s.talked = [...s.talked, a.name];
       s.trust += 2;
-      s.gems += 5;
-      log(a.name + " checked in. +2 trust · +5 gems");
+      log(a.name + " checked in. +2 trust");
       break;
     }
-    case "shop": {
-      const k = a.item,
-        unit = price(k),
-        cost = shop[k][1];
-      if (
-        s[unit] < cost ||
-        s.upgrades.includes(k) ||
-        (k === "boost" && s.boost)
-      )
-        return state;
-      s[unit] -= cost;
-      if (k === "pizza") s.morale += 15;
-      else if (k === "budget") s.cash += 2000;
-      else if (k === "boost") s.boost = 60;
-      else s.upgrades = [...s.upgrades, k];
+    case "support": {
+      const k = a.item;
+      if (s.upgrades.includes(k)) return state;
+      s.upgrades = [...s.upgrades, k];
       if (k === "hire")
         s.active = s.active.map((c) =>
           c.expired ? c : { ...c, remaining: c.remaining + 30 },
         );
-      log(shop[k][0] + " · " + shop[k][2]);
+      log(support[k][0] + " · " + support[k][1]);
       break;
     }
     case "respond": {
       const c = s.active.find((c) => c.id === a.id),
         crisis = crises[a.id],
         o = crisis?.choices[a.choice];
-      if (
-        !c ||
-        !o ||
-        (c.choice !== undefined && c.choice !== a.choice) ||
-        (c.step === 0 && s.cash + o.cash < 0)
-      )
+      if (!c || !o || (c.choice !== undefined && c.choice !== a.choice))
         return state;
-      // Collect the cost once on commitment. A late fee during a delivery
-      // must never strand a half-completed response.
-      if (c.step === 0 && o.cash < 0) s.cash += o.cash;
       if (c.step + 1 < o.steps) {
         s.active = s.active.map((v) =>
           v === c ? { ...c, step: c.step + 1, choice: a.choice } : v,
@@ -591,22 +541,10 @@ export function officeReducer(state: Office, a: Action): Office {
       }
       s.active = s.active.filter((v) => v !== c);
       s.finished = [...s.finished, a.id];
-      if (o.cash > 0) s.cash += o.cash;
       s.morale += o.morale;
       s.trust += o.trust;
-      const reward = c.expired ? 5 : 25;
-      s.gems += reward;
-      s.responses = { ...s.responses, [a.id]: { choice: a.choice, reward } };
-      log(
-        crisis.title +
-          " · " +
-          o.label +
-          " · " +
-          o.result +
-          " +" +
-          reward +
-          " gems",
-      );
+      s.responses = { ...s.responses, [a.id]: { choice: a.choice } };
+      log(crisis.title + " · " + o.label + " · " + o.result);
       break;
     }
   }

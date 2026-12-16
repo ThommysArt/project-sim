@@ -11,6 +11,21 @@ function tick(s: Office, n: number) {
   for (let i = 0; i < n; i++) s = officeReducer(s, { type: "tick" });
   return s;
 }
+test.each([1, 2, 4] as const)(
+  "shifts of %i rotate through every incident",
+  (count) => {
+    const ids = [];
+    for (let shift = 0; shift < crises.length / count; shift++) {
+      const office = officeReducer(
+        { ...newOffice(), shift },
+        { type: "start", count },
+      );
+      expect(office.active).toHaveLength(count);
+      ids.push(...office.active.map((c) => c.id));
+    }
+    expect(ids).toEqual(crises.map((_, i) => i));
+  },
+);
 test("every shift has four distinct rooms and can be completed", () => {
   let s = newOffice();
   for (let shift = 0; shift < 3; shift++) {

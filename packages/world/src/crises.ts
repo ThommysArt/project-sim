@@ -448,7 +448,8 @@ export function restoreOffice(saved: Office): Office {
   };
 }
 export type Action =
-  | { type: "tick" | "start" }
+  | { type: "tick" }
+  | { type: "start"; count?: 1 | 2 | 4 }
   | { type: "support"; item: Item }
   | { type: "talk"; name: string }
   | { type: "respond"; id: number; choice: number };
@@ -478,11 +479,12 @@ export function officeReducer(state: Office, a: Action): Office {
   switch (a.type) {
     case "start": {
       if (s.active.length) return state;
-      const first = (s.shift % 3) * 4;
+      const count = a.count ?? 4;
+      const first = (s.shift * count) % crises.length;
       s.shift++;
       s.talked = [];
       s.responses = {};
-      s.active = [0, 1, 2, 3].map((n) => ({
+      s.active = [0, 1, 2, 3].slice(0, count).map((n) => ({
         id: first + n,
         remaining:
           crises[first + n].seconds + (s.upgrades.includes("hire") ? 30 : 0),

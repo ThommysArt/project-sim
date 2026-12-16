@@ -1021,3 +1021,121 @@
     display: none;
   }
 }
+
+.ship-screen .major-issue,
+.major-event .event-icon {
+  background: #ad2421;
+  color: white;
+}
+.ship-tasks .major-issue {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 0.5em;
+  padding: 0.65em;
+  width: 100%;
+}
+.ship-tasks .major-issue svg {
+  flex: none;
+}
+.npc-hit[data-alert][data-severity="minor"]:before,
+.scene-alert,
+.ribbon.minor:before {
+  background: linear-gradient(#ffe785, #ffc129);
+  border-color: #a3680d;
+  color: #402800;
+  text-shadow: none;
+  box-shadow: 0 3px 8px #55351155;
+}
+.crisis-list button,
+.crisis-list svg {
+  color: #ffda62;
+}
+.ribbon.minor strong {
+  color: #402800;
+  text-shadow: none;
+}
+.world-layer.overnight {
+  z-index: 1000;
+}
+.overnight .ship-content > :not(.ship-canvas),
+.overnight .npc-hit {
+  display: none;
+}
+.day-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+}
+.day-sky button {
+  position: absolute;
+  bottom: 4vh;
+  right: 4vw;
+  background: #102135e6;
+  color: white;
+  border: 1px solid #ffffff80;
+  padding: 0.65em 1em;
+  border-radius: 2em;
+}
+.sun-track {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14vh;
+  overflow: hidden;
+  background: #82cdfa;
+  mask-image: linear-gradient(black 68%, transparent);
+  animation: sky-cycle 4.2s linear both;
+}
+.sun-track i {
+  position: absolute;
+  width: 6vh;
+  height: 6vh;
+  border-radius: 50%;
+  background: #fff9ba;
+  box-shadow: 0 0 2vh 1vh #ffdf71;
+  animation: sun-cycle 4.2s linear both;
+}
+@keyframes sky-cycle {
+  0%,
+  100% {
+    background: #82cdfa;
+  }
+  30%,
+  72% {
+    background: #f69761;
+  }
+  45%,
+  56% {
+    background: #101939;
+  }
+}
+@keyframes sun-cycle {
+  0% {
+    left: 12%;
+    top: 38%;
+  }
+  16% {
+    left: 46%;
+    top: 6%;
+  }
+  30% {
+    left: 74%;
+    top: 34%;
+  }
+  42% {
+    left: 94%;
+    top: 130%;
+  }
+  60% {
+    left: 0%;
+    top: 130%;
+  }
+  78% {
+    left: 10%;
+    top: 48%;
+  }
+  100% {
+    left: 27%;
+    top: 10%;
+  }
+}

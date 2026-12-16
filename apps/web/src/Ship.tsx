@@ -2,6 +2,7 @@ import {
   useEffect,
   useLayoutEffect,
   useReducer,
+  useMemo,
   useRef,
   useState,
   type RefObject,
@@ -106,6 +107,7 @@ interface Props {
   onMapChange: (open: boolean) => void;
   paused: boolean;
   moveSpeed: number;
+  minorIssues: 0 | 1 | 2 | 4;
 }
 export function Ship({
   run,
@@ -124,8 +126,18 @@ export function Ship({
   onMapChange,
   paused,
   moveSpeed,
+  minorIssues,
 }: Props) {
-  const [office, dispatch] = useReducer(officeReducer, saveKey, loadOffice);
+  const [savedOffice, dispatch] = useReducer(
+    officeReducer,
+    saveKey,
+    loadOffice,
+  );
+  const office = useMemo(
+    () =>
+      minorIssues ? savedOffice : { ...savedOffice, active: [], responses: {} },
+    [savedOffice, minorIssues],
+  );
   const [ready, setReady] = useState(false),
     [unavailable, setUnavailable] = useState(false);
   const [room, setRoom] = useState("Project Control Center"),
@@ -147,7 +159,7 @@ export function Ship({
   const incident = office.active.find(
     (c) => crises[c.id].zone === person?.zone,
   );
-  const crisis = incident && crises[incident.id];
+
   const departmentTasks = person
     ? run.project.tasks.filter(
         (t) => stationZone(stationRoom(run, t)) === person.zone,
@@ -161,6 +173,8 @@ export function Ship({
       (t) => run.activities[t.id].status !== "done" && dependenciesMet(run, t),
     ) ??
     departmentTasks.find((t) => run.activities[t.id].status !== "done");
+  const major = !!pending && pending.taskId === related?.id;
+  const crisis = !major && incident ? crises[incident.id] : undefined;
   const resolution = Object.entries(office.responses).find(
     ([id]) => crises[+id].zone === person?.zone,
   );
@@ -244,13 +258,14 @@ export function Ship({
   useEffect(() => {
     world.current?.setOffice(office);
     try {
-      localStorage.setItem(saveKey, JSON.stringify(office));
+      localStorage.setItem(saveKey, JSON.stringify(savedOffice));
     } catch {
       /* Storage may be disabled. */
     }
-  }, [office, saveKey, ready, world]);
+  }, [office, savedOffice, saveKey, ready, world]);
   useEffect(() => {
     if (
+      pending ||
       !office.active.length ||
       paused ||
       (busy && !person) ||
@@ -261,7 +276,16 @@ export function Ship({
       if (!document.hidden) dispatch({ type: "tick" });
     }, 1000 / speed);
     return () => clearInterval(interval);
-  }, [paused, busy, person, ready, unavailable, speed, office.active.length]);
+  }, [
+    pending,
+    paused,
+    busy,
+    person,
+    ready,
+    unavailable,
+    speed,
+    office.active.length,
+  ]);
   const [notice, setNotice] = useState("");
   const latest = office.history[0];
   const previous = useRef(latest);
@@ -273,28 +297,28 @@ export function Ship({
     return () => clearTimeout(timeout);
   }, [latest]);
   const urgent = !!office.active.length;
-  const showCrises = urgent && !showTasks;
+  const showCrises = urgent && !showTasks && !pending;
   const starter = () => {
-    dispatch({ type: "start" });
+    if (!minorIssues) return;
+    dispatch({ type: "start", count: minorIssues });
     setShowTasks(false);
     setExpanded(true);
     playSound("select");
   };
   const startLabel = office.shift ? "Next shift" : "Start shift";
   const isSupport = item || panel === "support" || panel === "staff";
-  const title = crisis
-    ? (office.shift % 3 === 1 ? "Alert " : "Case ") +
-      ((incident!.id % 4) + 1) +
-      " · " +
-      crisis.title
-    : person
-      ? zones[person.zone][4]
-      : urgent
-        ? office.active.length +
-          " active " +
-          (office.active.length === 1 ? "crisis" : "crises") +
-          "!"
-        : "Manage your office";
+  const title =
+    pending && !person
+      ? pending.title
+      : crisis
+        ? "Minor issue · " + crisis.title
+        : person
+          ? zones[person.zone][4]
+          : urgent
+            ? office.active.length +
+              " minor " +
+              (office.active.length === 1 ? "issue" : "issues")
+            : "Manage your office";
   return (
     <div className="ship-screen" data-ready={ready} data-focus={!!person}>
       <div className="ship-content" inert={busy}>
@@ -342,10 +366,19 @@ export function Ship({
             </button>
           </div>
           <div
-            className={"ribbon" + (person ? " scene" : urgent ? " urgent" : "")}
+            className={
+              "ribbon" +
+              (person
+                ? " scene"
+                : pending
+                  ? " urgent"
+                  : urgent
+                    ? " minor urgent"
+                    : "")
+            }
           >
             <strong>{title}</strong>
-            {urgent && !person && <span>Manage your projects</span>}
+            {pending && !person && <span>Project decision required</span>}
           </div>
           <div className="office-controls">
             <button aria-label="Settings" onClick={onSettings}>
@@ -377,14 +410,16 @@ export function Ship({
             <button aria-label="Pause" onClick={onPause}>
               <Pause fill="currentColor" />
             </button>
-            <button
-              className="speed"
-              title="Office clock speed"
-              onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}
-            >
-              <FastForward size={15} fill="currentColor" />
-              Speed {speed}x
-            </button>
+            {!!minorIssues && (
+              <button
+                className="speed"
+                title="Office clock speed"
+                onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}
+              >
+                <FastForward size={15} fill="currentColor" />
+                Speed {speed}x
+              </button>
+            )}
           </div>
         </header>
         <div className="office-menu">
@@ -410,13 +445,28 @@ export function Ship({
           </button>
         </div>
         <aside className="ship-tasks">
+          {pending && !busy && (
+            <button
+              className="major-issue"
+              onClick={() =>
+                onTask(run.project.tasks.find((t) => t.id === pending.taskId)!)
+              }
+            >
+              <TriangleAlert size={18} />
+              <span>
+                Decision required · {pending.title}
+                <br />
+                {tasks.get(pending.taskId)}
+              </span>
+            </button>
+          )}
           <button
             className="task-heading"
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
             <ClipboardList />
-            <span>Active {showCrises ? "crises" : "tasks"}</span>
+            <span>{showCrises ? "Minor issues" : "Active tasks"}</span>
             <ChevronUp
               style={{ transform: expanded ? "" : "rotate(180deg)" }}
             />
@@ -499,19 +549,22 @@ export function Ship({
                   </div>
                 </>
               )}
-              {urgent ? (
-                <button
-                  className="shift-action"
-                  onClick={() => setShowTasks(!showTasks)}
-                >
-                  {showCrises ? "Project tasks" : "Active crises"}
-                </button>
-              ) : (
-                <button className="shift-action" onClick={starter}>
-                  <Play size={14} fill="currentColor" />
-                  {startLabel} · 4 {office.shift % 3 ? "cases" : "alerts"}
-                </button>
-              )}
+              {!!minorIssues &&
+                !pending &&
+                (urgent ? (
+                  <button
+                    className="shift-action"
+                    onClick={() => setShowTasks(!showTasks)}
+                  >
+                    {showCrises ? "Project tasks" : "Minor issues"}
+                  </button>
+                ) : (
+                  <button className="shift-action" onClick={starter}>
+                    <Play size={14} fill="currentColor" />
+                    {startLabel} · {minorIssues} minor{" "}
+                    {minorIssues === 1 ? "issue" : "issues"}
+                  </button>
+                ))}
             </>
           )}
         </aside>
@@ -647,7 +700,7 @@ export function Ship({
                   {hints.interact} to inspect its project activity.
                 </p>
                 <div className="station-grid">
-                  {!urgent && (
+                  {!!minorIssues && !pending && !urgent && (
                     <button
                       onClick={() => {
                         close();
@@ -681,10 +734,13 @@ export function Ship({
                 <p>
                   {advice && crisis
                     ? crisis.advice
-                    : crisis?.question || answer?.result || person.line}
+                    : major
+                      ? pending.description
+                      : crisis?.question || answer?.result || person.line}
                 </p>
-                {related && (!crisis || pending?.taskId === related.id) && (
+                {related && (
                   <button
+                    className={major ? "major-issue" : ""}
                     onClick={() => {
                       close();
                       onTask(related);
@@ -834,7 +890,7 @@ export function Ship({
                 >
                   Review project budget
                 </button>
-                {!urgent && (
+                {!!minorIssues && !pending && !urgent && (
                   <button
                     onClick={() => {
                       starter();

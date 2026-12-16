@@ -19,9 +19,9 @@ A configured deployment offers **Hosted workspace** in the project library. Sign
 
 1. Choose one of the three owner-approved prototype cases, or import a project.
 2. Review the case, set a project start date and choose a replay seed.
-3. In Aster Works, click a colleague to talk or choose **Start shift** for four simultaneous alerts. Move with WASD, arrow keys, touch controls or a click on the floor. Press E near a colleague to talk or elsewhere in a department to inspect its project activity.
+3. In Aster Works, click a colleague to talk or enable **Minor office problems** under Settings → World and choose **Start shift** for one, two or four yellow alerts. Red project decisions always take priority. Move with WASD, arrow keys, touch controls or a click on the floor. Press E near a colleague to talk or elsewhere in a department to inspect its project activity.
 4. Open Calendar. Continue for a working day, five days, to a selected date, or until the next decision/completion.
-5. Resolve an event to resume project time. Reports retain its causes and effects.
+5. A single working day shows the team leaving and returning the next morning. Skip the transition or enable reduced motion to bypass it. Resolve an event to resume project time. Reports retain its causes and effects.
 6. Replay the frozen case with the same seed and compare actual outcomes. Export the case, run, history CSV or generated charter.
 
 Connect a controller and press a button with ASPEn focused. The on-screen hints follow the controller, keyboard, or mouse as you use them. With a PS5 DualSense:
@@ -80,7 +80,7 @@ Run the browser checks with `pnpm dev` running. Backend tests use simulated iden
 
 The Aster Works view is a WebGL 2 cutaway of fourteen work areas. Select a colleague for a close-up conversation. Use **Departments** to talk to a room lead or route the manager to a project station. Scroll to zoom, then click the current room name to reset the camera. All rooms remain explorable while activities are blocked and after project completion. If WebGL 2 is unavailable the directory, conversations and project controls remain usable.
 
-**Start shift** opens four concurrent incidents. The first shift covers the server outage, coffee machine, board deadline and copier. The next two cover schedule alignment, retention, scope, client requests, deployment, cross-team conflict, compliance and burnout. After the third shift the rotation repeats. Click a red marker or a crisis in the list. Ask for advice, choose a response and finish any remaining deliveries. **Stats** shows the consequences and recent decisions.
+**Start shift** opens the selected number of optional incidents. With four per shift, the rotation takes three shifts. The first shift covers the server outage, coffee machine, board deadline and copier. The next two cover schedule alignment, retention, scope, client requests, deployment, cross-team conflict, compliance and burnout. After the third shift the rotation repeats. Click a yellow marker or a minor issue in the list. A red decision pauses minor timers until resolved. Ask for advice, choose a response and finish any remaining deliveries. **Stats** shows the consequences and recent decisions.
 
 The speed control changes the office clock. Deadlines keep running during conversations. Opening the project menu, changing tabs, hiding the page or opening the directory, stats or upgrades pauses the clock. An overdue case reduces morale and trust once and can still be resolved. Staff feedback, upgrades and shifts are saved locally per run, including for hosted projects. Replaying a project gives it a new office.
 

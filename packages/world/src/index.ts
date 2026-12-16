@@ -64,11 +64,26 @@ export function createShip(
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = software ? T.BasicShadowMap : T.PCFShadowMap;
-  scene.add(
-    sunlight,
-    sunlight.target,
-    new T.HemisphereLight(0xfffaff, 0xffdbbb, 1.98),
-  );
+  const ambient = new T.HemisphereLight(0xfffaff, 0xffdbbb, 1.98);
+  scene.add(sunlight, sunlight.target, ambient);
+  let overnight: { start: number; duration: number } | null = null;
+  function daylight(phase: number) {
+    const night =
+      T.MathUtils.smoothstep(phase, 0.2, 0.46) -
+      T.MathUtils.smoothstep(phase, 0.55, 0.88);
+    const sunX =
+      phase < 0.5
+        ? 6 + 34 * Math.min(1, phase / 0.43)
+        : -4 + 10 * (phase - 0.5) * 2;
+    sunlight.position.set(sunX, 23 - 19 * night, 17);
+    sunlight.color
+      .setHex(0xffefda)
+      .lerp(new T.Color(0xff7638), Math.sin(Math.PI * night));
+    sunlight.intensity = 2.1 * (1 - night);
+    ambient.intensity = 1.98 - 1.45 * night;
+    ambient.color.setHex(0xfffaff).lerp(new T.Color(0x779bff), night);
+    renderer.shadowMap.needsUpdate = true;
+  }
   const { kits, nav } = buildOffice(scene);
   const actors = new Kit();
   scene.add(actors.group);
@@ -85,7 +100,23 @@ export function createShip(
     marker.setAttribute("aria-label", "Talk to " + n.name + " · " + n.role);
     marker.addEventListener("click", () => onTalk(n));
     parent.append(marker);
-    return { n, f, marker };
+    let commute: T.CatmullRomCurve3 | undefined;
+    function routeHome() {
+      if (!commute) {
+        const exit = { x: 18 + (n.x - 18) * 0.075, y: 19.4 };
+        const path = nav.path({ x: n.x, y: n.z }, exit);
+        commute = new T.CatmullRomCurve3([
+          new T.Vector3(n.x, 0, n.z),
+          ...path
+            .filter((_, i) => i % 5 === 0)
+            .map((p) => new T.Vector3(p.x, 0, p.y)),
+          new T.Vector3(exit.x, 0, 19.5),
+          new T.Vector3(exit.x, 0, 22),
+        ]);
+      }
+      return commute;
+    }
+    return { n, f, marker, routeHome };
   });
   const props = officeProps(scene);
   const tasksByZone = new Map<Zone, Task[]>();
@@ -127,13 +158,13 @@ export function createShip(
       camera.lookAt(x, aspect < 1 ? 0.41 : 0.87, z);
       camera.fov = aspect < 1 ? 56 : 33;
     } else {
-      const dist = 36.1 / zoom;
+      const dist = overnight ? 39 : 36.1 / zoom;
       const pan = Math.max(
         0,
         Math.min(1, (1.76 - aspect) * 1.44 + (zoom - 1) * 2.1),
       );
-      const x = 18 + (position.x - 18) * pan,
-        z = 10 + (position.y - 10.4) * Math.min(1, zoom - 1);
+      const x = overnight ? 18 : 18 + (position.x - 18) * pan,
+        z = overnight ? 10 : 10 + (position.y - 10.4) * Math.min(1, zoom - 1);
       camera.position.set(x, dist * 0.735, z + dist * 0.678);
       camera.lookAt(x, 0, z);
       camera.fov = 34;
@@ -290,12 +321,13 @@ export function createShip(
   }
   function render(now: number) {
     frame = requestAnimationFrame(render);
-    if (!dirty && (paused || now - last < 1000 / 45)) return;
+    if (!dirty && ((!overnight && paused) || now - last < 1000 / 45)) return;
     const dt = paused ? 0 : Math.min(0.2, (now - last) / 1000);
     last = now;
     time += dt;
     if (!focus && !paused) move(dt);
-    if (software && !dirty && !stride && now - lastDraw < 1200) return;
+    if (!overnight && software && !dirty && !stride && now - lastDraw < 1200)
+      return;
     // Do not queue more work while the previous frame is still drawing.
     // In particular, keep the HUD responsive on software WebGL implementations.
     if (fence) {
@@ -306,6 +338,10 @@ export function createShip(
     dirty = false;
     lastDraw = now;
     const spot = focus && conversationSpot(focus);
+    const phase = overnight
+      ? T.MathUtils.clamp((now - overnight.start) / overnight.duration, 0, 1)
+      : 0;
+    if (overnight) daylight(phase);
     pointCamera(spot);
     const angry = new Set(office?.active.map((c) => crises[c.id].zone));
     const solved = new Set(
@@ -325,6 +361,7 @@ export function createShip(
       f.pose(t, walk, mood, standing);
       f.print.material.map = prints.get(mood + f.glasses)!;
     }
+    player.base.scale.setScalar(overnight ? 0 : 1);
     player.base.position.set(position.x, 0, position.y);
     if (spot) {
       player.base.position.set(spot.managerX, 0, spot.managerZ);
@@ -337,7 +374,7 @@ export function createShip(
       stride,
     );
     const projected = new T.Vector3();
-    people.forEach(({ n, f, marker }, i) => {
+    people.forEach(({ n, f, marker, routeHome }, i) => {
       const speaking = focus === n;
       const show =
         (!focus || n.zone === focus.zone) &&
@@ -351,6 +388,24 @@ export function createShip(
       f.base.scale.setScalar(show ? 1 : 0);
       marker.hidden = !show || !!focus;
       if (!show) return;
+      if (overnight) {
+        marker.hidden = true;
+        const path = routeHome();
+        const delay = (i % 7) * 0.012;
+        const progress = T.MathUtils.clamp(
+          (Math.min(phase, 1 - phase) - delay) / 0.37,
+          0,
+          1,
+        );
+        path.getPointAt(progress, f.base.position);
+        const direction = path.getTangentAt(progress);
+        f.base.scale.setScalar(1 - T.MathUtils.smoothstep(progress, 0.96, 1));
+        f.base.rotation.y = progress
+          ? Math.atan2(direction.x, direction.z) + (phase > 0.5 ? Math.PI : 0)
+          : n.angle;
+        animate(f, "calm", time, progress * 36, progress > 0);
+        return;
+      }
       const staffed = tasksByZone.get(n.zone) ?? [];
       const done =
         staffed.length > 0 && staffed.every((t) => t.status === "done");
@@ -398,6 +453,9 @@ export function createShip(
               : problem
                 ? crises[problem.id].warning
                 : "";
+        marker.dataset.severity = staffed.some((t) => t.decision)
+          ? "major"
+          : "minor";
         if (label) marker.dataset.alert = label;
         else delete marker.dataset.alert;
       }
@@ -424,6 +482,11 @@ export function createShip(
   render(performance.now());
   onReady();
   return {
+    setOvernight(duration: number) {
+      overnight = duration ? { start: performance.now(), duration } : null;
+      if (!duration) daylight(0);
+      dirty = true;
+    },
     setTasks(value: Task[]) {
       tasksByZone.clear();
       for (const task of value) {

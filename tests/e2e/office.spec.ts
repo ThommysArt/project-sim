@@ -31,6 +31,13 @@ test("the manager meets colleagues, upgrades the office and handles all three sh
   await button("Assign staff").click();
   await button("Assign Amir").click();
   await expect(button(/Talk to Amir/)).toBeVisible({ timeout: 10000 });
+  await expect(button(/^Start shift/)).toHaveCount(0);
+  await button("Settings").click();
+  await page.getByLabel("Minor office problems").selectOption("4");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
   for (let i = 0; i < crises.length; i++) {
     if (i % 4 === 0) await button(/^(Start|Next) shift/).click();
     const crisis = crises[i];
@@ -119,6 +126,11 @@ test("the HR decision posts the planned cover cost to the office and Budget", as
     (await calendar.boundingBox())!.y - first.y - first.height,
   ).toBeGreaterThanOrEqual(15);
   await advance.click();
+  await expect(page.locator(".world-layer.overnight")).toBeVisible();
+  await expect(button("Skip transition")).toBeVisible();
+  await expect(page.locator(".world-layer.overnight")).toHaveCount(0, {
+    timeout: 10000,
+  });
   await expect(wallet).toContainText(/Spent\s*200\s*€/);
   await button(/^Calendar$/).click();
   await button(/^Continue$/).click();
@@ -130,6 +142,9 @@ test("the HR decision posts the planned cover cost to the office and Budget", as
     page.locator('.npc-hit[data-alert="Decision required"]'),
   ).toHaveAttribute("data-name", "Mina");
   await expect(wallet).toContainText(/Spent\s*1\s900\s*€/);
+  await expect(page.locator(".ship-tasks .major-issue")).toContainText(
+    "Developer unavailable",
+  );
   await button("Talk to Mina").click();
   await button(/Decision required · Developer unavailable/).click();
   await expect(page.getByRole("dialog")).toContainText("Human Resources");

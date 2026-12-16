@@ -122,6 +122,7 @@ export function App({
     [showDecision, setShowDecision] = useState(true),
     [selectedOption, setSelectedOption] = useState("");
   const [controller, setController] = useState(loadControllerSettings);
+  const [overnight, setOvernight] = useState(false);
   const [worldSettings, setWorldSettings] = useState(loadWorldSettings);
   const app = useRef<HTMLDivElement>(null);
   const world = useRef<WorldHandle | null>(null);
@@ -146,23 +147,25 @@ export function App({
     (e) => e.id === run.pendingEventId,
   );
   const playing = view === "play" && !!run;
-  const overlay = settings
-    ? "settings"
-    : playing && activeEvent && showDecision
-      ? "event"
-      : playing && task
-        ? "station"
-        : inspect
-          ? "inspect"
-          : setup
-            ? "setup"
-            : playing && map && tab === "ship"
-              ? "map"
-              : playing && pause
-                ? "pause"
-                : playing && tab === "ship" && officePanel
-                  ? "office"
-                  : null;
+  const overlay = overnight
+    ? "overnight"
+    : settings
+      ? "settings"
+      : playing && activeEvent && showDecision
+        ? "event"
+        : playing && task
+          ? "station"
+          : inspect
+            ? "inspect"
+            : setup
+              ? "setup"
+              : playing && map && tab === "ship"
+                ? "map"
+                : playing && pause
+                  ? "pause"
+                  : playing && tab === "ship" && officePanel
+                    ? "office"
+                    : null;
   const roaming = playing && tab === "ship" && !overlay;
   const openShipMap = () => {
     setPause(false);
@@ -212,6 +215,10 @@ export function App({
   const onCommand = (
     command: ControllerCommand,
   ): ControllerFeedback | undefined => {
+    if (overnight) {
+      setOvernight(false);
+      return;
+    }
     switch (command) {
       case "back":
         return goBack();
@@ -283,6 +290,17 @@ export function App({
     else if (entries.some((entry) => entry.type === "event"))
       void playControllerFeedback(controllerRef.current, "event");
   };
+  useEffect(() => {
+    if (!overnight) return;
+    const scene = world.current;
+    const duration = 4200;
+    scene?.setOvernight(duration);
+    const timer = window.setTimeout(() => setOvernight(false), duration);
+    return () => {
+      clearTimeout(timer);
+      scene?.setOvernight(0);
+    };
+  }, [overnight]);
   const advanceTo = (targetDay: number) => {
     if (!record || !run) return;
     void act(async () => {
@@ -291,6 +309,13 @@ export function App({
         expectedVersion: run.version,
         targetDay,
       });
+      if (
+        targetDay === run.day + 1 &&
+        next.day > run.day &&
+        world.current &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        setOvernight(true);
       playRunFeedback(run, next);
       if (next.status === "completed") playSound("complete");
     });
@@ -355,7 +380,13 @@ export function App({
         {view === "play" && run ? (
           <>
             <div
-              className={tab === "ship" ? "world-layer" : "world-layer hidden"}
+              className={
+                overnight
+                  ? "world-layer overnight"
+                  : tab === "ship"
+                    ? "world-layer"
+                    : "world-layer hidden"
+              }
             >
               <Ship
                 key={activeId}
@@ -374,6 +405,7 @@ export function App({
                 map={overlay === "map"}
                 onMapChange={setMap}
                 paused={!roaming && overlay !== "office"}
+                minorIssues={worldSettings.minorIssues}
                 moveSpeed={worldSettings.speed}
               />
             </div>
@@ -860,7 +892,7 @@ export function App({
           wide
           onClose={() => setShowDecision(false)}
         >
-          <div className="event-heading">
+          <div className="event-heading major-event">
             <div className="event-icon">
               <AlertTriangle size={28} />
             </div>
@@ -968,6 +1000,14 @@ export function App({
           worldSettings={worldSettings}
           onWorldSettingsChange={updateWorldSettings}
         />
+      )}
+      {overnight && (
+        <div className="day-sky">
+          <div className="sun-track">
+            <i />
+          </div>
+          <button onClick={() => setOvernight(false)}>Skip transition</button>
+        </div>
       )}
       {error && (
         <div className="toast" role="alert">
@@ -1106,6 +1146,30 @@ function SettingsPanel({
           />
         </label>
       </div>
+      <label className="checkbox-label">
+        Minor office problems
+        <select
+          value={worldSettings.minorIssues}
+          onChange={(e) =>
+            onWorldSettingsChange({
+              ...worldSettings,
+              minorIssues: Number(
+                e.target.value,
+              ) as WorldSettings["minorIssues"],
+            })
+          }
+        >
+          <option value="0">Off</option>
+          <option value="1">1 per shift</option>
+          <option value="2">2 per shift</option>
+          <option value="4">4 per shift</option>
+        </select>
+      </label>
+      <p>
+        Yellow alerts affect office morale, trust and productivity. Turning them
+        off pauses the shift. Changes to the count apply next shift. Red project
+        decisions always stay on.
+      </p>
       <h3 className="subheading">Audio</h3>
       <label className="checkbox-label">
         <input

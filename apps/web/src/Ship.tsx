@@ -43,6 +43,7 @@ export function Ship({
   map,
   onMapChange,
   paused,
+  moveSpeed,
 }: {
   run: RunState;
   onHome: () => void;
@@ -54,10 +55,12 @@ export function Ship({
   map: boolean;
   onMapChange: (open: boolean) => void;
   paused: boolean;
+  moveSpeed: number;
 }) {
   const parent = useRef<HTMLDivElement>(null),
     mapDialog = useRef<HTMLDivElement>(null),
-    callbacks = useRef({ onTask, run });
+    callbacks = useRef({ onTask, run }),
+    speedRef = useRef(moveSpeed);
   const taskNames = new globalThis.Map(
     run.project.tasks.map((t) => [t.id, t.name]),
   );
@@ -82,6 +85,7 @@ export function Ship({
         },
         () => setReady(true),
       );
+      world.current?.setSpeed(speedRef.current);
     });
     return () => {
       disposed = true;
@@ -89,6 +93,10 @@ export function Ship({
       world.current = null;
     };
   }, []);
+  speedRef.current = moveSpeed;
+  useEffect(() => {
+    world.current?.setSpeed(moveSpeed);
+  }, [moveSpeed, world]);
   const board = roomBoard(run);
   const states = Object.fromEntries(
     Object.entries(board).map(([name, entry]) => [name, entry.status]),

@@ -34,6 +34,7 @@ export interface WorldHandle {
   locate: (room: string) => void;
   setZoom: (zoom: number) => void;
   setAudio: (enabled: boolean) => void;
+  setSpeed: (value: number) => void;
 }
 interface Worker {
   sprite: Phaser.GameObjects.Sprite;
@@ -90,6 +91,7 @@ export function createShip(
   let stationHint = "E";
   const pressed = new Set<string>();
   let audio = true;
+  let moveSpeed = 1.5;
   const steps = [1, 2, 3].map((i) => {
     const sound = new Audio(`/assets/audio/step${i}.wav`);
     sound.volume = 0.11;
@@ -1406,7 +1408,7 @@ export function createShip(
       const length = Math.hypot(dx, dy);
       if (length) {
         const distance = Math.min(
-          (340 * speed * Math.min(delta, 100)) / 1000,
+          (340 * moveSpeed * speed * Math.min(delta, 100)) / 1000,
           this.path.length ? length : Infinity,
         );
         const before = { x: this.player.x, y: this.player.y };
@@ -1422,7 +1424,7 @@ export function createShip(
           this.facing = Math.abs(dx) > Math.abs(dy) ? 4 : dy < 0 ? 8 : 0;
           this.player.setFlipX(this.facing === 4 && dx < 0);
           this.player.play(`walk-${this.facing}`, true);
-          if (audio && this.clock - lastStep > 260) {
+          if (audio && this.clock - lastStep > 260 / moveSpeed) {
             lastStep = this.clock;
             const sound = steps[stepIndex++ % steps.length];
             sound.currentTime = 0;
@@ -1550,6 +1552,9 @@ export function createShip(
     },
     setAudio(value) {
       audio = value;
+    },
+    setSpeed(value) {
+      moveSpeed = Phaser.Math.Clamp(value, 0.25, 4);
     },
   };
 }

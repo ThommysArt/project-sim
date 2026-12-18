@@ -1,4 +1,34 @@
 import { test, expect } from "@playwright/test";
+
+test("the project station keeps the office fixed while moving between characters", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator(".case-card")
+    .filter({ hasText: /Small service data migration/i })
+    .getByRole("button", { name: "Begin", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Board Aster Works" }).click();
+  const kai = page.getByRole("button", { name: /^Talk to Kai/ });
+  await kai.click({ timeout: 30000 });
+  const station = page.getByRole("dialog", { name: "Project station" });
+  await expect(station).toBeVisible();
+  const canvas = page.locator(".ship-canvas canvas");
+  const marker = page.locator('.npc-hit[data-name="Kai"]');
+  await expect(marker).toBeInViewport();
+  const box = await marker.boundingBox();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page.locator(".npc-hit:hover")).toHaveCount(0);
+  // Nia projects beyond the right edge when the camera zooms in on Kai.
+  await page.locator('.npc-hit[data-name="Nia"]').focus();
+  await expect(station).toBeFocused();
+  expect(await canvas.boundingBox()).toMatchObject({ x: 0, y: 0 });
+  await station.getByRole("button", { name: "Close" }).click();
+  await kai.hover();
+  await expect(page.locator(".npc-hit:hover")).toHaveAttribute("data-name", "Kai");
+});
+
 test("keyboard investigation preserves the selected issue and scroll position on a phone", async ({
   page,
 }) => {

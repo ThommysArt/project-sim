@@ -439,6 +439,7 @@ export function Ship({
       <div className="ship-content" inert={busy}>
         <div
           className="ship-canvas"
+          inert={paused}
           ref={parent}
           aria-label="Aster Works. Click the floor to walk or select a colleague to talk."
         />

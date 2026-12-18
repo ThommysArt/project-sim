@@ -10,6 +10,31 @@ export const rooms = [
   "Human Resources",
   "Break Room",
 ] as const;
+// All new cases use hundredths. Legacy saves are read with their original scale.
+export const currencies = [
+  "EUR",
+  "USD",
+  "CAD",
+  "GBP",
+  "CHF",
+  "NGN",
+  "INR",
+  "AUD",
+] as const;
+export function minorUnits(value: number) {
+  if (!Number.isFinite(value)) throw new Error("Invalid monetary amount.");
+  const [mantissa, exponent = "0"] = Math.abs(value).toString().split("e");
+  return (
+    Math.sign(value) *
+    Math.round(Number(mantissa + "e" + (Number(exponent) + 2)))
+  );
+}
+export function checkBaseCurrency(currency: string, previous?: string) {
+  if (previous && currency !== previous)
+    throw Error("The project currency cannot be changed.");
+  if (!previous && !currencies.some((c) => c === currency))
+    throw Error("Unsupported currency. Use a supported two-decimal currency.");
+}
 // Accept saved cases from the orbital station layout and the original Among Us
 // station rooms.
 export const legacyRooms: Record<string, string> = {
@@ -75,6 +100,8 @@ export const taskSchema = z.object({
   ),
   description: z.string().default(""),
   supplierWait: z.boolean().optional(),
+  // Only fully autonomous work may proceed after the staffed start.
+  autonomousAfterStart: z.boolean().optional(),
   notBeforeDate: z.string().date().optional(),
 });
 export type Task = z.infer<typeof taskSchema>;
@@ -103,6 +130,13 @@ export const effectsSchema = z.object({
 });
 export type Effects = z.infer<typeof effectsSchema>;
 export const eventSchema = z.object({
+  absence: z
+    .object({
+      resource: z.string(),
+      days: z.number().int().positive().max(3650),
+      coverOption: z.string(),
+    })
+    .optional(),
   id: z.string().min(1),
   title: z.string().min(1),
   description: z.string(),
@@ -137,7 +171,44 @@ export const eventSchema = z.object({
     .min(2),
 });
 export type ProjectEvent = z.infer<typeof eventSchema>;
+export const governanceFields = {
+  need: ["Business need", "Justification"],
+  objectives: ["Measurable objectives", "Objectifs mesurables"],
+  scope: ["In scope", "Périmètre inclus"],
+  exclusions: ["Exclusions", "Exclusions"],
+  deliverables: ["Deliverables", "Livrables"],
+  milestones: [
+    "Milestone activity IDs (comma-separated)",
+    "Identifiants des jalons (séparés par des virgules)",
+  ],
+  sponsor: ["Sponsor", "Commanditaire"],
+  manager: ["Project manager", "Chef de projet"],
+  authority: ["Delegated authority", "Autorité déléguée"],
+  stakeholders: ["Stakeholders and roles", "Parties prenantes et rôles"],
+  risks: ["Known risks", "Risques connus"],
+  owner: ["Document owner", "Responsable du document"],
+  revision: ["Document revision", "Révision du document"],
+  approver: ["Requested approver", "Approbateur sollicité"],
+} as const;
+export type Governance = Partial<Record<keyof typeof governanceFields, string>>;
+export const followUpSchema = z.object({
+  role: z.string().trim().max(120),
+  due: z.number().int().min(0).max(10000).optional(),
+  status: z.enum(["open", "progress", "closed"]),
+  response: z.string().trim().max(1000),
+});
+export type FollowUp = z.infer<typeof followUpSchema>;
 export const caseSchema = z.object({
+  governance: z
+    .object(
+      Object.fromEntries(
+        Object.keys(governanceFields).map((k) => [
+          k,
+          z.string().trim().max(2000).optional(),
+        ]),
+      ),
+    )
+    .optional(),
   id: z.string().min(1),
   title: z.string().trim().min(1).max(200),
   description: z.string().default(""),
@@ -164,9 +235,31 @@ export const caseSchema = z.object({
   origin: z.enum(["teaching", "imported", "authored"]).default("authored"),
 });
 export type ProjectCase = z.infer<typeof caseSchema>;
+export const availabilitySchema = z.object({
+  resource: z.string().min(1),
+  start: z.number().int().min(1).max(9999),
+  returnDay: z.number().int().max(10000).nullable(),
+  seats: z.number().int().positive(),
+  reason: z.enum(["absence", "training", "remote", "break"]),
+  cover: z.boolean(),
+  policy: z.enum(["pause", "continue"]),
+  eventId: z.string().optional(),
+});
+export type Availability = z.infer<typeof availabilitySchema>;
 
+export function milestoneIds(project: ProjectCase) {
+  return new Set(
+    (project.governance?.milestones ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+}
 export function validateCase(value: unknown): ProjectCase {
   const project = caseSchema.parse(value);
+  for (const id of milestoneIds(project))
+    if (!project.tasks.some((t) => t.id === id))
+      throw Error("Unknown milestone activity: " + id);
   const taskIds = new Set<string>(),
     resourceIds = new Set<string>();
   for (const r of project.resources) {
@@ -206,6 +299,12 @@ export function validateCase(value: unknown): ProjectCase {
   project.tasks.forEach((t) => visit(t.id));
   const eventIds = new Set<string>();
   for (const event of project.events) {
+    if (
+      event.absence &&
+      (!resourceIds.has(event.absence.resource) ||
+        !event.options.some((o) => o.id === event.absence!.coverOption))
+    )
+      throw Error("Invalid absence resource or replacement.");
     if (eventIds.has(event.id)) throw new Error("Duplicate event ID.");
     eventIds.add(event.id);
     if (event.evidenceTaskId && !taskIds.has(event.evidenceTaskId))
@@ -252,6 +351,7 @@ export function validateCase(value: unknown): ProjectCase {
 }
 
 export interface ActivityState {
+  pausedDays?: number[];
   id: string;
   worked: number;
   status: "waiting" | "active" | "done";
@@ -271,6 +371,16 @@ export interface ActivityState {
   }[];
 }
 export interface RunLog {
+  messageId?:
+    | "availability.set"
+    | "availability.return"
+    | "plan.priority"
+    | "plan.defer"
+    | "plan.reserve"
+    | "approval"
+    | "effect.note";
+  parameters?: Record<string, string | number>;
+  affectedTasks?: string[];
   day: number;
   type: "start" | "complete" | "decision" | "event" | "risk" | "note";
   message: string;
@@ -287,6 +397,8 @@ export interface RunSnapshot {
   completed: number;
 }
 export interface RunState {
+  followUps?: Record<string, FollowUp>;
+  availability?: Availability[];
   project: ProjectCase;
   original: ProjectCase;
   seed: number;
@@ -302,6 +414,8 @@ export interface RunState {
   status: "running" | "decision" | "completed";
   log: RunLog[];
   snapshots: RunSnapshot[];
+  /** Checks reached in play, including those that required no rework. */
+  observedRisks?: string[];
   deferredEffects: {
     taskId: string;
     effects: Effects;

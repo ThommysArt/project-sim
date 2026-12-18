@@ -1,8 +1,12 @@
+import { ReportButton, Overview, Register } from "./Management";
+import { archive, historyCsv, snapshot } from "./reporting";
+import { useLanguage } from "./locale";
+import { charterText, type PlanAction } from "@aspen/core";
 import { SupplierOutcome, supplierCase } from "./Supplier";
 import { Comparison, Outcomes } from "./Outcomes";
 import { stationRoom } from "../../../packages/world/src/stations";
 import { crewPortraits } from "../../../packages/world/src/crew";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useLayoutEffect } from "react";
 import {
   Download,
   FileText,
@@ -19,7 +23,6 @@ import {
   forecast,
   report,
   money,
-  charterText,
   type RunState,
   type Task,
 } from "@aspen/core";
@@ -27,6 +30,11 @@ import { activityLabel, dependenciesMet, linkLabel } from "@aspen/core";
 import { download } from "./ui";
 import { DecisionEffects } from "./DecisionEffects";
 import { ScheduleChart } from "./ScheduleChart";
+import { capacity } from "@aspen/core";
+import { AvailabilityPanel } from "./Availability";
+import { Estimate } from "./Estimate";
+import { historyMessage, translate, narrative, scheduleText } from "./locale";
+import { Closure } from "./Closure";
 import { Table2, ChartGantt, Network } from "lucide-react";
 
 const views = [
@@ -184,7 +192,11 @@ export function Activities({
   );
 }
 
-export function Resources({ run }: { run: RunState }) {
+export function Resources({
+  run,
+  onPlan,
+  busy,
+}: Parameters<typeof AvailabilityPanel>[0]) {
   const projection = useMemo(() => forecast(run), [run]);
   const days = Array.from(
     { length: Math.min(projection.day, 90) },
@@ -202,6 +214,7 @@ export function Resources({ run }: { run: RunState }) {
           </p>
         </div>
       </div>
+      <AvailabilityPanel run={run} onPlan={onPlan} busy={busy} />
       <div className="table-scroll">
         <table className="resource-table">
           <thead>
@@ -264,16 +277,27 @@ export function Resources({ run }: { run: RunState }) {
                 const tasks = run.project.tasks.filter(
                   (t) =>
                     t.resources.includes(r.id) &&
+                    !projection.activities[t.id].pausedDays?.includes(day) &&
                     projection.activities[t.id].startDay! <= day &&
                     projection.activities[t.id].finishDay! >= day,
                 );
                 return (
                   <span
                     key={day}
-                    title={tasks.map((t) => t.name).join(", ") || "Available"}
+                    title={
+                      capacity(run, r.id, day) +
+                      "/" +
+                      r.capacity +
+                      " · " +
+                      (tasks.map((t) => t.name).join(", ") ||
+                        (capacity(run, r.id, day)
+                          ? "Available"
+                          : "Unavailable"))
+                    }
                     className={tasks.length ? "reserved" : ""}
                   >
-                    {tasks.length || ""}
+                    {tasks.length ||
+                      (capacity(run, r.id, day) < r.capacity ? "⊘" : "")}
                   </span>
                 );
               })}
@@ -382,7 +406,8 @@ export function Budget({ run }: { run: RunState }) {
           .map((l, i) => (
             <div className="ledger-row" key={i}>
               <span>
-                Day {l.day} · {l.message}
+                Day {l.day} ·{" "}
+                <span translate="no">{historyMessage(run, l)}</span>
               </span>
               <strong>{money(l.costCents!, run.project.currency)}</strong>
             </div>
@@ -442,6 +467,7 @@ export function Risks({
 }) {
   const [instructor, setInstructor] = useState(false);
   const reveal = instructor || run.status === "completed";
+  const lang = useLanguage();
   return (
     <section className="workspace-panel">
       <div className="panel-heading">
@@ -464,6 +490,28 @@ export function Risks({
           )}
         </div>
       </div>
+      {instructor && (
+        <button
+          className="secondary-button"
+          translate="no"
+          onClick={() =>
+            download(
+              run.original.id + "-instructor.md",
+              charterText(run.original, {
+                start: run.startDate,
+                fr: lang === "fr",
+                local: (s) => narrative(run, s),
+                instructor: true,
+              }),
+              "text/markdown",
+            )
+          }
+        >
+          {lang === "fr"
+            ? "Charte avec annexe formateur"
+            : "Charter with instructor appendix"}
+        </button>
+      )}
       {run.project.events.length ? (
         <div className="risk-register">
           {run.project.events.map((event) => {
@@ -473,7 +521,7 @@ export function Risks({
             const current = run.pendingEventId === event.id;
             const show = reveal || !!selected || current;
             const early = event.options.find((o) => o.reserveEarly);
-            const [owner, impact, mitigation] = guidance[event.category] ?? [
+            const [, impact, mitigation] = guidance[event.category] ?? [
               "Project manager",
               "Work may need replanning.",
               "Review the affected work with its owner.",
@@ -485,6 +533,7 @@ export function Risks({
               selected?.exposure ||
               (selected?.risk &&
               !realized &&
+              !run.observedRisks?.includes(event.id) &&
               run.status !== "completed" &&
               selected.risk.atTaskId &&
               run.activities[selected.risk.atTaskId]?.startDay === null
@@ -516,7 +565,14 @@ export function Risks({
                   </span>
                 </div>
                 <p>
-                  Owner · {owner} ·{" "}
+                  Owner ·{" "}
+                  {run.followUps?.[
+                    run.log.findIndex(
+                      (l) => l.type === "event" && l.eventId === event.id,
+                    )
+                  ]?.role ||
+                    (lang === "fr" ? "Non attribué" : "Unassigned")}{" "}
+                  ·{" "}
                   {selected
                     ? "Response recorded"
                     : current
@@ -600,16 +656,29 @@ export function Risks({
 }
 
 export function Reports({
+  runId,
+  onPlan,
+  busy,
   run,
   otherRuns,
   onReplay,
 }: {
   run: RunState;
+  runId: string;
+  onPlan: (a: PlanAction) => void;
+  busy: boolean;
   otherRuns: { _id: string; state: RunState; title: string }[];
   onReplay: () => void;
 }) {
-  const summary = useMemo(() => report(run), [run]),
-    plan = useMemo(() => baseline(run.original, run.startDate), [run.original]);
+  const language = useLanguage();
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [runId]);
+  const s = useMemo(
+    () => snapshot(run, runId, language),
+    [run, runId, language],
+  );
+  const { summary, plan } = s;
   const [compareId, setCompareId] = useState(""),
     [hover, setHover] = useState<number | null>(null),
     [debrief, setDebrief] = useState<string>(""),
@@ -617,6 +686,7 @@ export function Reports({
   const candidates = otherRuns.filter(
     (r) =>
       r.state.original.id === run.original.id &&
+      r.state.project.currency === run.project.currency &&
       r.state.seed === run.seed &&
       r.state !== run,
   );
@@ -634,60 +704,67 @@ export function Reports({
     state.snapshots.map((p) => point(p.day, p.spentCents)).join(" ");
   const exportReport = () =>
     download(
-      `${run.original.id}-run.json`,
-      JSON.stringify({ summary, run }, null, 2),
+      run.original.id + "-run.json",
+      archive(s, run),
       "application/json",
     );
-  const csv = () => {
-    const quote = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+  const csv = () =>
     download(
-      `${run.original.id}-history.csv`,
-      [
-        "working_day,type,message,activity,event,decision,cost_cents",
-        ...run.log.map((l) =>
-          [
-            l.day,
-            l.type,
-            l.message,
-            l.taskId,
-            l.eventId,
-            l.optionId,
-            l.costCents,
-          ]
-            .map(quote)
-            .join(","),
-        ),
-      ].join("\n"),
-      "text/csv",
+      run.original.id + "-history.csv",
+      historyCsv(s),
+      "text/csv;charset=utf-8",
     );
-  };
   const explain = async () => {
     setLoading(true);
     try {
-      const lines = [
-        run.original.title,
-        `${run.status === "completed" ? "Actual duration" : "Forecast completion"}: ${summary.forecastDays} working days. Baseline: ${summary.baselineDays} days.`,
-        `Schedule slippage: ${summary.slippage} working days. Escaped defects recorded: ${summary.escapedDefects}.`,
-      ];
+      const lines =
+        document.documentElement.lang === "fr"
+          ? [
+              narrative(run, run.original.title),
+              (run.status === "completed" ? "Durée réelle" : "Durée prévue") +
+                " : " +
+                scheduleText("duration", summary.forecastDays) +
+                ". Durée de référence : " +
+                scheduleText("duration", summary.baselineDays) +
+                ".",
+              "Écart par rapport au calendrier de référence : " +
+                scheduleText("finish.change", summary.slippage) +
+                ". Défauts non détectés : " +
+                summary.escapedDefects +
+                ".",
+            ]
+          : [
+              run.original.title,
+              `${run.status === "completed" ? "Actual duration" : "Forecast completion"}: ${summary.forecastDays} working days. Baseline: ${summary.baselineDays} days.`,
+              `Schedule slippage: ${summary.slippage} working days. Escaped defects recorded: ${summary.escapedDefects}.`,
+            ];
       const events = run.log.filter((entry) =>
         ["event", "decision", "risk"].includes(entry.type),
       );
       let available = true;
       for (const entry of events) {
-        lines.push(`Day ${entry.day}: ${entry.message}`);
+        lines.push(
+          translate("Day") +
+            " " +
+            entry.day +
+            " · " +
+            historyMessage(run, entry),
+        );
         if (entry.type === "event" && available) {
           try {
             const { inference } = await import("./imports/inference");
             const label = await inference().classifyEvent(entry.message);
-            lines.push("Suggested category for review: " + label);
+            lines.push(
+              translate("Suggested category for review: ") + translate(label),
+            );
           } catch {
             available = false;
-            lines.push("Local classification unavailable.");
+            lines.push(translate("Local classification unavailable."));
           }
         }
       }
       if (!events.length)
-        lines.push("No event decisions have been recorded yet.");
+        lines.push(translate("No event decisions have been recorded yet."));
       setDebrief(lines.join("\n\n"));
     } catch (error) {
       setDebrief(error instanceof Error ? error.message : String(error));
@@ -712,58 +789,52 @@ export function Reports({
           </p>
         </div>
         <div className="button-row">
-          <button className="secondary-button" onClick={exportReport}>
+          <ReportButton s={s} />
+          <button
+            translate="no"
+            title={
+              language === "fr"
+                ? "Archive d’analyse avec règles du scénario. Tirages masqués retirés. Reprise impossible."
+                : "Analysis archive with scenario rules. Hidden draws removed. Not resumable."
+            }
+            className="secondary-button"
+            onClick={exportReport}
+          >
             <Download size={16} />
-            Export run
+            {language === "fr"
+              ? "Exporter les données de simulation (JSON)"
+              : "Export simulation data (JSON)"}
           </button>
           <button className="secondary-button" onClick={csv}>
             <FileText size={16} />
             History CSV
           </button>
-          <button className="primary-button" onClick={onReplay}>
+          <button className="secondary-button" onClick={onReplay}>
             <RotateCcw size={16} />
             Replay case
           </button>
         </div>
       </div>
-      <div className="report-metrics">
-        <div>
-          <span>
-            {run.status === "completed" ? "Completion" : "Forecast completion"}
-          </span>
-          <strong>
-            {summary.forecastDays}
-            <small>working days</small>
-          </strong>
-        </div>
-        <div className={summary.slippage > 0 ? "negative" : "positive"}>
-          <span>Slippage against baseline</span>
-          <strong>
-            {summary.slippage > 0 ? "+" : ""}
-            {summary.slippage}
-            <small>{Math.abs(summary.slippage) === 1 ? "day" : "days"}</small>
-          </strong>
-        </div>
-        <div>
-          <span>
-            {run.status === "completed" ? "Final cost" : "Forecast cost"}
-          </span>
-          <strong>{money(summary.forecastCents, run.project.currency)}</strong>
-        </div>
-        <div className={summary.escapedDefects ? "negative" : "positive"}>
-          <span>Escaped defects</span>
-          <strong>
-            {summary.escapedDefects}
-            <small>recorded</small>
-          </strong>
-        </div>
+      <Overview s={s} />
+      <Register s={s} run={run} onPlan={onPlan} busy={busy} />
+      {run.status === "completed" && <Closure run={run} />}
+      <div id="report-analysis">
+        <Estimate run={run} />
       </div>
+      {!!run.availability?.length && (
+        <details className="learning">
+          <summary>Resource availability</summary>
+          <AvailabilityPanel run={run} />
+        </details>
+      )}
+      <div id="report-cost" />
       <Comparison run={run} />
       <div className="report-chart-header">
         <h3>Cumulative cost</h3>
         <label>
           Compare a replay
           <select
+            id="compare-replay"
             value={compareId}
             onChange={(e) => setCompareId(e.target.value)}
           >
@@ -890,7 +961,9 @@ export function Reports({
           <SupplierOutcome run={run} />
         </>
       )}
-      <Outcomes run={run} />
+      <div id="report-outcomes">
+        <Outcomes run={run} />
+      </div>
       <h3 className="subheading">Decision effects and outcomes</h3>
       {run.project.events
         .filter((event) => run.decisions[event.id])
@@ -902,9 +975,10 @@ export function Reports({
           const realized = run.log.filter(
             (entry) => entry.eventId === event.id && entry.type === "risk",
           );
-          const queued = run.deferredEffects.some(
-            (entry) => entry.eventId === event.id,
-          );
+          const queued =
+            option.risk?.atTaskId &&
+            !run.observedRisks?.includes(event.id) &&
+            run.activities[option.risk.atTaskId]?.status === "waiting";
           return (
             <details className="decision-effects" key={event.id} open>
               <summary>
@@ -916,7 +990,14 @@ export function Reports({
                   <strong>Observed outcome: </strong>
                   {realized.length
                     ? realized
-                        .map((entry) => `Day ${entry.day}: ${entry.message}`)
+                        .map(
+                          (entry) =>
+                            translate("Day") +
+                            " " +
+                            entry.day +
+                            " · " +
+                            historyMessage(run, entry),
+                        )
                         .join(" ")
                     : run.status === "completed"
                       ? "This risk did not occur in this run. The defined exposure still matters when comparing decisions."
@@ -946,7 +1027,11 @@ export function Reports({
           {loading ? "Analysing locally…" : "Analyse locally"}
         </button>
       </div>
-      {debrief && <div className="debrief-text">{debrief}</div>}
+      {debrief && (
+        <div translate="no" className="debrief-text">
+          {debrief}
+        </div>
+      )}
       <h3 className="subheading">Resource bottlenecks</h3>
       {summary.bottlenecks.length ? (
         summary.bottlenecks.map((b) => (
@@ -988,14 +1073,20 @@ export function Reports({
           No resource contention has been recorded in this run.
         </p>
       )}
-      <h3 className="subheading">Cause and decision history</h3>
+      <h3 id="report-history" className="subheading">
+        Cause and decision history
+      </h3>
       <div className="history-log">
         {run.log.length ? (
           run.log.map((l, i) => (
-            <div key={i} className={`history-item ${l.type}`}>
+            <div
+              id={"history-H" + (i + 1)}
+              key={i}
+              className={`history-item ${l.type}`}
+            >
               <span className="history-day">D{l.day}</span>
               <span className="history-type">{l.type}</span>
-              <p>{l.message}</p>
+              <p translate="no">{historyMessage(run, l)}</p>
             </div>
           ))
         ) : (
@@ -1009,7 +1100,13 @@ export function Reports({
         onClick={() =>
           download(
             `${run.original.id}-charter.md`,
-            charterText(run.original),
+            charterText(run.original, {
+              fr: language === "fr",
+              start: run.startDate,
+              local: (text) => narrative(run, text),
+              generated: s.meta.generated,
+              runId,
+            }),
             "text/markdown",
           )
         }

@@ -1,5 +1,6 @@
 import { activityLabel, dependenciesMet } from "./engine";
 import type { RunState, Task } from "./model";
+import { capacity, interval, lost } from "./availability";
 
 export function blockers(run: RunState, task: Task) {
   if (activityLabel(run, task) !== "Blocked") return [];
@@ -11,12 +12,12 @@ export function blockers(run: RunState, task: Task) {
       (link) => run.project.tasks.find((t) => t.id === link.id)!.name,
     );
   return task.resources.flatMap((id) => {
+    if (lost(interval(run, id))) return [id + " · Unavailable"];
     const occupied = run.project.tasks.filter(
       (t) =>
         t.resources.includes(id) && run.activities[t.id].status === "active",
     );
-    return occupied.length >=
-      (run.project.resources.find((r) => r.id === id)?.capacity ?? 1)
+    return occupied.length >= capacity(run, id)
       ? [id + " assigned to " + occupied.map((t) => t.name).join(", ")]
       : [];
   });

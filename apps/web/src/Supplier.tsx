@@ -1,4 +1,5 @@
 import { shift, dated } from "./Operations";
+import { historyMessage, narrative, scheduleText, useLanguage } from "./locale";
 import { useMemo, useState } from "react";
 import { Check, ArrowRight } from "lucide-react";
 import {
@@ -336,6 +337,7 @@ export function SupplierOutcome({
 }) {
   const event = run.project.events.find((e) => e.id === "supplier-delay")!;
   const choice = event.options.find((o) => o.id === run.decisions[event.id])!;
+  const language = useLanguage();
   const entry = run.log.find(
     (l) => l.type === "decision" && l.eventId === event.id,
   )!;
@@ -390,7 +392,61 @@ export function SupplierOutcome({
       )}
       <Speaker
         contact="lobby"
-        text={decision + explanation + " " + consequence}
+        text={
+          language === "fr"
+            ? [
+                narrative(run, choice.title) +
+                  " · " +
+                  money(entry.costCents ?? 0, run.project.currency) +
+                  " payés au jour " +
+                  entry.day +
+                  ".",
+                impact
+                  ? "Fin prévue du jour " +
+                    impact.before +
+                    " au jour " +
+                    impact.after +
+                    " (" +
+                    scheduleText(
+                      "finish.change",
+                      impact.after - impact.before,
+                    ) +
+                    ")."
+                  : "",
+                extra
+                  ? "Contrôles de compatibilité supplémentaires : " +
+                    scheduleText("duration", extra) +
+                    "."
+                  : "",
+                "La réception au jour " +
+                  receipt +
+                  " et la disponibilité du micrologiciel au jour " +
+                  firmware +
+                  " conditionnent le début de l’assemblage au jour " +
+                  p.activities.F.startDay +
+                  ".",
+                receipt > firmware
+                  ? "Les composants déterminent le début au plus tôt."
+                  : "La réalisation du micrologiciel absorbe le délai de livraison.",
+                risk
+                  ? historyMessage(run, risk)
+                  : choice.risk
+                    ? checked
+                      ? "Compatibilité vérifiée sans reprise."
+                      : "Le risque de compatibilité reste ouvert."
+                    : "",
+                risk?.impact
+                  ? "La fin prévue passe du jour " +
+                    risk.impact.before +
+                    " au jour " +
+                    risk.impact.after +
+                    "."
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : decision + explanation + " " + consequence
+        }
       />
       {!compact && (
         <>

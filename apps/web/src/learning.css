@@ -1,0 +1,123 @@
+.learning {
+  padding: 18px 22px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin: 16px 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.learning summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--accent);
+}
+.learning p {
+  margin: 12px 0;
+  color: var(--muted);
+}
+.lesson-grid,
+.lesson-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.lesson-grid > div {
+  background: var(--base);
+  padding: 12px;
+  border-radius: 10px;
+}
+.lesson-grid strong,
+.lesson-grid small,
+.seats {
+  display: block;
+}
+.lesson-grid small {
+  color: var(--muted);
+}
+.seats {
+  letter-spacing: 3px;
+  color: var(--accent);
+}
+.lesson-fields label {
+  font-size: 0.84rem;
+  min-width: 0;
+  align-self: end;
+}
+.lesson-fields select,
+.lesson-fields input:not([type="checkbox"]) {
+  width: 100%;
+  display: block;
+  min-width: 0;
+  margin-top: 6px;
+  padding: 10px;
+}
+.lesson-fields button {
+  align-self: end;
+}
+.review-return,
+.ending {
+  position: fixed;
+  z-index: 16;
+  box-shadow: var(--shadow);
+  right: 16px;
+  bottom: 74px;
+}
+.review-return {
+  padding: 9px;
+  background: var(--amber);
+  color: var(--base);
+  border-radius: 10px;
+  max-width: 90vw;
+}
+.ending {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 156px);
+  overflow: auto;
+  border-top: 4px solid var(--accent);
+}
+.ending .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reveal > :not(.button-row) {
+    animation: archive 0.45s both;
+  }
+  .reveal h2 {
+    animation-delay: 0.45s;
+  }
+  .reveal .lesson-grid {
+    animation-delay: 0.9s;
+  }
+  .reveal .lesson-grid ~ p {
+    animation-delay: 1.35s;
+  }
+}
+@keyframes archive {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+:lang(fr) .bottom-nav button {
+  white-space: normal;
+  min-width: 0;
+}
+:lang(fr) .office-menu button {
+  height: auto;
+  min-height: 44px;
+}
+:lang(fr) .ops-office .ribbon strong {
+  font-size: clamp(12px, 1.3vw, 21px);
+}
+:lang(fr) .calendar-footer {
+  flex-wrap: wrap;
+}

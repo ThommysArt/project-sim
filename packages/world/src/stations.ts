@@ -1,5 +1,13 @@
 import type { RunState, Task } from "../../core/src/model";
-import { activityLabel, dependenciesMet, roomName } from "../../core/src/index";
+import {
+  activityLabel,
+  dependenciesMet,
+  roomName,
+  capacity,
+  interval,
+  lost,
+} from "../../core/src/index";
+import { stationZone, zones, type Zone } from "./office";
 import { teachingCases } from "../../core/src/cases";
 import { rooms } from "../../core/src/model";
 
@@ -22,6 +30,74 @@ const decisionRooms = new Map<string, Task["room"]>([
   ["Security", "Engineering & Innovation Lab"],
   ["Site conditions", "Engineering & Innovation Lab"],
 ]);
+
+export type Layout = Partial<
+  Record<Zone, { label: string; seats: number; reserved: boolean }>
+>;
+// Use canonical room assignments, never translated job titles, as capabilities.
+export function officeLayout(run: RunState) {
+  const project = run.original;
+  const layout: Layout = {
+    lobby: {
+      label:
+        project.origin === "imported"
+          ? "Project Control Center · General work area"
+          : "Project Control Center",
+      seats: 1,
+      reserved: false,
+    },
+  };
+  function include(room: string, reserved = false) {
+    const zone = stationZone(room) ?? "lobby";
+    if (layout[zone]) return;
+    const labels: Partial<Record<Zone, string>> = {
+      it:
+        project.id === "service-migration"
+          ? "Platform & security"
+          : project.id === "laboratory-installation"
+            ? "Site engineering"
+            : "Engineering",
+      dev:
+        project.id === "sensor-prototype"
+          ? "Firmware"
+          : project.id === "service-migration"
+            ? "Development"
+            : "General work area",
+      legal: "Procurement",
+      client: "Customer contact",
+      hr: "Training & people",
+      exec: "Approval",
+    };
+    const assigned = new Set(
+      project.tasks
+        .filter((t) => stationZone(t.room) === zone)
+        .flatMap((t) => t.resources),
+    );
+    const seats = project.resources
+      .filter((r) => assigned.has(r.id))
+      .reduce((n, r) => n + r.capacity, 0);
+    layout[zone] = {
+      label: reserved ? "Reserved" : (labels[zone] ?? zones[zone][4]),
+      seats: Math.max(1, seats),
+      reserved,
+    };
+  }
+  for (const task of project.tasks)
+    include(stationRoom({ ...run, project, pendingEventId: null }, task));
+  for (const e of project.events) {
+    if (e.criterion || e.options.some((o) => o.effects.acceptanceChange))
+      include("Client Meeting Room");
+    const room = decisionRooms.get(e.category);
+    if (room) include(room, true);
+    for (const o of e.options)
+      for (const t of [
+        ...o.effects.addTasks,
+        ...(o.risk?.effects.addTasks ?? []),
+      ])
+        include(t.room, true);
+  }
+  return layout;
+}
 
 // A decision belongs to the team that can resolve it. Once resolved, the
 // activity returns to its normal station without changing the saved plan.
@@ -52,7 +128,41 @@ export function stationTasks(run: RunState) {
   return run.project.tasks
     .map((task) => {
       const activity = run.activities[task.id];
+      const affected =
+        task.resources.find((id) => lost(interval(run, id))) ??
+        task.resources.find((id) => interval(run, id));
+      const a = affected ? interval(run, affected) : undefined;
+      const available = affected ? capacity(run, affected) : 0;
+      const badge =
+        a && activity.status !== "done"
+          ? a.cover
+            ? "✓ Cover"
+            : a.reason === "remote"
+              ? "⌂ Remote"
+              : a.reason === "break"
+                ? "☕ Break"
+                : available
+                  ? "◐ " +
+                    available +
+                    "/" +
+                    run.project.resources.find((r) => r.id === affected)!
+                      .capacity
+                  : "⊘ Unavailable"
+          : undefined;
       return {
+        resources: task.resources.map((id) => ({
+          id,
+          capacity: run.project.resources.find((r) => r.id === id)!.capacity,
+          remaining: capacity(run, id),
+        })),
+        badge,
+        empty:
+          !!badge &&
+          ((!!lost(a) && !available) ||
+            ((a?.reason === "remote" || a?.reason === "break") &&
+              a.seats ===
+                run.project.resources.find((r) => r.id === affected)
+                  ?.capacity)),
         id: task.id,
         name: task.name,
         room: stationRoom(run, task),

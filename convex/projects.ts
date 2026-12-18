@@ -4,6 +4,8 @@ import {
   teachingCases,
   validateCase,
   createRun,
+  replayAvailability,
+  checkBaseCurrency,
   advanceRun,
   chooseDecision,
   planChange,
@@ -35,6 +37,7 @@ export const saveCase = mutation({
       .withIndex("by_owner", (q) => q.eq("owner", owner))
       .collect();
     const existing = own.find((c) => c.document.id === document.id);
+    checkBaseCurrency(document.currency, existing?.document.currency);
     if (existing) {
       await ctx.db.patch(existing._id, { document, updatedAt: Date.now() });
       return existing._id;
@@ -121,8 +124,13 @@ export const plan = mutation({
         v.literal("priority"),
         v.literal("defer"),
         v.literal("reserve"),
+        v.literal("availability"),
+        v.literal("return"),
+        v.literal("followUp"),
       ),
       target: v.string(),
+      interval: v.optional(v.any()),
+      followUp: v.optional(v.any()),
     }),
   },
   handler: async (ctx, args) => {
@@ -170,6 +178,7 @@ export const replay = mutation({
       record.state.original,
       record.state.startDate,
       record.state.seed,
+      replayAvailability(record.state),
     );
     return ctx.db.insert("runs", {
       owner,

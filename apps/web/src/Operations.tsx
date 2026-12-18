@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { historyMessage, setLanguage, useLanguage } from "./locale";
 import {
   ArrowLeft,
   PackageOpen,
@@ -12,6 +13,8 @@ import {
 } from "lucide-react";
 import {
   activityLabel,
+  interval,
+  capacity,
   acceptanceChecklist,
   blockers,
   contenders,
@@ -74,6 +77,7 @@ export function Investigation({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const language = useLanguage();
   const { mode } = useControlHints();
   useLayoutEffect(() => {
     const panel = ref.current;
@@ -109,6 +113,12 @@ export function Investigation({
           <ArrowLeft size={17} /> Return
         </button>
         <h2>{title}</h2>
+        <button
+          className="text-button"
+          onClick={() => setLanguage(language === "fr" ? "en" : "fr")}
+        >
+          {language === "fr" ? "English" : "Français"}
+        </button>
       </header>
       {children}
     </aside>
@@ -151,6 +161,19 @@ export function StationEvidence({ run, task }: { run: RunState; task: Task }) {
         {status === "Complete" ? "Work complete" : status}
       </strong>
       {waiting.length > 0 && <p>Blocked by {waiting.join(", ")}.</p>}
+      {task.resources.map((id) => {
+        const a = interval(run, id);
+        if (!a) return null;
+        const pool = run.project.resources.find((r) => r.id === id)!;
+        return (
+          <p key={id}>
+            ◐ {pool.name} · {a.reason} · {capacity(run, id)}/{pool.capacity} · D
+            {a.start} ·{" "}
+            {a.returnDay ? "Return D" + a.returnDay : "Return unknown"}{" "}
+            {a.cover ? "✓ Qualified cover" : ""}
+          </p>
+        );
+      })}
       {status === "Ready" && <p>Waiting for calendar advancement.</p>}
       {status === "Waiting" && (
         <p>
@@ -169,8 +192,10 @@ export function StationEvidence({ run, task }: { run: RunState; task: Task }) {
       )}
       {risk && (
         <p>
-          {task.id === "C-fit" ? "Compatibility failed" : risk.message} on D
-          {risk.day}. Rework requires {task.duration} working days and{" "}
+          {task.id === "C-fit"
+            ? "Compatibility failed"
+            : historyMessage(run, risk)}{" "}
+          on D{risk.day}. Rework requires {task.duration} working days and{" "}
           {money(task.costCents, run.project.currency)}.{" "}
           {risk.impact && shift(run, risk.impact)}
         </p>
@@ -313,7 +338,7 @@ export function Board({
       )}
       {decision && (
         <button onClick={onReview}>
-          Decision recorded · {decision.message}
+          Decision recorded · {historyMessage(run, decision)}
         </button>
       )}
       <ChangeList run={run} changes={changes} onTask={onTask} />

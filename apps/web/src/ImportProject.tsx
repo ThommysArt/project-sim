@@ -1,4 +1,6 @@
 import { EventEditor } from "./EventEditor";
+import { currencies, minorUnits, checkBaseCurrency } from "@aspen/core";
+import { preferredCurrency } from "./locale";
 import { useRef, useState } from "react";
 import {
   Upload,
@@ -18,6 +20,7 @@ import {
   projectFromRows,
   rooms,
   validateCase,
+  governanceFields,
   teachingCases,
   type ProjectCase,
   type TaskRow,
@@ -80,12 +83,15 @@ export function ImportProject({
     [deadline, setDeadline] = useState(
       initial ? String(initial.deadlineDays) : "",
     ),
-    [currency, setCurrency] = useState(initial?.currency || "EUR"),
+    [currency, setCurrency] = useState<string>(
+      initial?.currency || preferredCurrency(),
+    ),
     [step, setStep] = useState(initial ? 2 : 1),
     [rules, setRules] = useState(initial?.events || []),
     [advanced, setAdvanced] = useState(false),
     [json, setJson] = useState(initial ? JSON.stringify(initial, null, 2) : "");
   const [source, setSource] = useState(initial);
+  const [governance, setGovernance] = useState(initial?.governance ?? {});
   const [overhead, setOverhead] = useState(
     String((initial?.overheadCents ?? 0) / 100),
   );
@@ -111,6 +117,9 @@ export function ImportProject({
           if (teachingCases.some((c) => c.id === full.id))
             full.id = crypto.randomUUID();
           setRules(full.events);
+          setSource(full);
+          setGovernance(full.governance ?? {});
+          setCurrency(full.currency);
           setJson(JSON.stringify(full, null, 2));
           setAdvanced(true);
           setStep(2);
@@ -122,6 +131,7 @@ export function ImportProject({
       const { importProject } = await import("./imports");
       const imported = await importProject(candidate, sheet, useAi);
       setSource(undefined);
+      setGovernance({});
       setRules([]);
       setOverhead("0");
       setDraft(imported);
@@ -170,9 +180,10 @@ export function ImportProject({
     return validateCase({
       ...project,
       sector: source?.sector ?? project.sector,
+      governance,
       workingDays: source?.workingDays ?? project.workingDays,
       origin: source?.origin ?? project.origin,
-      overheadCents: Math.round(Number(overhead) * 100),
+      overheadCents: minorUnits(Number(overhead)),
       resources: [
         ...project.resources.map(
           (r) => source?.resources.find((old) => old.id === r.id) ?? r,
@@ -183,6 +194,9 @@ export function ImportProject({
       ],
       tasks: project.tasks.map((t) => ({
         ...t,
+        ...(source?.tasks.find((old) => old.id === t.id)?.autonomousAfterStart
+          ? { autonomousAfterStart: true }
+          : {}),
         ...(source?.tasks.find((old) => old.id === t.id)?.supplierWait
           ? { supplierWait: true }
           : {}),
@@ -202,6 +216,8 @@ export function ImportProject({
           "Confirm the reviewed values and calendar assumptions before saving.",
         );
       const project = advanced ? validateCase(JSON.parse(json)) : tableCase();
+      checkBaseCurrency(project.currency, initial?.currency);
+      if (source) checkBaseCurrency(project.currency, source.currency);
       await onSave(project);
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
@@ -331,6 +347,8 @@ export function ImportProject({
             disabled={busy}
             onClick={() => {
               setFile(null);
+              setSource(undefined);
+              setGovernance({});
               setDraft(null);
               setReviewed(false);
               setAdvanced(false);
@@ -408,6 +426,7 @@ export function ImportProject({
                       setDeadline(String(full.deadlineDays));
                       setPlannedStartDate(full.plannedStartDate || "");
                       setSource(full);
+                      setGovernance(full.governance ?? {});
                       setOverhead(String((full.overheadCents ?? 0) / 100));
                       setRules(full.events);
                       setAdvanced(false);
@@ -477,9 +496,10 @@ export function ImportProject({
                   Currency
                   <select
                     value={currency}
+                    disabled={!!source}
                     onChange={(e) => setCurrency(e.target.value)}
                   >
-                    {["EUR", "USD", "GBP", "NGN", "INR", "XAF"].map((c) => (
+                    {[...new Set([...currencies, currency])].map((c) => (
                       <option key={c}>{c}</option>
                     ))}
                   </select>
@@ -527,6 +547,35 @@ export function ImportProject({
                   />
                 </label>
               </div>
+              <details className="learning">
+                <summary>Project charter · optional</summary>
+                <div className="lesson-fields">
+                  {Object.entries(governanceFields).map(([key, labels]) => (
+                    <label key={key} translate="no">
+                      {labels[document.documentElement.lang === "fr" ? 1 : 0]}
+                      <textarea
+                        maxLength={2000}
+                        value={governance[key] ?? ""}
+                        onChange={(e) =>
+                          setGovernance({
+                            ...governance,
+                            [key]: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+              </details>
+              {!source &&
+                rows.some(
+                  (r) => r.resources && r.room === "Project Control Center",
+                ) && (
+                  <p role="status">
+                    Review station assignments. Unmapped resources use the
+                    general work area at project control.
+                  </p>
+                )}
               <label className="description-field">
                 Purpose and scope
                 <textarea

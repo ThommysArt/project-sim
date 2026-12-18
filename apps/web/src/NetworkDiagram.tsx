@@ -7,7 +7,7 @@ import {
   type EdgeLabel,
 } from "@dagrejs/dagre";
 import { activityLabel, linkLabel, type Task } from "@aspen/core";
-import { dayRange, type ChartProps } from "./ScheduleChart";
+import { type ChartContext, type ChartProps } from "./ScheduleChart";
 
 function dependencyGraph(tasks: Task[]) {
   const graph = new Graph<GraphLabel, NodeLabel, EdgeLabel & { text: string }>({
@@ -25,6 +25,7 @@ function dependencyGraph(tasks: Task[]) {
     graph.setNode(keys.get(task.id)!, { width: 186, height: 108 });
   for (const task of tasks)
     task.predecessors.forEach((link, i) => {
+      if (!keys.has(link.id)) return;
       const text = linkLabel(link, "").trim();
       graph.setEdge(
         keys.get(link.id)!,
@@ -47,8 +48,13 @@ export default function NetworkDiagram({
   projection,
   onTask,
   zoom,
-}: ChartProps & { zoom: number }) {
-  const tasks = run.project.tasks;
+  tasks,
+  related,
+  selected,
+  select,
+  range,
+  milestones,
+}: ChartProps & ChartContext & { zoom: number }) {
   const graph = useMemo(() => dependencyGraph(tasks), [tasks]);
   const arrow = useId();
   const { width, height } = graph.graph();
@@ -96,7 +102,15 @@ export default function NetworkDiagram({
         return (
           <button
             key={task.id}
-            className={run.activities[task.id].status}
+            className={
+              run.activities[task.id].status +
+              (task.id === selected
+                ? " traced"
+                : related.has(task.id)
+                  ? " related"
+                  : "")
+            }
+            onFocus={() => select(task.id)}
             style={{
               left: node.x! - node.width / 2,
               top: node.y! - node.height / 2,
@@ -110,8 +124,11 @@ export default function NetworkDiagram({
             <small>
               {task.id} · {activityLabel(run, task)}
             </small>
-            <strong>{task.name}</strong>
-            <span>{dayRange(projection.activities[task.id])}</span>
+            <strong>
+              {milestones.has(task.id) ? "◆ " : ""}
+              {task.name}
+            </strong>
+            <span>{range(projection.activities[task.id])}</span>
           </button>
         );
       })}

@@ -9,6 +9,7 @@ import {
   checkBaseCurrency,
   seededValue,
   currencies,
+  currencyScale,
   minorUnits,
   money,
   teachingCases,
@@ -43,7 +44,7 @@ const project = validateCase({
 });
 const start = createRun(project, "2026-01-05");
 it("keeps every two-decimal currency and signed variance across a case round trip", () => {
-  for (const currency of currencies) {
+  for (const currency of currencies.filter((c) => currencyScale(c) === 100)) {
     const edited = { ...project, currency, budgetCents: minorUnits(1.005) };
     const restored = validateCase(JSON.parse(JSON.stringify(edited)));
     expect(restored.currency).toBe(currency);
@@ -254,21 +255,22 @@ it("uses the same trials for coupled cost and delay, without hidden draws", () =
     resolved.spentCents ? 0 : 10,
   );
 });
-it("preserves legacy saves and limits new projects to supported hundredths", () => {
-  expect([...currencies].sort()).toEqual([
-    "AUD",
-    "CAD",
-    "CHF",
-    "EUR",
-    "GBP",
-    "INR",
-    "NGN",
-    "USD",
-  ]);
-  for (const code of ["JPY", "KWD", "XAF"]) {
-    expect(() => checkBaseCurrency(code)).toThrow(/two-decimal/);
-    expect(() => checkBaseCurrency(code, code)).not.toThrow();
+it("preserves legacy hundredths and protects the denomination and scale", () => {
+  for (const code of ["JPY", "KWD", "XAF", "BRL", "CNY", "ZAR", "CLF"]) {
+    checkBaseCurrency(code);
+    const legacy = { ...project, currency: code };
+    expect(money(12345, legacy, "en-GB")).toContain("123.45");
+    if (currencyScale(code) !== 100)
+      expect(() =>
+        checkBaseCurrency(
+          { ...legacy, minorPerUnit: currencyScale(code) },
+          legacy,
+        ),
+      ).toThrow(/cannot be changed/);
   }
+  expect(() => checkBaseCurrency("ZZZ")).toThrow(/Unsupported/);
+  checkBaseCurrency("ZZZ", "ZZZ");
+  expect(() => validateCase({ ...project, minorPerUnit: 1 })).toThrow(/scale/);
   expect(() => checkBaseCurrency("CAD", "GBP")).toThrow(/cannot be changed/);
 });
 it("renders complete activity sentences and charters for every teaching case", () => {
@@ -358,4 +360,184 @@ it("recomputes probabilities for mid-run unavailability, cover and return", () =
   ).toBe(10);
   expect(estimate(advanceRun(paused, 3), policy).jointOriginal).toBe(0);
   expect(estimate(dayOne, policy).jointOriginal).toBe(10);
+});
+
+it.each(["SS", "FF", "SF", "FS"] as const)(
+  "checks %s same-day decisions before committing any starts",
+  (type) => {
+    const p = validateCase({
+      ...project,
+      tasks: [
+        {
+          ...task,
+          id: "B",
+          predecessors: [{ id: "A", type, lagDays: type === "FS" ? -3 : 0 }],
+        },
+        task,
+      ],
+      events: [
+        {
+          id: "gate",
+          taskId: "B",
+          category: "Change",
+          title: "Check",
+          description: "",
+          options: ["one", "two"].map((id) => ({
+            id,
+            title: id,
+            description: "",
+            effects: { immediateCostCents: 100 },
+          })),
+        },
+      ],
+    });
+    const run = createRun(p, start.startDate);
+    const gate = advanceRun(run, 10);
+    expect(gate.pendingEventId).toBe("gate");
+    expect(gate.day).toBe(0);
+    expect(gate.activities).toEqual(run.activities);
+    expect(gate.log.map((l) => l.type)).toEqual(["event"]);
+    expect(estimate(run, { ...policy, choices: { gate: "one" } }).budget).toBe(
+      0,
+    );
+    const end = advanceRun(chooseDecision(gate, "gate", "one"), 10);
+    expect(end.day).toBe(3);
+    expect(end.spentCents).toBe(700);
+    expect(end.log.filter((l) => l.type === "start")).toHaveLength(2);
+  },
+);
+
+it("checks a deferred risk unlocked by a same-day start exactly once", () => {
+  const p = validateCase({
+    ...project,
+    tasks: [
+      task,
+      { ...task, id: "B", predecessors: [{ id: "A", type: "SS", lagDays: 0 }] },
+    ],
+    events: [
+      {
+        id: "e",
+        taskId: "A",
+        title: "Risk",
+        category: "Risk",
+        description: "",
+        options: ["risk", "other"].map((id) => ({
+          id,
+          title: id,
+          description: "",
+          effects: {},
+          risk: {
+            atTaskId: "B",
+            probability: 1,
+            description: "Delay",
+            effects: {
+              immediateCostCents: 100,
+              taskChanges: [{ taskId: "B", waitDays: 1 }],
+            },
+          },
+        })),
+      },
+    ],
+  });
+  const selected = chooseDecision(
+    advanceRun(createRun(p, start.startDate), 10),
+    "e",
+    "risk",
+  );
+  expect(estimate(selected, policy).budget).toBe(0);
+  const end = advanceRun(selected, 10);
+  expect(end.activities.B.startDay).toBe(2);
+  expect(end.spentCents).toBe(700);
+  expect(end.observedRisks).toEqual(["e"]);
+  expect(end.deferredEffects).toEqual([]);
+  expect(end.log.filter((l) => l.type === "risk")).toHaveLength(1);
+});
+
+it("uses missing seats for independent work before consuming staffed seats", () => {
+  const run = createRun(
+    {
+      ...project,
+      tasks: [
+        { ...project.tasks[0], autonomousAfterStart: true },
+        project.tasks[1],
+      ],
+    },
+    start.startDate,
+  );
+  const planned = planChange(run, {
+    ...action,
+    interval: { ...absence, policy: "continue" },
+  });
+  expect(forecast(planned).day).toBe(3);
+});
+
+it("resolves upstream decisions first even when the downstream event is listed first", () => {
+  const p = validateCase({
+    ...project,
+    tasks: [
+      task,
+      { ...task, id: "B", predecessors: [{ id: "A", type: "SS", lagDays: 0 }] },
+    ],
+    events: ["B", "A"].map((id) => ({
+      id,
+      taskId: id,
+      title: id,
+      category: "Schedule",
+      description: "",
+      options: ["wait", "start"].map((option) => ({
+        id: option,
+        title: option,
+        description: "",
+        effects: {
+          taskChanges: [{ taskId: id, waitDays: option === "wait" ? 2 : 0 }],
+        },
+      })),
+    })),
+  });
+  const first = advanceRun(createRun(p, start.startDate), 10);
+  expect(first.pendingEventId).toBe("A");
+  const second = advanceRun(chooseDecision(first, "A", "wait"), 10);
+  expect(second.pendingEventId).toBe("B");
+  expect(second.day).toBe(2);
+  expect(second.activities.A.startDay).toBeNull();
+});
+
+it("keeps finish-to-finish successors behind an interrupted predecessor without charging paused work", () => {
+  const linked = validateCase({
+    ...project,
+    tasks: [
+      {
+        ...task,
+        id: "C",
+        resources: [],
+        predecessors: [{ id: "B", type: "FF", lagDays: 0 }],
+      },
+      {
+        ...task,
+        id: "B",
+        resources: [],
+        predecessors: [{ id: "A", type: "FF", lagDays: 0 }],
+      },
+      task,
+      {
+        ...task,
+        id: "D",
+        duration: 1,
+        resources: [],
+        predecessors: [{ id: "A", type: "FF", lagDays: 0 }],
+      },
+    ],
+  });
+  const dayOne = advanceRun(createRun(linked, start.startDate), 1);
+  const interrupted = planChange(dayOne, {
+    ...action,
+    interval: { ...absence, seats: 2 },
+  });
+  const end = advanceRun(interrupted, 20);
+  expect(end.activities.A.finishDay).toBe(5);
+  for (const id of ["B", "C", "D"])
+    expect(end.activities[id].finishDay).toBe(5);
+  expect(end.activities.D.startDay).toBe(5);
+  expect(end.spentCents).toBe(1200);
+  expect(forecast(interrupted).activities).toEqual(end.activities);
 });

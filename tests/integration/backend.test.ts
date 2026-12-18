@@ -243,3 +243,106 @@ describe("hosted workspaces", () => {
     });
   });
 });
+
+it("persists the return review, protects its revision and replays confirmed availability", async () => {
+  const { assessor, student } = setup();
+  const id = await assessor.mutation(api.projects.startRun, start);
+  const planned = await assessor.mutation(api.projects.plan, {
+    id,
+    expectedVersion: 0,
+    action: {
+      kind: "availability",
+      target: "Analyst",
+      interval: {
+        resource: "Analyst",
+        start: 1,
+        returnDay: null,
+        reason: "training",
+        seats: 1,
+        policy: "pause",
+        cover: false,
+      },
+    },
+  });
+  const held = await assessor.mutation(api.projects.advance, {
+    id,
+    expectedVersion: planned.version,
+    targetDay: 100,
+  });
+  expect(held.day).toBe(1);
+  const confirm = {
+    id,
+    expectedVersion: held.version,
+    action: { kind: "return" as const, target: "Analyst" },
+  };
+  await expect(student.mutation(api.projects.plan, confirm)).rejects.toThrow(
+    "Run not found",
+  );
+  const confirmed = await assessor.mutation(api.projects.plan, confirm);
+  await expect(assessor.mutation(api.projects.plan, confirm)).rejects.toThrow(
+    "This run changed",
+  );
+  expect(confirmed.log[0].interval?.returnDay).toBeNull();
+  expect(confirmed.log.at(-1)?.interval?.returnDay).toBe(2);
+  const replay = await assessor.mutation(api.projects.replay, { id });
+  const next = await assessor.mutation(api.projects.advance, {
+    id: replay,
+    expectedVersion: 0,
+    targetDay: 100,
+  });
+  expect(next.day).toBe(3);
+  expect(next.pendingEventId).toBe("supplier-delay");
+  expect(next.availability).toEqual(confirmed.availability);
+});
+
+it("rejects scale changes on an existing case and preserves three-place costs in a hosted replay", async () => {
+  const { assessor } = setup();
+  const document = {
+    id: "precision",
+    title: "Three places",
+    currency: "KWD",
+    minorPerUnit: 1000,
+    deadlineDays: 3,
+    budgetCents: 20001,
+    overheadCents: 1,
+    resources: [],
+    tasks: [{ id: "A", name: "Build", duration: 3, costCents: 12345 }],
+  };
+  await assessor.mutation(api.projects.saveCase, { document });
+  const { minorPerUnit, ...legacy } = document;
+  await expect(
+    assessor.mutation(api.projects.saveCase, { document: legacy }),
+  ).rejects.toThrow("cannot be changed");
+  const id = await assessor.mutation(api.projects.startRun, {
+    ...start,
+    caseId: document.id,
+  });
+  const finished = await assessor.mutation(api.projects.advance, {
+    id,
+    expectedVersion: 0,
+    targetDay: 20,
+  });
+  expect(finished.spentCents).toBe(12348);
+  const replay = await assessor.mutation(api.projects.replay, { id });
+  const saved = await assessor.query(api.projects.run, { id: replay });
+  expect(saved?.state.project.minorPerUnit).toBe(minorPerUnit);
+});
+
+it("keeps the original budget when replaying a pre-rebalance sensor run", async () => {
+  const { backend, assessor } = setup();
+  const id = await assessor.mutation(api.projects.startRun, start);
+  const fresh = await assessor.query(api.projects.run, { id });
+  expect(fresh?.state.project.budgetCents).toBe(940000);
+  const historic = createRun(
+    { ...fresh!.state.original, budgetCents: 1100000 },
+    start.startDate,
+    start.seed,
+  );
+  await backend.run(async (ctx) => {
+    await ctx.db.patch(id, { state: historic });
+  });
+  const replayId = await assessor.mutation(api.projects.replay, { id });
+  const replay = await assessor.query(api.projects.run, { id: replayId });
+  expect(replay?.state.original.budgetCents).toBe(1100000);
+  expect(replay?.state.project.budgetCents).toBe(1100000);
+});

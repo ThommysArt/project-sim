@@ -20,7 +20,7 @@ export function effectSummary(
   const lines: string[] = [];
   if (effects.immediateCostCents)
     lines.push(
-      `Direct payment: ${money(effects.immediateCostCents, project.currency)}.`,
+      `Direct payment: ${money(effects.immediateCostCents, project)}.`,
     );
   for (const change of effects.taskChanges) {
     const changes: string[] = [];
@@ -30,7 +30,7 @@ export function effectSummary(
       );
     if (change.costDeltaCents)
       changes.push(
-        `${change.costDeltaCents > 0 ? "+" : ""}${money(change.costDeltaCents, project.currency)} activity allocation`,
+        `${change.costDeltaCents > 0 ? "+" : ""}${money(change.costDeltaCents, project)} activity allocation`,
       );
     if (change.waitDays)
       changes.push(
@@ -45,7 +45,7 @@ export function effectSummary(
   }
   for (const task of effects.addTasks)
     lines.push(
-      `New activity: ${task.name}, ${task.duration} ${days(task.duration)}, ${money(task.costCents, project.currency)}, resources: ${task.resources.join(", ") || "none"}, after ${task.predecessors.map((link) => linkLabel(link, taskName(link.id))).join(", ") || "no predecessors"}${task.notBeforeDate ? `, earliest date ${task.notBeforeDate}` : ""}.`,
+      `New activity: ${task.name}, ${task.duration} ${days(task.duration)}, ${money(task.costCents, project)}, resources: ${task.resources.join(", ") || "none"}, after ${task.predecessors.map((link) => linkLabel(link, taskName(link.id))).join(", ") || "no predecessors"}${task.notBeforeDate ? `, earliest date ${task.notBeforeDate}` : ""}.`,
     );
   if (effects.escapedDefects)
     lines.push(

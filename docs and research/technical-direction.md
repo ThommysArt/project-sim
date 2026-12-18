@@ -27,7 +27,7 @@ Browser imports use TypeScript, PDF.js and a dedicated ONNX Runtime Web worker. 
 
 ## Simulation rules
 
-The engine uses whole working days and reviewed working-day calendars. Activities require all predecessors to finish and all assigned resources to be available. Each resource supplies its stated capacity. Productive days accrue fixed work-package costs in integer cents; waiting does not add idle wages in the approved model.
+The engine uses whole working days and reviewed working-day calendars. Activities require all predecessors to finish and all assigned resources to be available. Each resource supplies its stated capacity. Productive days accrue fixed work-package costs in integer currency units at the project’s stored scale. Waiting does not add idle wages in the approved model.
 
 Explicit imported earliest-start dates are retained as release constraints. Basic table imports require review of whole-day conversion, currency, fixed costs and finish-to-start links without lag. Non-FS POD links and lags are left visibly unresolved. Source finish dates, actual progress, per-resource calendars and rate-based costing do not automatically become engine rules.
 

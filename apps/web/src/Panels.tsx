@@ -332,13 +332,11 @@ export function Budget({ run }: { run: RunState }) {
       <div className="report-metrics">
         <div>
           <span>Budget ceiling</span>
-          <strong>
-            {money(run.project.budgetCents, run.project.currency)}
-          </strong>
+          <strong>{money(run.project.budgetCents, run.project)}</strong>
         </div>
         <div>
           <span>Spent to date</span>
-          <strong>{money(run.spentCents, run.project.currency)}</strong>
+          <strong>{money(run.spentCents, run.project)}</strong>
         </div>
         <div>
           <span>
@@ -346,7 +344,7 @@ export function Budget({ run }: { run: RunState }) {
               ? "Final cost"
               : "Forecast at completion"}
           </span>
-          <strong>{money(projection.spentCents, run.project.currency)}</strong>
+          <strong>{money(projection.spentCents, run.project)}</strong>
         </div>
         <div className={variance > 0 ? "negative" : "positive"}>
           <span>
@@ -358,7 +356,7 @@ export function Budget({ run }: { run: RunState }) {
                 ? "Forecast over budget"
                 : "Forecast contingency left"}
           </span>
-          <strong>{money(Math.abs(variance), run.project.currency)}</strong>
+          <strong>{money(Math.abs(variance), run.project)}</strong>
         </div>
       </div>
       <div className="table-scroll">
@@ -380,17 +378,15 @@ export function Budget({ run }: { run: RunState }) {
                   {money(
                     run.original.tasks.find((a) => a.id === t.id)?.costCents ||
                       0,
-                    run.project.currency,
+                    run.project,
                   )}
                 </td>
-                <td>{money(t.costCents, run.project.currency)}</td>
-                <td>
-                  {money(run.activities[t.id].spentCents, run.project.currency)}
-                </td>
+                <td>{money(t.costCents, run.project)}</td>
+                <td>{money(run.activities[t.id].spentCents, run.project)}</td>
                 <td>
                   {money(
                     t.costCents - run.activities[t.id].spentCents,
-                    run.project.currency,
+                    run.project,
                   )}
                 </td>
               </tr>
@@ -409,7 +405,7 @@ export function Budget({ run }: { run: RunState }) {
                 Day {l.day} ·{" "}
                 <span translate="no">{historyMessage(run, l)}</span>
               </span>
-              <strong>{money(l.costCents!, run.project.currency)}</strong>
+              <strong>{money(l.costCents!, run.project)}</strong>
             </div>
           ))
       ) : (
@@ -595,11 +591,7 @@ export function Risks({
                     }
                   >
                     Reserve qualified cover ·{" "}
-                    {money(
-                      early.effects.immediateCostCents,
-                      run.project.currency,
-                    )}{" "}
-                    now
+                    {money(early.effects.immediateCostCents, run.project)} now
                   </button>
                 )}
                 {early && !selected && !current && (
@@ -687,6 +679,8 @@ export function Reports({
     (r) =>
       r.state.original.id === run.original.id &&
       r.state.project.currency === run.project.currency &&
+      (r.state.project.minorPerUnit ?? 100) ===
+        (run.project.minorPerUnit ?? 100) &&
       r.state.seed === run.seed &&
       r.state !== run,
   );
@@ -842,7 +836,7 @@ export function Reports({
             {candidates.map((r) => (
               <option key={r._id} value={r._id}>
                 {r.title} · day {r.state.day} ·{" "}
-                {money(r.state.spentCents, r.state.project.currency)}
+                {money(r.state.spentCents, r.state.project)}
               </option>
             ))}
           </select>
@@ -871,7 +865,9 @@ export function Reports({
                   fill="#b7c8e8"
                   fontSize="12"
                 >
-                  {Math.round((maxCost * p) / 100)}
+                  {Math.round(
+                    (maxCost * p) / (run.project.minorPerUnit ?? 100),
+                  )}
                 </text>
               </g>
             ))}
@@ -920,7 +916,7 @@ export function Reports({
               onMouseLeave={() => setHover(null)}
             >
               <title>
-                Day {p.day}: {money(p.spentCents, run.project.currency)}
+                Day {p.day}: {money(p.spentCents, run.project)}
               </title>
             </circle>
           ))}
@@ -942,7 +938,7 @@ export function Reports({
           )}
           <span>
             {hover !== null
-              ? `Day ${run.snapshots[hover].day}: ${money(run.snapshots[hover].spentCents, run.project.currency)}`
+              ? `Day ${run.snapshots[hover].day}: ${money(run.snapshots[hover].spentCents, run.project)}`
               : "Hover over actual points to inspect cost."}
           </span>
         </div>
@@ -950,7 +946,7 @@ export function Reports({
       {compared && (
         <div className="comparison-note">
           Selected replay: {compared.day} working days elapsed,{" "}
-          {money(compared.spentCents, run.project.currency)} spent,{" "}
+          {money(compared.spentCents, run.project)} spent,{" "}
           {compared.escapedDefects} escaped defects. Same case ID and seed;
           inspect each run’s frozen case definition when comparing edited cases.
         </div>

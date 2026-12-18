@@ -31,6 +31,7 @@ test("French sensor run keeps the same decisions, costs and final day", async ({
   await button("Continuer").click();
   const end = page.locator(".ending");
   await expect(end).toContainText("D23");
+  await expect(end).toContainText(/Dépassement du budget · 600\s*€/);
   await expect(end).toContainText(/10\s000\s*€/);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -84,4 +85,51 @@ test("the selected station survives a reload without advancing time", async ({
   await expect(page.getByRole("dialog")).toContainText("Design electronics");
   await button("Close").click();
   await expect(page.locator(".ship-day")).toHaveText("Working day 0");
+});
+
+test("an unknown return survives reload, blocks analysis and resumes after review", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true }).first();
+  await button("Begin").click();
+  await button("Board Aster Works").click();
+  await button("Resources").click();
+  await page.getByText("Schedule availability", { exact: true }).click();
+  await page.getByLabel("Return unknown").check();
+  await button("Save availability").click();
+  await expect(page.locator(".learning")).toContainText("D20 → D21");
+  await button("Reports").click();
+  await page.getByText("Exercise-model estimate").click();
+  await button("Run analysis").click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Confirm the return date",
+  );
+  await button("Calendar").click();
+  await button("Continue").click();
+  const confirm = button("Confirm return next day");
+  await expect(confirm).toBeVisible();
+  await page.reload();
+  await button("Resources").click();
+  await expect(page.locator(".learning")).toContainText(
+    "Next working day · D2",
+  );
+  await confirm.click();
+  await expect(confirm).toHaveCount(0);
+  await expect(page.locator(".learning")).toContainText("Return D2");
+  await button("Reports").click();
+  await page.getByText("Exercise-model estimate").click();
+  await button("Run analysis").click();
+  await expect(page.locator(".lesson-grid[aria-live]")).toContainText("/250", {
+    timeout: 30000,
+  });
+  await button("Calendar").click();
+  await button("Continue").click();
+  await expect(page.getByRole("dialog")).toContainText("Paused · D3");
+  expect(errors).toEqual([]);
 });

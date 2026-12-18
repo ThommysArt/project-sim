@@ -105,10 +105,7 @@ export function LocalWorkspace({ controls }: { controls?: ReactNode }) {
           activeRunKey: "aspen.local.activeRun",
           async saveCase({ document }) {
             const db = await database;
-            checkBaseCurrency(
-              document.currency,
-              (await db.get("cases", document.id))?.currency,
-            );
+            checkBaseCurrency(document, await db.get("cases", document.id));
             await db.put("cases", validateCase(document));
             await changed();
           },

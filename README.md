@@ -78,11 +78,12 @@ Structured imports and native PDF text work without model downloads. Enable **Us
 ```bash
 pnpm check
 pnpm test:backend
+ASPEN_STRESS_CASES=2500 pnpm exec vitest run scheduleStress
 pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Run the browser checks with `pnpm dev` running. Backend tests use simulated identities and an in-memory Convex database. The OCR test requires model downloads. The Python reference checks in `pnpm check` require uv. Automated checks cover approved baseline/decision outcomes, seeded risks, resource contention, date handling, source preservation, legacy/modern imports, table grouping, workspace isolation, version guards, persistence, replay and the image-review flow. Evaluation fixtures never populate a user's project library.
+Run the browser checks with `pnpm dev` running. The isolated world test loads TypeScript directly from the development server. The extended stress check compares daily advances, batch advances and forecasts for 2,500 generated schedules. The default suite also checks all decision and risk outcomes in the three teaching cases. Backend tests use simulated identities and an in-memory Convex database. The OCR test requires model downloads. The Python reference checks in `pnpm check` require uv. Automated checks cover approved baseline/decision outcomes, seeded risks, resource contention, date handling, source preservation, legacy/modern imports, table grouping, workspace isolation, version guards, persistence, replay and the image-review flow. Evaluation fixtures never populate a user's project library.
 
 ## Office shifts
 
@@ -96,7 +97,7 @@ Aster Works builds a compact WebGL 2 office around project control. Each case se
 
 Optional shifts use real seconds. Project team opens the project resource schedule. Shift controls disappear when the project finishes. Deadlines keep running during conversations. Opening the project menu, changing tabs, hiding the page or opening the directory or shift stats pauses the clock. An overdue case reduces morale and trust once and can still be resolved. Staff feedback and shifts are saved locally per run, including for hosted projects. Replaying a project gives it a new office.
 
-The office shows the project's budget ceiling, spending and remaining funds. Select any amount to open Budget. Settings offers English and Français, a region suggestion and a separate currency preference for new cases. New cases support EUR, USD, CAD, GBP, CHF, AUD, INR and NGN in hundredths. Imported and saved amounts keep their base currency. There is no exchange-rate conversion. Activity costs accrue on productive working days and decisions apply their planned costs. Office shifts and check-ins affect team feedback independently of finances and project time.
+The office shows the project's budget ceiling, spending and remaining funds. Select any amount to open Budget. Settings offers English and Français, a region suggestion and a separate currency preference for new cases. New cases support 165 ISO 4217 currency and fund codes with zero, two, three or four decimal places. Pick a region for a suggestion or choose the currency directly. Imported and saved amounts keep their base currency. Use a single currency per file. There is no exchange-rate conversion. Activity costs accrue on productive working days and decisions apply their planned costs. Office shifts and check-ins affect team feedback independently of finances and project time.
 
 ## Vercel deployments
 

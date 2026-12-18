@@ -39,7 +39,7 @@ export function charterText(
   const plan = baseline(p, start);
   const date = (day: number) =>
     "D" + day + (start ? " · " + workingDate(start, day, p.workingDays) : "");
-  const cash = (v: number) => money(v, p.currency, fr ? "fr-FR" : "en-GB");
+  const cash = (v: number) => money(v, p, fr ? "fr-FR" : "en-GB");
   const field = (key: keyof typeof governanceFields) =>
     "- **" +
     governanceFields[key][fr ? 1 : 0] +

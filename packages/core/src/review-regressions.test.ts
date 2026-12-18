@@ -232,7 +232,7 @@ describe("planning and control", () => {
     expect(run.escapedDefects).toBe(0);
     expect(run.activities.J.worked).toBe(2);
     expect(report(run).varianceCents).toBe(-20000);
-    expect(report(run).budgetVarianceCents).toBe(-280000);
+    expect(report(run).budgetVarianceCents).toBe(-120000);
     expect(
       run.log
         .filter((l) => l.impact)

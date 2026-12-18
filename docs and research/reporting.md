@@ -29,8 +29,8 @@ History CSV uses UTF-8 with a byte order mark, comma separators, quoted data cel
 | forecast_before_day, forecast_after_day | Forecast finish immediately before and after the change, in working days |
 | total_impact_minor | Change in total forecast cost, including direct payment, changed work and overhead |
 | direct_payment_minor | Immediate payment recorded on the decision. **Do not add this to total impact.** |
-| currency, minor_per_unit | Project base currency and 100 stored units per major unit |
-| resource, affected_activities, seats, first_day, return_day, cover | Resource ID, semicolon-separated affected IDs and availability details. The return day is the first day back. |
+| currency, minor_per_unit | Project currency and stored units per major unit. Divide integer amounts by this value (1, 100, 1,000 or 10,000). Legacy runs use 100. |
+| resource, affected_activities, seats, first_day, return_day, cover | Resource ID, semicolon-separated affected IDs and availability details. The return day is the first day back. An unknown return stays blank on the original entry. A later confirmation records the return on a separate row. |
 | owner, due_day, status, response | Optional follow-up role, due working day, action state and response or outcome |
 
 ## Schedule interpretation

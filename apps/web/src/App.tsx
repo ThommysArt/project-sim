@@ -79,7 +79,7 @@ import {
   supplierCase,
   type Contact,
 } from "./Supplier";
-import { DecisionEffects } from "./DecisionEffects";
+import { DecisionBudget, DecisionEffects } from "./DecisionEffects";
 import { Activities, Resources, Budget, Risks, Reports } from "./Panels";
 import { ImportProject } from "./ImportProject";
 import { Modal, projectArt, Loading, today, download, formatDate } from "./ui";
@@ -551,6 +551,14 @@ export function App({
         return null;
     }
   };
+  const returnNotice = playing &&
+    !overlay &&
+    run?.status !== "completed" &&
+    run?.availability?.some((a) => a.returnDay === null && lost(a)) && (
+      <button className="review-return" onClick={() => setTab("resources")}>
+        Return unknown · Forecast assumes return at review
+      </button>
+    );
   const interfaceContent = (
     <div
       ref={app}
@@ -673,7 +681,10 @@ export function App({
                       </button>
                     </div>
                   </header>
-                  <main className="panel-main">{panel()}</main>
+                  <main className="panel-main">
+                    {returnNotice}
+                    {panel()}
+                  </main>
                 </>
               </div>
             )}
@@ -840,7 +851,7 @@ export function App({
                             </span>
                             <span>
                               <Wallet size={17} />
-                              {money(project.budgetCents, project.currency)}
+                              {money(project.budgetCents, project)}
                             </span>
                           </div>
                           <div className="case-card-actions">
@@ -895,9 +906,7 @@ export function App({
                               : `Day ${state.day}`}
                         </span>
                       </div>
-                      <span>
-                        {money(state.spentCents, state.project.currency)}
-                      </span>
+                      <span>{money(state.spentCents, state.project)}</span>
                       <Play size={17} />
                     </button>
                   );
@@ -978,9 +987,7 @@ export function App({
           <p>{inspect.description}</p>
           <div className="case-detail-facts">
             <span>{inspect.deadlineDays} working-day deadline</span>
-            <span>
-              {money(inspect.budgetCents, inspect.currency)} budget ceiling
-            </span>
+            <span>{money(inspect.budgetCents, inspect)} budget ceiling</span>
             <span>{inspect.tasks.length} activities</span>
           </div>
           <h4>Assumptions</h4>
@@ -1006,7 +1013,7 @@ export function App({
                       {t.id} · {t.name}
                     </td>
                     <td>{t.duration}</td>
-                    <td>{money(t.costCents, inspect.currency)}</td>
+                    <td>{money(t.costCents, inspect)}</td>
                     <td>
                       {t.predecessors.map((p) => linkLabel(p)).join(", ") ||
                         "None"}
@@ -1106,7 +1113,7 @@ export function App({
             </span>
             <span>
               Allocation
-              <strong>{money(task.costCents, run.project.currency)}</strong>
+              <strong>{money(task.costCents, run.project)}</strong>
             </span>
           </div>
           <dl className="task-inspect-list">
@@ -1288,6 +1295,9 @@ export function App({
                   option={option}
                 />
               ))}
+          {selectedOption && (
+            <DecisionBudget run={run!} optionId={selectedOption} />
+          )}
           {operations && <h3 className="ops-section">Decision record</h3>}
           <div
             className={
@@ -1401,13 +1411,7 @@ export function App({
           }}
         />
       )}
-      {playing &&
-        run?.availability?.some((a) => a.returnDay === null && lost(a)) &&
-        !overlay && (
-          <button className="review-return" onClick={() => setTab("resources")}>
-            Return unknown · Forecast assumes return at review
-          </button>
-        )}
+      {tab === "ship" && returnNotice}
       {overlay === "settings" && (
         <SettingsPanel
           onClose={closeSettings}

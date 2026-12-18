@@ -196,7 +196,7 @@ export function StationEvidence({ run, task }: { run: RunState; task: Task }) {
             ? "Compatibility failed"
             : historyMessage(run, risk)}{" "}
           on D{risk.day}. Rework requires {task.duration} working days and{" "}
-          {money(task.costCents, run.project.currency)}.{" "}
+          {money(task.costCents, run.project)}.{" "}
           {risk.impact && shift(run, risk.impact)}
         </p>
       )}

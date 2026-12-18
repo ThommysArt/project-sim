@@ -10,7 +10,7 @@ import { historyMessage, scheduleText } from "./locale";
 
 export function Comparison({ run }: { run: RunState }) {
   const s = useMemo(() => report(run), [run]);
-  const cash = (v: number) => money(v, run.project.currency);
+  const cash = (v: number) => money(v, run.project);
   const date = (day: number) =>
     "D" +
     day +
@@ -141,7 +141,7 @@ export function Outcomes({ run }: { run: RunState }) {
                         l.impact.after - l.impact.before,
                       )}
                     </td>
-                    <td>{money(l.impact.cost, run.project.currency)}</td>
+                    <td>{money(l.impact.cost, run.project)}</td>
                   </tr>
                 ),
             )}

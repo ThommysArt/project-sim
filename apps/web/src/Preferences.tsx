@@ -1,6 +1,30 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { currencies } from "@aspen/core";
 import { regions, setLanguage, useLanguage } from "./locale";
+export const CurrencyOptions = memo(function CurrencyOptions({
+  current,
+}: {
+  current?: string;
+}) {
+  const language = useLanguage();
+  const names = new Intl.DisplayNames([language], { type: "currency" });
+  const codes =
+    current && !currencies.includes(current)
+      ? [current, ...currencies]
+      : currencies;
+  return (
+    <>
+      {codes.map((code) => {
+        const name = names.of(code);
+        return (
+          <option key={code} value={code} translate="no">
+            {name && name !== code ? code + " · " + name : code}
+          </option>
+        );
+      })}
+    </>
+  );
+});
 export function Preferences() {
   const language = useLanguage();
   const [region, setRegion] = useState(
@@ -9,7 +33,13 @@ export function Preferences() {
   const [currency, setCurrency] = useState(
     localStorage.getItem("aspen.currency") || "",
   );
-  const names = new Intl.DisplayNames([language], { type: "region" });
+  const options = useMemo(() => {
+    const names = new Intl.DisplayNames([language], { type: "region" });
+    const sorter = new Intl.Collator(language);
+    return Object.keys(regions)
+      .map((code) => ({ code, name: names.of(code) ?? code }))
+      .sort((a, b) => sorter.compare(a.name, b.name));
+  }, [language]);
   return (
     <section className="learning">
       <div className="lesson-fields">
@@ -33,9 +63,9 @@ export function Preferences() {
             }}
           >
             <option value="">Choose region</option>
-            {Object.keys(regions).map((r) => (
-              <option key={r} value={r}>
-                {names.of(r)}
+            {options.map(({ code, name }) => (
+              <option key={code} value={code} translate="no">
+                {name}
               </option>
             ))}
           </select>
@@ -50,9 +80,7 @@ export function Preferences() {
             }}
           >
             <option value="">Suggested · {regions[region] ?? "EUR"}</option>
-            {currencies.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
+            <CurrencyOptions />
           </select>
         </label>
       </div>

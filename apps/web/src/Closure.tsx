@@ -17,7 +17,7 @@ export function Closure({
   const closeButton = useRef<HTMLButtonElement>(null);
   const result = achievement(run),
     plan = report(run);
-  const cash = (v: number) => money(v, run.project.currency);
+  const cash = (v: number) => money(v, run.project);
   const effects = run.log.filter(
     (l) => l.impact && (l.type === "decision" || l.type === "risk"),
   );
@@ -80,7 +80,10 @@ export function Closure({
           Baseline D{plan.baselineDays}
         </div>
         <div>
-          {result.budget ? "Within budget" : "Over budget"}
+          <span className={result.budget ? undefined : "negative"}>
+            {result.budget ? "Budget headroom" : "Over budget"} ·{" "}
+            {cash(Math.abs(run.project.budgetCents - run.spentCents))}
+          </span>
           <strong>
             {cash(run.spentCents)} / {cash(run.project.budgetCents)}
           </strong>

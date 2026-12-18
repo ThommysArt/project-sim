@@ -1,4 +1,8 @@
+import { useMemo } from "react";
 import {
+  money,
+  previewDecision,
+  type RunState,
   decisionSummary,
   type ProjectCase,
   type ProjectEvent,
@@ -61,5 +65,40 @@ export function DecisionEffects({
         resource availability determine the finish date.
       </p>
     </section>
+  );
+}
+
+// Only include the selected response and known commitments. A hypothetical
+// choice must never reveal the run's hidden draw or a later event.
+export function DecisionBudget({
+  run,
+  optionId,
+}: {
+  run: RunState;
+  optionId: string;
+}) {
+  const projection = useMemo(() => {
+    try {
+      return previewDecision(run, optionId);
+    } catch {
+      // Invalid imported effects are rejected on confirmation. Keep other
+      // choices reachable even when this option cannot be projected.
+      return null;
+    }
+  }, [run, optionId]);
+  if (!projection)
+    return <p role="status">Forecast unavailable for this response.</p>;
+  const margin = run.project.budgetCents - projection.spentCents;
+  return (
+    <div className="decision-budget" role="status">
+      <span>
+        Forecast at completion · {money(projection.spentCents, run.project)}
+      </span>
+      <strong className={margin < 0 ? "negative" : undefined}>
+        {margin < 0 ? "Forecast over budget" : "Budget headroom"} ·{" "}
+        {money(Math.abs(margin), run.project)}
+      </strong>
+      <small>Excludes future decisions and risks that have not occurred.</small>
+    </div>
   );
 }

@@ -11,6 +11,7 @@ type Props = {
   setRules: (rules: ProjectEvent[]) => void;
   rows: TaskRow[];
   currency: string;
+  scale: number;
 };
 function response(title: string) {
   return {
@@ -20,7 +21,7 @@ function response(title: string) {
     effects: effectsSchema.parse({}),
   };
 }
-export function EventEditor({ rules, setRules, rows, currency }: Props) {
+export function EventEditor({ rules, setRules, rows, currency, scale }: Props) {
   const tasks = rows.filter((r) => r.id);
   const choices = tasks.map((r, i) => (
     <option key={i} value={r.id}>
@@ -95,13 +96,14 @@ export function EventEditor({ rules, setRules, rows, currency }: Props) {
                       <input
                         type="number"
                         min="0"
-                        step="0.01"
-                        value={value.immediateCostCents / 100}
+                        step={1 / scale}
+                        value={value.immediateCostCents / scale}
                         onChange={(e) =>
                           apply(
                             (f) =>
                               (f.immediateCostCents = minorUnits(
                                 Number(e.target.value),
+                                scale,
                               )),
                           )
                         }
@@ -142,13 +144,14 @@ export function EventEditor({ rules, setRules, rows, currency }: Props) {
                           Cost ± ({currency})
                           <input
                             type="number"
-                            step="0.01"
-                            value={c.costDeltaCents / 100}
+                            step={1 / scale}
+                            value={c.costDeltaCents / scale}
                             onChange={(e) =>
                               apply(
                                 (f) =>
                                   (f.taskChanges[k].costDeltaCents = minorUnits(
                                     Number(e.target.value),
+                                    scale,
                                   )),
                               )
                             }

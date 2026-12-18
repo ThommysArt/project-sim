@@ -57,13 +57,17 @@
 .lesson-fields button {
   align-self: end;
 }
-.review-return,
+.in-ship .review-return,
 .ending {
   position: fixed;
   z-index: 16;
   box-shadow: var(--shadow);
   right: 16px;
   bottom: 74px;
+}
+.panel-main > .review-return {
+  display: block;
+  margin: 12px auto;
 }
 .review-return {
   padding: 9px;
@@ -120,4 +124,18 @@
 }
 :lang(fr) .calendar-footer {
   flex-wrap: wrap;
+}
+
+.decision-budget {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.94rem;
+}
+.decision-budget small {
+  flex-basis: 100%;
+  color: var(--muted);
 }

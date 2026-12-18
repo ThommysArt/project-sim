@@ -475,7 +475,7 @@ export function Ship({
               const variance = label === "Variance to plan";
               const value =
                 (variance && amount > 0 ? "+" : "") +
-                money(amount, run.project.currency);
+                money(amount, run.project);
               return (
                 <button
                   key={label}

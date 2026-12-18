@@ -1,3 +1,4 @@
+import { currencyDigits } from "./currencyDigits";
 import { z } from "zod";
 
 export const rooms = [
@@ -10,30 +11,38 @@ export const rooms = [
   "Human Resources",
   "Break Room",
 ] as const;
-// All new cases use hundredths. Legacy saves are read with their original scale.
-export const currencies = [
-  "EUR",
-  "USD",
-  "CAD",
-  "GBP",
-  "CHF",
-  "NGN",
-  "INR",
-  "AUD",
-] as const;
-export function minorUnits(value: number) {
+// ISO 4217 List One (SIX, 2026-09-17), entries with a numeric minor unit.
+// Keep the catalog identical in browsers, workers and hosted mutations.
+export const currencies = Object.keys(currencyDigits);
+export function currencyScale(code: string) {
+  if (!Object.hasOwn(currencyDigits, code))
+    throw Error("Unsupported currency.");
+  return 10 ** currencyDigits[code];
+}
+export type MoneyUnit = { currency: string; minorPerUnit?: number };
+export function minorUnits(value: number, scale = 100) {
   if (!Number.isFinite(value)) throw new Error("Invalid monetary amount.");
   const [mantissa, exponent = "0"] = Math.abs(value).toString().split("e");
-  return (
-    Math.sign(value) *
-    Math.round(Number(mantissa + "e" + (Number(exponent) + 2)))
+  const amount = Math.round(
+    Number(mantissa + "e" + (Number(exponent) + Math.log10(scale))),
   );
+  if (!Number.isSafeInteger(amount)) throw Error("Invalid monetary amount.");
+  return Math.sign(value) * amount;
 }
-export function checkBaseCurrency(currency: string, previous?: string) {
-  if (previous && currency !== previous)
+export function checkBaseCurrency(
+  unit: MoneyUnit | string,
+  previous?: MoneyUnit | string,
+) {
+  const current = typeof unit === "string" ? { currency: unit } : unit;
+  const saved =
+    typeof previous === "string" ? { currency: previous } : previous;
+  if (
+    saved &&
+    (current.currency !== saved.currency ||
+      (current.minorPerUnit ?? 100) !== (saved.minorPerUnit ?? 100))
+  )
     throw Error("The project currency cannot be changed.");
-  if (!previous && !currencies.some((c) => c === currency))
-    throw Error("Unsupported currency. Use a supported two-decimal currency.");
+  if (!saved) currencyScale(current.currency);
 }
 // Accept saved cases from the orbital station layout and the original Among Us
 // station rooms.
@@ -214,6 +223,8 @@ export const caseSchema = z.object({
   description: z.string().default(""),
   sector: z.string().default("Custom project"),
   currency: z.string().regex(/^[A-Z]{3}$/),
+  // Absent on legacy documents. Their *Cents fields always store hundredths.
+  minorPerUnit: z.number().int().positive().optional(),
   overheadCents: cents.optional(),
   budgetCents: cents,
   deadlineDays: z.number().int().min(1).max(3650),
@@ -257,6 +268,11 @@ export function milestoneIds(project: ProjectCase) {
 }
 export function validateCase(value: unknown): ProjectCase {
   const project = caseSchema.parse(value);
+  if (
+    project.minorPerUnit !== undefined &&
+    project.minorPerUnit !== currencyScale(project.currency)
+  )
+    throw Error("Invalid currency scale.");
   for (const id of milestoneIds(project))
     if (!project.tasks.some((t) => t.id === id))
       throw Error("Unknown milestone activity: " + id);
@@ -371,6 +387,7 @@ export interface ActivityState {
   }[];
 }
 export interface RunLog {
+  interval?: Availability;
   messageId?:
     | "availability.set"
     | "availability.return"

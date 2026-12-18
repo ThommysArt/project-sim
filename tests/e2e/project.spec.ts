@@ -66,6 +66,9 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await page
     .getByRole("button", { name: /Send the unit to an accredited lab/ })
     .click();
+  await expect(page.locator(".decision-budget")).toContainText(
+    /Budget headroom · 100\s*€/,
+  );
   const effects = page.getByLabel("Decision effects");
   await expect(effects).toContainText(
     "Run functional and calibration checks: +1 working day",
@@ -80,11 +83,15 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Pay the team overtime/ }).click();
+  await expect(page.locator(".decision-budget")).toContainText(
+    /Forecast over budget · 600\s*€/,
+  );
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Completed", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".ending")).toContainText(/Over budget · 600\s*€/);
   await expect(page.locator(".calendar-mini-stats")).toContainText(
     "ACTUAL 23 working days",
   );
@@ -134,6 +141,9 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: /Pay the team overtime/ }).click();
+  await expect(page.locator(".decision-budget")).toContainText(
+    /Forecast over budget · 1\s200\s*€/,
+  );
   await page.getByRole("button", { name: "Confirm decision" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();

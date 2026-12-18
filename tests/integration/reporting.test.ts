@@ -213,3 +213,38 @@ it("separates direct cost and forecast impact, retains concessions and realized 
     ).toBe(true);
   }
 });
+
+it("keeps the original unknown return and the later confirmation distinct in both languages", () => {
+  const resource = laboratory.project.resources[0].id;
+  const planned = planChange(laboratory, {
+    kind: "availability",
+    target: resource,
+    interval: {
+      resource,
+      start: 1,
+      returnDay: null,
+      reason: "absence",
+      policy: "pause",
+      seats: 1,
+      cover: false,
+    },
+  });
+  const held = advanceRun(planned, 50);
+  const confirmed = planChange(held, { kind: "return", target: resource });
+  for (const lang of ["en", "fr"]) {
+    const report = snapshot(confirmed, "run", lang);
+    expect(report.history[0].message).toBe(
+      snapshot(planned, "run", lang).history[0].message,
+    );
+    const rows = Papa.parse<Record<string, string>>(historyCsv(report), {
+      header: true,
+    }).data;
+    expect(rows[0]).toMatchObject({ resource, first_day: "1", return_day: "" });
+    expect(rows.at(-1)).toMatchObject({
+      resource,
+      first_day: "1",
+      return_day: "2",
+      seats: "1",
+    });
+  }
+});

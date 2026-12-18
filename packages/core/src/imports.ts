@@ -1,5 +1,6 @@
-import { minorUnits } from "./model";
 import {
+  minorUnits,
+  currencyScale,
   validateCase,
   type LinkType,
   type ProjectCase,
@@ -33,6 +34,7 @@ export interface TaskRow {
   resources: string;
   resourceCapacities?: Record<string, number>;
   room: Task["room"];
+  autonomousAfterStart?: boolean;
   startDate?: string;
   source?: Record<string, unknown>;
 }
@@ -82,6 +84,30 @@ export function durationDays(
   if (u.startsWith("h")) return String(Number(amount[1]) / hoursPerDay);
   if (u.startsWith("d") || u === "") return amount[1];
   return "";
+}
+// A bare dollar sign is ambiguous across regions. Only explicit codes and
+// unambiguous symbols override the user's selection.
+const priced = /^(?:([A-Z]{3}|[€$£])\s*)?(\d+(?:\.\d+)?)(?:\s*([A-Z]{3}))?$/i;
+export function draftCurrency(draft: ImportDraft) {
+  const codes = new Set<string>();
+  const add = (value: unknown) => {
+    const code = scalar(value).trim().toUpperCase();
+    if (code && code !== "$")
+      codes.add(code === "€" ? "EUR" : code === "£" ? "GBP" : code);
+  };
+  add(draft.metadata.currency);
+  add(draft.metadata.CurrencyCode);
+  for (const { fields } of draft.tasks) {
+    add(fields.currency);
+    const match = scalar(fields.cost).trim().match(priced);
+    add(match?.[1]);
+    add(match?.[3]);
+  }
+  if (codes.size > 1)
+    throw Error("Multiple currencies found. Use one currency per project.");
+  const [code] = codes;
+  if (code) currencyScale(code);
+  return code;
 }
 export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
   const m = draft.metadata as any;
@@ -228,10 +254,8 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
         }
       } else assigned = scalar(f.resources);
       let cost = scalar(f.cost).trim();
-      const explicit = cost.match(
-        /^(?:[A-Z]{3}\s*|[€$£]\s*)?(\d+(?:\.\d{1,2})?)(?:\s*[A-Z]{3})?$/,
-      );
-      if (explicit) cost = explicit[1];
+      const explicit = cost.match(priced);
+      if (explicit) cost = explicit[2];
       const start = scalar(f.start).slice(0, 10);
       return {
         id: scalar(f.id),
@@ -257,12 +281,14 @@ export function projectFromRows(
     title: string;
     description: string;
     currency: string;
+    minorPerUnit?: number;
     budget: string;
     deadline: string;
     plannedStartDate?: string;
     assumptions?: string[];
   },
 ): ProjectCase {
+  const scale = meta.minorPerUnit ?? currencyScale(meta.currency);
   const names = [
     ...new Set(
       rows.flatMap((r) =>
@@ -293,7 +319,8 @@ export function projectFromRows(
     title: meta.title,
     description: meta.description,
     currency: meta.currency,
-    budgetCents: minorUnits(number(meta.budget, "the project budget")),
+    ...(scale !== 100 ? { minorPerUnit: scale } : {}),
+    budgetCents: minorUnits(number(meta.budget, "the project budget"), scale),
     deadlineDays: number(meta.deadline, "the deadline in working days"),
     ...(meta.plannedStartDate
       ? { plannedStartDate: meta.plannedStartDate }
@@ -315,6 +342,7 @@ export function projectFromRows(
       ),
       costCents: minorUnits(
         number(r.cost, `cost for ${r.name || r.id || "each activity"}`),
+        scale,
       ),
       predecessors: r.predecessors
         .split(",")
@@ -329,6 +357,7 @@ export function projectFromRows(
         .map((s) => s.trim())
         .filter(Boolean),
       room: r.room,
+      ...(r.autonomousAfterStart ? { autonomousAfterStart: true } : {}),
       ...(r.startDate ? { notBeforeDate: r.startDate } : {}),
     })),
     events: [],

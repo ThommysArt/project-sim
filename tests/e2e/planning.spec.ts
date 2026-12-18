@@ -81,3 +81,65 @@ test("a priority survives reload and a concession requires approval", async ({
     page.getByRole("heading", { name: "Warranty exposure after closure" }),
   ).toBeVisible();
 });
+
+test("staffing rules round-trip through the table and JSON, then apply to a saved case", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true }).first();
+  await button("Import your project").click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "autonomous.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "id,name,duration,cost,resources\nA,Automated build,4,100,Engineer\n",
+    ),
+  });
+  await page.getByLabel("Budget ceiling").fill("100");
+  await page.getByLabel("Deadline in working days").fill("4");
+  const staffing = page.getByLabel("Activity 1 staffing after start");
+  await expect(staffing).toHaveValue("required");
+  await staffing.selectOption("independent");
+  await button("Advanced JSON").click();
+  await expect(page.getByLabel("Full case definition")).toHaveValue(
+    /"autonomousAfterStart": true/,
+  );
+  await button("Table editor").click();
+  await expect(staffing).toHaveValue("independent");
+  await page.locator("#case-save input").check();
+  await button("Save reviewed case").click();
+  const card = page.locator(".case-card").filter({ hasText: "autonomous" });
+  await expect(card).toBeVisible();
+  await page.reload();
+  await card.getByText("Begin").click();
+  await button("Board Aster Works").click();
+  await button("Resources").click();
+  await page.getByText("Schedule availability", { exact: true }).click();
+  await page.locator('input[name="start"]').fill("2");
+  await page.getByLabel("Continue active work").check();
+  await button("Save availability").click();
+  await expect(page.locator(".learning")).toContainText("D4 → D4");
+});
+
+test("switching sources in French clears the previous budget and staffing rules", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true }).first();
+  await button("Local AI and settings").click();
+  await page.getByRole("combobox", { name: "Language" }).selectOption("fr");
+  await button("Fermer").click();
+  await button("Importer votre projet").click();
+  await button("Créer un cas manuellement").click();
+  const budget = page.getByLabel("Plafond budgétaire");
+  await budget.fill("4200");
+  const staffing = page.getByLabel("Activité 1 · personnel après démarrage");
+  await staffing.selectOption({ label: "Autonome après démarrage" });
+  await button("Changer de source").click();
+  await button("Créer un cas manuellement").click();
+  await expect(budget).toHaveValue("");
+  await expect(staffing).toHaveValue("required");
+  await expect(staffing).toContainText("Personnel requis");
+});

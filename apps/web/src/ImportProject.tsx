@@ -1,6 +1,6 @@
+import { CurrencyOptions } from "./Preferences";
 import { EventEditor } from "./EventEditor";
-import { currencies, minorUnits, checkBaseCurrency } from "@aspen/core";
-import { preferredCurrency } from "./locale";
+import { preferredCurrency, useLanguage } from "./locale";
 import { useRef, useState } from "react";
 import {
   Upload,
@@ -16,6 +16,11 @@ import {
   Code2,
 } from "lucide-react";
 import {
+  currencyScale,
+  minorUnits,
+  checkBaseCurrency,
+  roomName,
+  draftCurrency,
   draftRows,
   projectFromRows,
   rooms,
@@ -26,8 +31,31 @@ import {
   type TaskRow,
   type ImportDraft,
 } from "@aspen/core";
-import { roomName } from "@aspen/core";
 import type { Workspace } from "./workspace";
+
+function caseRows(project: ProjectCase): TaskRow[] {
+  return project.tasks.map((t) => ({
+    id: t.id,
+    name: t.name,
+    duration: String(t.duration),
+    cost: String(t.costCents / (project.minorPerUnit ?? 100)),
+    predecessors: t.predecessors.map((p) => p.id).join(", "),
+    predecessorLinks: Object.fromEntries(
+      t.predecessors
+        .filter((p) => p.type !== "FS" || p.lagDays !== 0)
+        .map((p) => [p.id, { type: p.type, lagDays: p.lagDays }]),
+    ),
+    resources: t.resources.join(", "),
+    resourceCapacities: Object.fromEntries(
+      project.resources
+        .filter((r) => t.resources.includes(r.id))
+        .map((r) => [r.id, r.capacity]),
+    ),
+    room: t.room,
+    autonomousAfterStart: t.autonomousAfterStart,
+    startDate: t.notBeforeDate,
+  }));
+}
 
 export function ImportProject({
   onSave,
@@ -40,6 +68,7 @@ export function ImportProject({
   initial?: ProjectCase;
   workspaceMode: Workspace["mode"];
 }) {
+  const language = useLanguage();
   const [file, setFile] = useState<File | null>(null),
     [draft, setDraft] = useState<ImportDraft | null>(null),
     [busy, setBusy] = useState(false),
@@ -51,34 +80,15 @@ export function ImportProject({
     ),
     [hours, setHours] = useState(8),
     [reviewed, setReviewed] = useState(false);
-  const [rows, setRows] = useState<TaskRow[]>(
-    initial
-      ? initial.tasks.map((t) => ({
-          id: t.id,
-          name: t.name,
-          duration: String(t.duration),
-          cost: String(t.costCents / 100),
-          predecessors: t.predecessors.map((p) => p.id).join(", "),
-          predecessorLinks: Object.fromEntries(
-            t.predecessors
-              .filter((p) => p.type !== "FS" || p.lagDays !== 0)
-              .map((p) => [p.id, { type: p.type, lagDays: p.lagDays }]),
-          ),
-          resources: t.resources.join(", "),
-          resourceCapacities: Object.fromEntries(
-            initial.resources
-              .filter((r) => t.resources.includes(r.id))
-              .map((r) => [r.id, r.capacity]),
-          ),
-          room: t.room,
-          startDate: t.notBeforeDate,
-        }))
-      : [],
+  const [rows, setRows] = useState<TaskRow[]>(() =>
+    initial ? caseRows(initial) : [],
   );
   const [title, setTitle] = useState(initial?.title || ""),
     [description, setDescription] = useState(initial?.description || ""),
     [budget, setBudget] = useState(
-      initial ? String(initial.budgetCents / 100) : "",
+      initial
+        ? String(initial.budgetCents / (initial.minorPerUnit ?? 100))
+        : "",
     ),
     [deadline, setDeadline] = useState(
       initial ? String(initial.deadlineDays) : "",
@@ -93,13 +103,55 @@ export function ImportProject({
   const [source, setSource] = useState(initial);
   const [governance, setGovernance] = useState(initial?.governance ?? {});
   const [overhead, setOverhead] = useState(
-    String((initial?.overheadCents ?? 0) / 100),
+    String((initial?.overheadCents ?? 0) / (initial?.minorPerUnit ?? 100)),
   );
+  const scale = source ? (source.minorPerUnit ?? 100) : currencyScale(currency);
+  function changeCurrency(code: string) {
+    const next = currencyScale(code);
+    // Keep major amounts when changing a draft's denomination. Rules already
+    // use integers, whereas budget, overhead and row costs are still text.
+    if (next !== scale && rules.length) {
+      const updated = structuredClone(rules);
+      const rescale = (n: number) => minorUnits(n / scale, next);
+      for (const event of updated)
+        for (const option of event.options) {
+          for (const effects of [option.effects, option.risk?.effects]) {
+            if (!effects) continue;
+            effects.immediateCostCents = rescale(effects.immediateCostCents);
+            for (const change of effects.taskChanges)
+              change.costDeltaCents = rescale(change.costDeltaCents);
+            for (const task of effects.addTasks)
+              task.costCents = rescale(task.costCents);
+          }
+        }
+      setRules(updated);
+    }
+    setCurrency(code);
+  }
   const input = useRef<HTMLInputElement>(null);
-  const update = (index: number, field: keyof TaskRow, value: string) =>
+  const update = <K extends keyof TaskRow>(
+    index: number,
+    field: K,
+    value: TaskRow[K],
+  ) =>
     setRows((rows) =>
       rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
     );
+  const resetSource = () => {
+    setSource(undefined);
+    setRules([]);
+    setGovernance({});
+    setTitle("");
+    setDescription("");
+    setCurrency(preferredCurrency());
+    setBudget("");
+    setDeadline("");
+    setOverhead("0");
+    setPlannedStartDate("");
+    setError("");
+    setReviewed(false);
+    setAdvanced(false);
+  };
   const readFile = async (candidate: File) => {
     setFile(candidate);
     setDraft(null);
@@ -110,10 +162,15 @@ export function ImportProject({
       if (candidate.size > 25 * 1024 * 1024)
         throw Error("Files are limited to 25 MiB.");
       if (candidate.name.toLowerCase().endsWith(".json")) {
-        try {
-          const full = validateCase(
-            (await import("./imports/json")).parseJson(await candidate.text()),
-          );
+        const parsed = (await import("./imports/json")).parseJson(
+          await candidate.text(),
+        );
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          ("budgetCents" in parsed || "minorPerUnit" in parsed)
+        ) {
+          const full = validateCase(parsed);
           if (teachingCases.some((c) => c.id === full.id))
             full.id = crypto.randomUUID();
           setRules(full.events);
@@ -124,26 +181,23 @@ export function ImportProject({
           setAdvanced(true);
           setStep(2);
           return;
-        } catch {
-          /* Table-shaped JSON is handled by the structured importer below. */
         }
       }
       const { importProject } = await import("./imports");
       const imported = await importProject(candidate, sheet, useAi);
-      setSource(undefined);
-      setGovernance({});
-      setRules([]);
-      setOverhead("0");
+      const declared = draftCurrency(imported);
+      resetSource();
+      if (declared) setCurrency(declared);
       setDraft(imported);
-      setRows(draftRows(imported, hours));
-      const dates = draftRows(imported, hours)
+      const importedRows = draftRows(imported, hours);
+      setRows(importedRows);
+      const dates = importedRows
         .map((r) => r.startDate)
         .filter(Boolean)
         .sort();
       if (dates.length) setPlannedStartDate(dates[0]!);
       setTitle(candidate.name.replace(/\.[^.]+$/, ""));
       setStep(2);
-      setAdvanced(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -169,6 +223,7 @@ export function ImportProject({
       title,
       description,
       currency,
+      minorPerUnit: scale,
       budget,
       deadline,
       plannedStartDate,
@@ -183,7 +238,7 @@ export function ImportProject({
       governance,
       workingDays: source?.workingDays ?? project.workingDays,
       origin: source?.origin ?? project.origin,
-      overheadCents: minorUnits(Number(overhead)),
+      overheadCents: minorUnits(Number(overhead), scale),
       resources: [
         ...project.resources.map(
           (r) => source?.resources.find((old) => old.id === r.id) ?? r,
@@ -194,9 +249,6 @@ export function ImportProject({
       ],
       tasks: project.tasks.map((t) => ({
         ...t,
-        ...(source?.tasks.find((old) => old.id === t.id)?.autonomousAfterStart
-          ? { autonomousAfterStart: true }
-          : {}),
         ...(source?.tasks.find((old) => old.id === t.id)?.supplierWait
           ? { supplierWait: true }
           : {}),
@@ -216,8 +268,8 @@ export function ImportProject({
           "Confirm the reviewed values and calendar assumptions before saving.",
         );
       const project = advanced ? validateCase(JSON.parse(json)) : tableCase();
-      checkBaseCurrency(project.currency, initial?.currency);
-      if (source) checkBaseCurrency(project.currency, source.currency);
+      checkBaseCurrency(project, initial);
+      if (source) checkBaseCurrency(project, source);
       await onSave(project);
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
@@ -347,11 +399,8 @@ export function ImportProject({
             disabled={busy}
             onClick={() => {
               setFile(null);
-              setSource(undefined);
-              setGovernance({});
+              resetSource();
               setDraft(null);
-              setReviewed(false);
-              setAdvanced(false);
               setStep(2);
               setRows([
                 {
@@ -380,6 +429,7 @@ export function ImportProject({
               <button
                 className="secondary-button"
                 onClick={() => {
+                  setError("");
                   if (!advanced) {
                     try {
                       setJson(JSON.stringify(tableCase(), null, 2));
@@ -392,42 +442,24 @@ export function ImportProject({
                   } else {
                     try {
                       const full = validateCase(JSON.parse(json));
-                      setRows(
-                        full.tasks.map((t) => ({
-                          id: t.id,
-                          name: t.name,
-                          duration: String(t.duration),
-                          cost: String(t.costCents / 100),
-                          predecessors: t.predecessors
-                            .map((p) => p.id)
-                            .join(", "),
-                          predecessorLinks: Object.fromEntries(
-                            t.predecessors
-                              .filter((p) => p.type !== "FS" || p.lagDays !== 0)
-                              .map((p) => [
-                                p.id,
-                                { type: p.type, lagDays: p.lagDays },
-                              ]),
-                          ),
-                          resources: t.resources.join(", "),
-                          resourceCapacities: Object.fromEntries(
-                            full.resources
-                              .filter((r) => t.resources.includes(r.id))
-                              .map((r) => [r.id, r.capacity]),
-                          ),
-                          room: t.room,
-                          startDate: t.notBeforeDate,
-                        })),
-                      );
+                      if (source) checkBaseCurrency(full, source);
+                      setRows(caseRows(full));
                       setTitle(full.title);
                       setDescription(full.description);
                       setCurrency(full.currency);
-                      setBudget(String(full.budgetCents / 100));
+                      setBudget(
+                        String(full.budgetCents / (full.minorPerUnit ?? 100)),
+                      );
                       setDeadline(String(full.deadlineDays));
                       setPlannedStartDate(full.plannedStartDate || "");
                       setSource(full);
                       setGovernance(full.governance ?? {});
-                      setOverhead(String((full.overheadCents ?? 0) / 100));
+                      setOverhead(
+                        String(
+                          (full.overheadCents ?? 0) /
+                            (full.minorPerUnit ?? 100),
+                        ),
+                      );
                       setRules(full.events);
                       setAdvanced(false);
                     } catch (error) {
@@ -460,9 +492,9 @@ export function ImportProject({
                 />
               </label>
               <p className="footnote">
-                All event effects use integer cents and whole working days.
-                Saving validates dependencies, resource references and event
-                structure.
+                Money fields use integer units per currency unit (minorPerUnit
+                defaults to 100). Saving validates dependencies, resource
+                references and event structure.
               </p>
             </>
           ) : (
@@ -486,7 +518,7 @@ export function ImportProject({
                   <input
                     type="number"
                     min="0"
-                    step="0.01"
+                    step={1 / scale}
                     value={budget}
                     onChange={(e) => setBudget(e.target.value)}
                     placeholder="Required"
@@ -497,11 +529,9 @@ export function ImportProject({
                   <select
                     value={currency}
                     disabled={!!source}
-                    onChange={(e) => setCurrency(e.target.value)}
+                    onChange={(e) => changeCurrency(e.target.value)}
                   >
-                    {[...new Set([...currencies, currency])].map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
+                    <CurrencyOptions current={currency} />
                   </select>
                 </label>
                 <label>
@@ -519,7 +549,7 @@ export function ImportProject({
                   <input
                     type="number"
                     min="0"
-                    step="0.01"
+                    step={1 / scale}
                     value={overhead}
                     onChange={(e) => setOverhead(e.target.value)}
                   />
@@ -596,6 +626,7 @@ export function ImportProject({
                       <th>Resource names</th>
                       <th>Earliest start</th>
                       <th>Station</th>
+                      <th>Staffing after start</th>
                       <th />
                     </tr>
                   </thead>
@@ -632,7 +663,7 @@ export function ImportProject({
                             aria-label={`Activity ${i + 1} cost`}
                             type="number"
                             min="0"
-                            step="0.01"
+                            step={1 / scale}
                             value={row.cost}
                             onChange={(e) => update(i, "cost", e.target.value)}
                           />
@@ -671,11 +702,43 @@ export function ImportProject({
                           <select
                             aria-label={`Activity ${i + 1} room`}
                             value={roomName(row.room)}
-                            onChange={(e) => update(i, "room", e.target.value)}
+                            onChange={(e) =>
+                              update(
+                                i,
+                                "room",
+                                rooms[e.currentTarget.selectedIndex],
+                              )
+                            }
                           >
                             {rooms.map((r) => (
                               <option key={r}>{r}</option>
                             ))}
+                          </select>
+                        </td>
+                        <td>
+                          <select
+                            aria-label={
+                              language === "fr"
+                                ? `Activité ${i + 1} · personnel après démarrage`
+                                : `Activity ${i + 1} staffing after start`
+                            }
+                            value={
+                              row.autonomousAfterStart
+                                ? "independent"
+                                : "required"
+                            }
+                            onChange={(e) =>
+                              update(
+                                i,
+                                "autonomousAfterStart",
+                                e.target.value === "independent",
+                              )
+                            }
+                          >
+                            <option value="required">Staff required</option>
+                            <option value="independent">
+                              Independent after start
+                            </option>
                           </select>
                         </td>
                         <td>
@@ -731,6 +794,7 @@ export function ImportProject({
                 setRules={setRules}
                 rows={rows}
                 currency={currency}
+                scale={scale}
               />
             </>
           )}

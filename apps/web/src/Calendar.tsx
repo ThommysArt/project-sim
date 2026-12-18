@@ -312,7 +312,7 @@ export function Calendar({
       <footer className="calendar-footer">
         <div className="calendar-mini-stats">
           <span>
-            SPENT <b>{money(run.spentCents, run.project.currency)}</b>
+            SPENT <b>{money(run.spentCents, run.project)}</b>
           </span>
           <span>
             BASELINE <b>{plan.day} days</b>

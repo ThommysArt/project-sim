@@ -1,22 +1,16 @@
 import { useSyncExternalStore } from "react";
-import { charterText } from "@aspen/core";
+import { charterText, historyInterval, currencies } from "@aspen/core";
 import type { ProjectCase, RunLog, RunState } from "@aspen/core";
 import cases from "./cases.fr.json";
 import ui from "./ui.fr.json";
 import messages from "./messages.fr.json";
 import office from "./office.fr.json";
-
-export const regions: Record<string, string> = {
-  FR: "EUR",
-  BE: "EUR",
-  CA: "CAD",
-  CH: "CHF",
-  GB: "GBP",
-  US: "USD",
-  IN: "INR",
-  NG: "NGN",
-  AU: "AUD",
-};
+import regionData from "./regions.json";
+// CLDR territory defaults, with a single suggestion for multi-currency regions.
+export const regions: Record<string, string> = Object.assign(
+  Object.create(null),
+  regionData,
+);
 const read = (key: string) => {
   try {
     return localStorage.getItem("aspen." + key);
@@ -25,7 +19,10 @@ const read = (key: string) => {
   }
 };
 export function preferredCurrency() {
-  return read("currency") || regions[read("region") || ""] || "EUR";
+  const saved = read("currency");
+  return saved && currencies.includes(saved)
+    ? saved
+    : regions[read("region") || ""] || "EUR";
 }
 let language =
   read("language") === "fr" ||
@@ -200,11 +197,7 @@ export function historyMessage(run: RunState, l: RunLog, lang = language) {
         "."
       );
     case "availability.set": {
-      const a = run.availability?.find(
-        (a) =>
-          a.resource === l.parameters?.resource &&
-          a.start === l.parameters?.start,
-      );
+      const a = historyInterval(run, l);
       if (a)
         return (
           local(a.resource) +

@@ -37,7 +37,7 @@ export const saveCase = mutation({
       .withIndex("by_owner", (q) => q.eq("owner", owner))
       .collect();
     const existing = own.find((c) => c.document.id === document.id);
-    checkBaseCurrency(document.currency, existing?.document.currency);
+    checkBaseCurrency(document, existing?.document);
     if (existing) {
       await ctx.db.patch(existing._id, { document, updatedAt: Date.now() });
       return existing._id;

@@ -63,7 +63,6 @@ function lines(
   const row = rows.find((r) => r.option.id === selected);
   const wait = rows.find((r) => r.option.id === "wait")!;
   const substitute = rows.find((r) => r.option.id === "substitute")!;
-  const currency = current.project.currency;
   const original = date(current, current.activities["C-receive"].finishDay!);
   const subject = row ? row.option.title + ". " : "";
   if (contact === "legal")
@@ -78,7 +77,7 @@ function lines(
         ? "With this response I can receive it on " +
           row.receipt +
           " for an extra payment of " +
-          money(row.option.effects.immediateCostCents, currency) +
+          money(row.option.effects.immediateCostCents, current.project) +
           "."
         : rows
             .filter((r) => r !== wait)
@@ -86,7 +85,7 @@ function lines(
               (r) =>
                 r.option.title +
                 " for " +
-                money(r.option.effects.immediateCostCents, currency) +
+                money(r.option.effects.immediateCostCents, current.project) +
                 " to receive it on " +
                 r.receipt +
                 ".",
@@ -111,7 +110,7 @@ function lines(
         ? " (" +
           repair.duration +
           " working days, " +
-          money(repair.costCents, currency) +
+          money(repair.costCents, current.project) +
           ")."
         : ". " + risk.description)
     );
@@ -228,8 +227,7 @@ export function SupplierComparison({
               <strong>{option.title}</strong>
               <small>
                 Receipt {receipt} ·{" "}
-                {money(option.effects.immediateCostCents, run.project.currency)}{" "}
-                now
+                {money(option.effects.immediateCostCents, run.project)} now
               </small>
               {option.effects.taskChanges.map((t) => (
                 <small key={t.taskId}>
@@ -250,7 +248,7 @@ export function SupplierComparison({
                 D{plan.day} · {change(plan.day - current.day)}
               </strong>
               <small>{date(run, plan.day)}</small>
-              <small>{money(cost, run.project.currency)} extra total</small>
+              <small>{money(cost, run.project)} extra total</small>
             </span>
           </button>
         ))}
@@ -353,7 +351,7 @@ export function SupplierOutcome({
   const decision =
     choice.title +
     " · " +
-    money(entry.costCents ?? 0, run.project.currency) +
+    money(entry.costCents ?? 0, run.project) +
     " paid on D" +
     entry.day +
     ". " +
@@ -397,7 +395,7 @@ export function SupplierOutcome({
             ? [
                 narrative(run, choice.title) +
                   " · " +
-                  money(entry.costCents ?? 0, run.project.currency) +
+                  money(entry.costCents ?? 0, run.project) +
                   " payés au jour " +
                   entry.day +
                   ".",
@@ -454,7 +452,7 @@ export function SupplierOutcome({
             <strong>Execution · D{run.day}</strong>
             <span>
               Finish D{p.day} · {date(run, p.day)} ·{" "}
-              {money(p.spentCents, run.project.currency)}
+              {money(p.spentCents, run.project)}
             </span>
           </div>
           {[

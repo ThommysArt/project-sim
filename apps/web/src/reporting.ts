@@ -12,6 +12,7 @@ import {
   report,
   workingDate,
   lost,
+  historyInterval,
   type RunState,
   type RunLog,
 } from "@aspen/core";
@@ -49,7 +50,7 @@ export function snapshot(
     summary = report(run);
   const date = calendar(run),
     day = (d: number) => "D" + d + " · " + date(d),
-    cash = (n: number) => money(n, p.currency, fr ? "fr-FR" : "en-GB");
+    cash = (n: number) => money(n, p, fr ? "fr-FR" : "en-GB");
   const meta = {
     schema: "aspen.pm.v2",
     caseId: p.id,
@@ -58,6 +59,7 @@ export function snapshot(
     generated,
     language,
     currency: p.currency,
+    minorPerUnit: p.minorPerUnit ?? 100,
     statusDay: run.day,
     statusDate: date(run.day),
   };
@@ -124,14 +126,7 @@ export function snapshot(
   const history = run.log.map((entry, i) => ({
     entry,
     i,
-    interval: run.availability?.find((a) =>
-      entry.messageId === "availability.set"
-        ? a.resource === entry.parameters?.resource &&
-          a.start === entry.parameters?.start
-        : entry.type === "decision" &&
-          !!entry.eventId &&
-          a.eventId === entry.eventId,
-    ),
+    interval: historyInterval(run, entry),
     ref: "H" + (i + 1),
     message: historyMessage(run, entry, language),
     follow: run.followUps?.[i],
@@ -619,7 +614,7 @@ export function historyCsv(s: Snapshot) {
     row.splice(0, metadata.length, ...metadata);
     row[11] = "snapshot";
     row[21] = m.currency;
-    row[22] = 100;
+    row[22] = m.minorPerUnit;
     return "\uFEFF" + header + "\r\n" + row.map(csvCell).join(",");
   }
   return (
@@ -643,7 +638,7 @@ export function historyCsv(s: Snapshot) {
           l.impact?.cost,
           l.costCents,
           m.currency,
-          100,
+          m.minorPerUnit,
           interval?.resource ?? l.parameters?.resource,
           l.affectedTasks?.join("; "),
           follow?.role,

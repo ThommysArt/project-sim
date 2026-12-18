@@ -62,7 +62,7 @@ export const teachingCases: ProjectCase[] = [
     description:
       "Deliver an environmental sensor prototype. Manage a supplier delay, a calibration drift and a late client change across parallel hardware and firmware workstreams.",
     currency: "EUR",
-    budgetCents: 1100000,
+    budgetCents: 940000,
     deadlineDays: 24,
     origin: "teaching",
     assumptions: [
@@ -368,7 +368,7 @@ export const teachingCases: ProjectCase[] = [
     description:
       "Move an internal service to a replacement data store. Balance specialist availability, verification effort, security review and escaped defects across a longer migration programme.",
     currency: "EUR",
-    budgetCents: 1050000,
+    budgetCents: 930000,
     deadlineDays: 26,
     origin: "teaching",
     assumptions: [
@@ -689,7 +689,7 @@ export const teachingCases: ProjectCase[] = [
     description:
       "Install and certify a laboratory workstation. Resolve layout disputes, procurement delays, mandatory rewiring, airflow nonconformance and inspector availability across a constrained site programme.",
     currency: "EUR",
-    budgetCents: 1500000,
+    budgetCents: 1280000,
     deadlineDays: 26,
     plannedStartDate: "2026-03-02",
     origin: "teaching",

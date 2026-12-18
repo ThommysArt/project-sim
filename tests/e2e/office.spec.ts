@@ -20,7 +20,7 @@ test("the manager meets colleagues, opts into minor issues and handles all three
     timeout: 30000,
   });
   const budget = page.locator(".wallet");
-  await expect(budget).toContainText(/Budget\s*10\s500\s*€/);
+  await expect(budget).toContainText(/Budget\s*9\s300\s*€/);
   await expect(budget).toContainText(/Spent\s*0\s*€/);
   await expect(button("Project team")).toBeVisible();
   await expect(button("Assign staff")).toHaveCount(0);
@@ -70,7 +70,7 @@ test("the manager meets colleagues, opts into minor issues and handles all three
   await expect(page.locator(".office-metrics")).toContainText("Resolved 12");
   await page.keyboard.press("Escape");
   await expect(page.locator(".ship-day")).toHaveText("Working day 0");
-  await expect(budget).toContainText(/Remaining\s*10\s500\s*€/);
+  await expect(budget).toContainText(/Remaining\s*9\s300\s*€/);
   await expect(budget).not.toContainText(/gems|[$]/i);
   expect(errors).toEqual([]);
 });
@@ -129,7 +129,7 @@ test("the HR decision posts the planned cover cost to the office and Budget", as
     timeout: 30000,
   });
   const wallet = page.locator(".wallet");
-  await expect(wallet).toContainText(/Budget\s*10\s500\s*€/);
+  await expect(wallet).toContainText(/Budget\s*9\s300\s*€/);
   await button(/^Audit data and agree/).click();
   const advance = button("Advance one working day");
   const calendar = page
@@ -166,7 +166,7 @@ test("the HR decision posts the planned cover cost to the office and Budget", as
   await button(/Hire temporary cover/).click();
   await button("Confirm decision").click();
   await expect(wallet).toContainText(/Spent\s*2\s600\s*€/);
-  await expect(wallet).toContainText(/Remaining\s*7\s900\s*€/);
+  await expect(wallet).toContainText(/Remaining\s*6\s700\s*€/);
   await expect(
     page.locator('.npc-hit[data-alert="Decision required"]'),
   ).toHaveCount(0);

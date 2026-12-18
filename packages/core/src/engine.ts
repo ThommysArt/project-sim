@@ -1,15 +1,23 @@
 import {
   availabilitySchema,
+  currencyScale,
   followUpSchema,
   type FollowUp,
   type Availability,
   validateCase,
   type Effects,
   type Task,
+  type MoneyUnit,
   type ProjectCase,
   type RunState,
 } from "./model";
-import { activeAllocation, capacity, reviewDue, lost } from "./availability";
+import {
+  activeAllocation,
+  capacity,
+  reviewDue,
+  lost,
+  earliestFinish,
+} from "./availability";
 
 export function seededValue(seed: number, key: string) {
   let h = seed >>> 0;
@@ -84,17 +92,21 @@ export function createRun(
     deferredEffects: [],
   };
 }
-export function dependenciesMet(run: RunState, task: Task, day = run.day + 1) {
+export function dependenciesMet(
+  run: RunState,
+  task: Task,
+  day = run.day + 1,
+  paused?: ReadonlySet<string>,
+) {
   return task.predecessors.every((link) => {
     const activity = run.activities[link.id];
     if (!activity || activity.startDay === null) return false;
     const pred = run.project.tasks.find((t) => t.id === link.id);
     if (!pred) return false;
     const start = activity.startDay;
-    const finish =
-      activity.status === "done" && activity.finishDay !== null
-        ? activity.finishDay
-        : Math.max(start, run.day + 1) + pred.duration - activity.worked - 1;
+    if (!paused && run.availability?.length && activity.status === "active")
+      paused = activeAllocation(run).paused;
+    const finish = earliestFinish(run, pred, run.day + 1, paused);
     const lag = link.lagDays;
     let earliest: number;
     switch (link.type) {
@@ -114,6 +126,55 @@ export function dependenciesMet(run: RunState, task: Task, day = run.day + 1) {
   });
 }
 
+// SS, FF, SF and leads can unlock further decisions within one dispatch.
+// Stage starts so that a gate can pause the entire day before any work is logged.
+function dispatch(run: RunState, day: number, gates: Set<string>) {
+  const { usage, paused } = activeAllocation(run, day);
+  const eligible = new Set<string>();
+  const blockedToday = new Set<string>();
+  const starts: Task[] = [];
+  const order = run.priorityId
+    ? [...run.project.tasks].sort(
+        (a, b) =>
+          Number(b.id === run.priorityId) - Number(a.id === run.priorityId),
+      )
+    : run.project.tasks;
+  const staged = { ...run };
+  let activated = true;
+  while (activated) {
+    activated = false;
+    for (const task of order) {
+      const activity = staged.activities[task.id];
+      if (
+        activity.status !== "waiting" ||
+        activity.releaseDay > day ||
+        eligible.has(task.id) ||
+        !dependenciesMet(staged, task, day, paused)
+      )
+        continue;
+      eligible.add(task.id);
+      // A response may postpone this start. Do not unlock its successors yet.
+      if (gates.has(task.id)) continue;
+      if (
+        task.resources.some((id) => (usage[id] ?? 0) >= capacity(run, id, day))
+      ) {
+        blockedToday.add(task.id);
+        continue;
+      }
+      if (!starts.length) staged.activities = { ...run.activities };
+      starts.push(task);
+      staged.activities[task.id] = {
+        ...activity,
+        status: "active",
+        startDay: day,
+      };
+      for (const id of task.resources) usage[id] = (usage[id] ?? 0) + 1;
+      activated = true;
+    }
+  }
+  return { eligible, starts, blockedToday, usage, paused };
+}
+
 export function advanceRun(
   input: RunState,
   targetDay: number,
@@ -127,38 +188,34 @@ export function advanceRun(
     throw new Error("Invalid target working day.");
   const run = structuredClone(input);
   if (run.status === "completed" || run.pendingEventId) return run;
-  const allocationOrder = () =>
-    run.priorityId
-      ? [...run.project.tasks].sort(
-          (a, b) =>
-            Number(b.id === run.priorityId) - Number(a.id === run.priorityId),
-        )
-      : run.project.tasks;
+  const gates = new Set(
+    options.ignoreEvents
+      ? []
+      : run.project.events
+          .filter((e) => !run.decisions[e.id])
+          .map((e) => e.taskId),
+  );
   let progressed = false;
   while (run.day < targetDay && run.status !== "completed") {
     if (reviewDue(run)) break;
-    const ready = () =>
-      run.project.tasks.filter(
-        (t) =>
-          run.activities[t.id].status === "waiting" &&
-          run.activities[t.id].releaseDay <= run.day + 1 &&
-          dependenciesMet(run, t),
-      );
-    const candidates = ready();
+    const day = run.day + 1;
+    const { eligible, starts, blockedToday, usage, paused } = dispatch(
+      run,
+      day,
+      gates,
+    );
     if (!options.ignoreEvents) {
       for (const event of run.project.events) {
         const selected = run.decisions[event.id];
         if (!selected || run.observedRisks?.includes(event.id)) continue;
         const gate = event.options.find((o) => o.id === selected)?.risk
           ?.atTaskId;
-        if (gate && candidates.some((t) => t.id === gate)) {
+        if (gate && eligible.has(gate)) {
           (run.observedRisks ??= []).push(event.id);
         }
       }
     }
-    const due = run.deferredEffects.filter((e) =>
-      candidates.some((t) => t.id === e.taskId),
-    );
+    const due = run.deferredEffects.filter((e) => eligible.has(e.taskId));
     for (const effect of due) {
       const before = forecast(run);
       applyEffects(run, effect.effects);
@@ -172,12 +229,15 @@ export function advanceRun(
       });
     }
 
-    run.deferredEffects = run.deferredEffects.filter((e) => !due.includes(e));
+    if (due.length) {
+      run.deferredEffects = run.deferredEffects.filter((e) => !due.includes(e));
+      run.snapshots[run.snapshots.length - 1].spentCents = run.spentCents;
+      // Rework can change today's dependencies. Dispatch again before committing.
+      continue;
+    }
     if (!options.ignoreEvents) {
-      // Rework may add a new gate before the original decision activity.
-      const eligible = due.length ? ready() : candidates;
       const event = run.project.events.find(
-        (e) => !run.decisions[e.id] && eligible.some((t) => t.id === e.taskId),
+        (e) => !run.decisions[e.id] && eligible.has(e.taskId),
       );
       if (event) {
         run.pendingEventId = event.id;
@@ -192,42 +252,17 @@ export function advanceRun(
         break;
       }
     }
-    const day = run.day + 1;
-    const { usage, paused } = activeAllocation(run, day);
-    // Typed links can make a task start on the same day its predecessor does
-    // (SS/FF/SF and leads), so activation repeats until no task can start.
-    const blockedToday = new Set<string>();
-    let activated = true;
-    while (activated) {
-      activated = false;
-      for (const task of allocationOrder()) {
-        const activity = run.activities[task.id];
-        if (
-          activity.status !== "waiting" ||
-          activity.releaseDay > day ||
-          !dependenciesMet(run, task, day)
-        )
-          continue;
-        if (
-          task.resources.some(
-            (id) => (usage[id] || 0) >= capacity(run, id, day),
-          )
-        ) {
-          blockedToday.add(task.id);
-          continue;
-        }
-        if (run.priorityId === task.id) delete run.priorityId;
-        activity.status = "active";
-        activity.startDay = day;
-        for (const r of task.resources) usage[r] = (usage[r] || 0) + 1;
-        activated = true;
-        run.log.push({
-          day,
-          type: "start",
-          message: `${task.name} started.`,
-          taskId: task.id,
-        });
-      }
+    for (const task of starts) {
+      if (run.priorityId === task.id) delete run.priorityId;
+      const activity = run.activities[task.id];
+      activity.status = "active";
+      activity.startDay = day;
+      run.log.push({
+        day,
+        type: "start",
+        message: `${task.name} started.`,
+        taskId: task.id,
+      });
     }
     for (const id of blockedToday) {
       run.activities[id].blockedDays++;
@@ -416,14 +451,14 @@ export function activityLabel(run: RunState, t: Task) {
       : t.supplierWait
         ? "Waiting"
         : "Working";
-  if (!dependenciesMet(run, t)) return "Blocked";
-  if (a.releaseDay > run.day + 1 || t.supplierWait) return "Waiting";
   if (
     run.project.events.some(
       (e) => e.taskId === t.id && e.id === run.pendingEventId,
     )
   )
     return "Decision";
+  if (!dependenciesMet(run, t)) return "Blocked";
+  if (a.releaseDay > run.day + 1 || t.supplierWait) return "Waiting";
   const { usage } = activeAllocation(run);
   if (t.resources.some((id) => (usage[id] ?? 0) >= capacity(run, id)))
     return "Blocked";
@@ -583,7 +618,16 @@ export function workingDayIndex(
   }
   return count;
 }
-export function money(cents: number, currency = "EUR", locale?: string) {
+export function money(
+  cents: number,
+  unit: MoneyUnit | string = "EUR",
+  locale?: string,
+) {
+  const { currency, minorPerUnit: scale = 100 } =
+    typeof unit === "string"
+      ? { currency: unit, minorPerUnit: currencyScale(unit) }
+      : unit;
+  const digits = Math.log10(scale);
   const selected =
     locale ??
     (typeof document !== "undefined"
@@ -595,13 +639,13 @@ export function money(cents: number, currency = "EUR", locale?: string) {
       style: "currency",
       currency,
       currencyDisplay:
-        selected && ["CAD", "AUD", "USD"].includes(currency)
+        currency !== "EUR" && (selected || typeof unit !== "string")
           ? "code"
           : "symbol",
-      minimumFractionDigits: cents % 100 ? 2 : 0,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: cents % scale ? digits : 0,
+      maximumFractionDigits: digits,
     },
-  ).format(cents / 100);
+  ).format(cents / scale);
 }
 export function report(run: RunState) {
   const plan = baseline(run.original, run.startDate);
@@ -658,6 +702,7 @@ export function planChange(input: RunState, action: PlanAction): RunState {
     if (!pool) throw new Error("Unknown resource.");
     const list = (run.availability ??= []);
     let message: string;
+    let recorded: Availability;
     if (action.kind === "return") {
       const current = list.find(
         (a) =>
@@ -665,6 +710,7 @@ export function planChange(input: RunState, action: PlanAction): RunState {
       );
       if (!current) throw new Error("No open interval.");
       current.returnDay = run.day + 1;
+      recorded = current;
       message = pool.name + " · Return D" + current.returnDay;
     } else {
       const a = availabilitySchema.parse(action.interval);
@@ -692,6 +738,7 @@ export function planChange(input: RunState, action: PlanAction): RunState {
       )
         throw new Error("Check dates, capacity and overlapping intervals.");
       list.push(a);
+      recorded = a;
       message =
         pool.name +
         " · " +
@@ -718,11 +765,12 @@ export function planChange(input: RunState, action: PlanAction): RunState {
       type: "note",
       message,
       affectedTasks,
+      interval: { ...recorded },
       messageId:
         action.kind === "return" ? "availability.return" : "availability.set",
       parameters: {
         resource: pool.id,
-        start: action.interval?.start ?? run.day + 1,
+        start: action.kind === "return" ? run.day + 1 : recorded.start,
       },
       impact: {
         before: before.day,

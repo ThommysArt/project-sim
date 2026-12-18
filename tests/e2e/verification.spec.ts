@@ -164,7 +164,6 @@ test("Canadian defaults preserve imported currency and office previews staffing 
   await expect(page.getByLabel("Full case definition")).toHaveValue(
     /"currency": "GBP"/,
   );
-  await page.getByRole("checkbox").check();
   await button("Save reviewed case").click();
   const card = page.locator(".case-card").filter({ hasText: project.title });
   await expect(card).toBeVisible();

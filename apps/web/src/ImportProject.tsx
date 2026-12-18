@@ -1,3 +1,4 @@
+import { charterFields } from "./imports/charter";
 import { CurrencyOptions } from "./Preferences";
 import { EventEditor } from "./EventEditor";
 import { preferredCurrency, useLanguage } from "./locale";
@@ -69,17 +70,16 @@ export function ImportProject({
   workspaceMode: Workspace["mode"];
 }) {
   const language = useLanguage();
-  const [file, setFile] = useState<File | null>(null),
-    [draft, setDraft] = useState<ImportDraft | null>(null),
-    [busy, setBusy] = useState(false),
+  const [drafts, setDrafts] = useState<ImportDraft[]>([]),
+    [operation, setOperation] = useState<"reading" | "saving" | null>(null),
     [error, setError] = useState(""),
     [sheet, setSheet] = useState(""),
     [useAi, setUseAi] = useState(false),
     [plannedStartDate, setPlannedStartDate] = useState(
       initial?.plannedStartDate || "",
     ),
-    [hours, setHours] = useState(8),
-    [reviewed, setReviewed] = useState(false);
+    [hours, setHours] = useState(8);
+  const busy = operation !== null;
   const [rows, setRows] = useState<TaskRow[]>(() =>
     initial ? caseRows(initial) : [],
   );
@@ -149,69 +149,116 @@ export function ImportProject({
     setOverhead("0");
     setPlannedStartDate("");
     setError("");
-    setReviewed(false);
     setAdvanced(false);
   };
-  const readFile = async (candidate: File) => {
-    setFile(candidate);
-    setDraft(null);
+  const readFiles = async (candidates: File[]) => {
+    if (!candidates.length || busy) return;
     setError("");
-    setBusy(true);
-    setReviewed(false);
+    setOperation("reading");
+    const added: ImportDraft[] = [];
+    const appended: TaskRow[] = [];
+    const failures: string[] = [];
+    const previousCurrency =
+      source?.currency ?? drafts.map(draftCurrency).find(Boolean);
+    let declared = previousCurrency;
     try {
-      if (candidate.size > 25 * 1024 * 1024)
-        throw Error("Files are limited to 25 MiB.");
-      if (candidate.name.toLowerCase().endsWith(".json")) {
-        const parsed = (await import("./imports/json")).parseJson(
-          await candidate.text(),
-        );
-        if (
-          parsed &&
-          typeof parsed === "object" &&
-          ("budgetCents" in parsed || "minorPerUnit" in parsed)
-        ) {
-          const full = validateCase(parsed);
-          if (teachingCases.some((c) => c.id === full.id))
-            full.id = crypto.randomUUID();
-          setRules(full.events);
-          setSource(full);
-          setGovernance(full.governance ?? {});
-          setCurrency(full.currency);
-          setJson(JSON.stringify(full, null, 2));
-          setAdvanced(true);
-          setStep(2);
-          return;
+      for (const candidate of candidates) {
+        try {
+          if (candidate.size > 25 * 1024 * 1024)
+            throw Error("Files are limited to 25 MiB.");
+          if (candidate.name.toLowerCase().endsWith(".json")) {
+            const parsed = (await import("./imports/json")).parseJson(
+              await candidate.text(),
+            );
+            if (
+              parsed &&
+              typeof parsed === "object" &&
+              ("budgetCents" in parsed || "minorPerUnit" in parsed)
+            ) {
+              if (candidates.length > 1 || drafts.length)
+                throw Error("Import a complete case JSON on its own.");
+              const full = validateCase(parsed);
+              if (teachingCases.some((c) => c.id === full.id))
+                full.id = crypto.randomUUID();
+              setRules(full.events);
+              setSource(full);
+              setGovernance(full.governance ?? {});
+              setCurrency(full.currency);
+              setJson(JSON.stringify(full, null, 2));
+              setAdvanced(true);
+              setStep(2);
+              return;
+            }
+          }
+
+          const { importProject } = await import("./imports");
+          const imported = await importProject(candidate, sheet, useAi);
+          if (
+            [...drafts, ...added].some(
+              (d) =>
+                d.source.sha256 === imported.source.sha256 &&
+                d.metadata.selected_sheet === imported.metadata.selected_sheet,
+            )
+          )
+            continue;
+          const code = draftCurrency(imported);
+          if (code && declared && code !== declared)
+            throw Error(
+              "Multiple currencies found. Use one currency per project.",
+            );
+          appended.push(...draftRows(imported, hours));
+          declared ??= code;
+          added.push(imported);
+        } catch (error) {
+          failures.push(
+            candidate.name +
+              " · " +
+              (error instanceof Error ? error.message : String(error)),
+          );
         }
       }
-      const { importProject } = await import("./imports");
-      const imported = await importProject(candidate, sheet, useAi);
-      const declared = draftCurrency(imported);
-      resetSource();
-      if (declared) setCurrency(declared);
-      setDraft(imported);
-      const importedRows = draftRows(imported, hours);
-      setRows(importedRows);
-      const dates = importedRows
-        .map((r) => r.startDate)
-        .filter(Boolean)
-        .sort();
-      if (dates.length) setPlannedStartDate(dates[0]!);
-      setTitle(candidate.name.replace(/\.[^.]+$/, ""));
-      setStep(2);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      if (added.length) {
+        const all = [...drafts, ...added];
+        setDrafts(all);
+        setRows((current) => [...current, ...appended]);
+        if (declared && !previousCurrency) changeCurrency(declared);
+        const first = drafts[0];
+        const primary =
+          all.find((d) => ["pod", "xml"].includes(d.source.format)) ??
+          all.find((d) => d.tasks.length) ??
+          all[0];
+        const baseName = (d: ImportDraft) =>
+          d.source.filename.replace(/\.[^.]+$/, "");
+        if (!title || (first && title === baseName(first)))
+          setTitle(baseName(primary));
+        const start = appended
+          .map((r) => r.startDate)
+          .filter(Boolean)
+          .sort()[0];
+        if (start && !plannedStartDate) setPlannedStartDate(start);
+        const fields = { ...governance };
+        for (const doc of added)
+          if (doc.source.format === "pdf" || doc.metadata.ocr_lines)
+            for (const [key, value] of Object.entries(charterFields(doc)))
+              fields[key] ??= value;
+        setGovernance(fields);
+        setStep(2);
+      }
+      setError(failures.join(" · "));
     } finally {
-      setBusy(false);
+      setOperation(null);
     }
   };
   function tableCase() {
     const fidelityNotes = [
-      ...(draft?.source.format === "xml" || draft?.source.format === "pod"
+      ...(drafts.some((d) => ["xml", "pod"].includes(d.source.format))
         ? [
             "Microsoft Project XML/POD milestones, elapsed or percent lags, source calendars, and constraints were approximated to finish-to-start whole working days.",
           ]
         : []),
-      ...(draft?.issues.some((issue) => issue.field === "predecessors")
+      ...(drafts.some((d) =>
+        d.issues.some((issue) => issue.field === "predecessors"),
+      )
         ? [
             "Some source predecessor/link values require review; unresolved references were left for correction.",
           ]
@@ -261,12 +308,8 @@ export function ImportProject({
   }
   const save = async () => {
     setError("");
-    setBusy(true);
+    setOperation("saving");
     try {
-      if (!reviewed)
-        throw new Error(
-          "Confirm the reviewed values and calendar assumptions before saving.",
-        );
       const project = advanced ? validateCase(JSON.parse(json)) : tableCase();
       checkBaseCurrency(project, initial);
       if (source) checkBaseCurrency(project, source);
@@ -274,11 +317,47 @@ export function ImportProject({
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     } finally {
-      setBusy(false);
+      setOperation(null);
     }
   };
+  const importOptions = (
+    <div className="import-options">
+      <label>
+        Worksheet name, if needed
+        <input
+          value={sheet}
+          onChange={(e) => setSheet(e.target.value)}
+          placeholder="Choose after a multi-sheet warning"
+        />
+      </label>
+      <label className="checkbox-label">
+        <input
+          type="checkbox"
+          disabled={busy}
+          checked={useAi}
+          onChange={(e) => setUseAi(e.target.checked)}
+        />
+        <span>
+          Use local extraction for PDFs and images (up to 303 MB of models on
+          first use, plus the WASM runtime)
+        </span>
+      </label>
+    </div>
+  );
   return (
-    <section className="workspace-panel import-panel">
+    <section
+      className="workspace-panel import-panel"
+      inert={busy}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        if (step === 1 || (drafts.length && !advanced))
+          void readFiles(Array.from(e.dataTransfer.files));
+      }}
+    >
       <div className="panel-heading">
         <div>
           <p className="eyebrow">YOUR PROJECT</p>
@@ -305,39 +384,34 @@ export function ImportProject({
           {error}
         </div>
       )}
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        disabled={busy}
+        accept=".json,.csv,.xlsx,.xls,.pod,.xml,.pdf,.png,.jpg,.jpeg,.webp"
+        onChange={(e) => {
+          const selected = Array.from(e.currentTarget.files ?? []);
+          e.currentTarget.value = "";
+          void readFiles(selected);
+        }}
+      />
       {step === 1 ? (
         <>
-          <div
-            className="import-dropzone"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (!busy && e.dataTransfer.files[0])
-                void readFile(e.dataTransfer.files[0]);
-            }}
-          >
+          <div className="import-dropzone">
             <Upload size={36} />
-            <h3>{busy ? "Reading locally…" : "Drop your project file here"}</h3>
+            <h3>
+              {busy ? "Reading locally…" : "Drop your project files here"}
+            </h3>
             <p>JSON, CSV, Excel, ProjectLibre, PDF or a table image</p>
             <button
               className="primary-button"
               disabled={busy}
               onClick={() => input.current?.click()}
             >
-              Choose a file
+              Choose files
             </button>
-            <input
-              ref={input}
-              type="file"
-              hidden
-              accept=".json,.csv,.xlsx,.xls,.pod,.xml,.pdf,.png,.jpg,.jpeg,.webp"
-              onChange={(e) => {
-                const selected = e.currentTarget.files?.[0];
-                // Allow the same file to be picked again after changing import options.
-                e.currentTarget.value = "";
-                if (selected) void readFile(selected);
-              }}
-            />
             <small>
               Files and drafts stay in this tab. Reviewed cases are saved{" "}
               {workspaceMode === "local"
@@ -346,28 +420,7 @@ export function ImportProject({
               . Maximum file size: 25 MiB.
             </small>
           </div>
-          <div className="import-options">
-            <label>
-              Worksheet name, if needed
-              <input
-                value={sheet}
-                onChange={(e) => setSheet(e.target.value)}
-                placeholder="Choose after a multi-sheet warning"
-              />
-            </label>
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                disabled={busy}
-                checked={useAi}
-                onChange={(e) => setUseAi(e.target.checked)}
-              />
-              <span>
-                Use local extraction for PDFs and images (up to 303 MB of models
-                on first use, plus the WASM runtime)
-              </span>
-            </label>
-          </div>
+          {importOptions}
           <div className="import-format-notes">
             <div>
               <FileJson />
@@ -398,9 +451,9 @@ export function ImportProject({
             className="secondary-button"
             disabled={busy}
             onClick={() => {
-              setFile(null);
+              setDrafts([]);
               resetSource();
-              setDraft(null);
+
               setStep(2);
               setRows([
                 {
@@ -422,8 +475,11 @@ export function ImportProject({
         <>
           <div className="review-toolbar">
             <span>
-              {file?.name || initial?.title || "New project case"}
-              {draft && ` · ${draft.tasks.length} extracted rows`}
+              {drafts.map((d) => d.source.filename).join(" · ") ||
+                source?.title ||
+                initial?.title ||
+                "New project case"}
+              {drafts.length > 0 && ` · ${rows.length} activities`}
             </span>
             <div className="button-row">
               <button
@@ -473,13 +529,37 @@ export function ImportProject({
                 <Code2 size={15} />
                 {advanced ? "Table editor" : "Advanced JSON"}
               </button>
+              {drafts.length > 0 && !advanced && (
+                <button
+                  className="secondary-button"
+                  disabled={busy}
+                  onClick={() => input.current?.click()}
+                >
+                  {operation === "reading" ? "Reading locally…" : "Add files"}
+                </button>
+              )}
               {!initial && (
-                <button className="text-button" onClick={() => setStep(1)}>
+                <button
+                  className="text-button"
+                  disabled={busy}
+                  onClick={() => {
+                    resetSource();
+                    setDrafts([]);
+                    setRows([]);
+                    setStep(1);
+                  }}
+                >
                   Change source
                 </button>
               )}
             </div>
           </div>
+          {drafts.length > 0 && !advanced && (
+            <details>
+              <summary>Import options</summary>
+              {importOptions}
+            </details>
+          )}
           {advanced ? (
             <>
               <label className="json-editor-label">
@@ -572,7 +652,25 @@ export function ImportProject({
                     onChange={(e) => {
                       const value = Number(e.target.value);
                       setHours(value);
-                      if (draft && value > 0) setRows(draftRows(draft, value));
+                      if (drafts.length && value > 0) {
+                        const converted = new Map(
+                          drafts
+                            .flatMap((d) => draftRows(d, value))
+                            .map((r) => [r.source, r]),
+                        );
+                        setRows(
+                          rows.map((r) => {
+                            const next = r.source && converted.get(r.source);
+                            return next
+                              ? {
+                                  ...r,
+                                  duration: next.duration,
+                                  predecessorLinks: next.predecessorLinks,
+                                }
+                              : r;
+                          }),
+                        );
+                      }
                     }}
                   />
                 </label>
@@ -798,9 +896,12 @@ export function ImportProject({
               />
             </>
           )}
-          {draft && (
-            <details className="source-review">
-              <summary>Source records and extraction issues</summary>
+          {drafts.map((draft, index) => (
+            <details key={index} className="source-review">
+              <summary>
+                <span>Source records and extraction issues</span> ·{" "}
+                {draft.source.filename}
+              </summary>
               {draft.issues.map((issue, i) => (
                 <p className="source-issue" key={i}>
                   <AlertTriangle size={14} />
@@ -816,6 +917,21 @@ export function ImportProject({
                     </details>
                   ),
                 )}
+              {["pod", "xml"].includes(draft.source.format) && (
+                <details>
+                  <summary>Resources and assignments</summary>
+                  <pre>
+                    {JSON.stringify(
+                      {
+                        resources: draft.metadata.Resources,
+                        assignments: draft.metadata.Assignments,
+                      },
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </details>
+              )}
               {!!draft.metadata.ocr_lines && (
                 <pre>{JSON.stringify(draft.metadata.ocr_lines, null, 2)}</pre>
               )}
@@ -827,28 +943,16 @@ export function ImportProject({
                 )}
               </pre>
             </details>
-          )}
+          ))}
           <div id="case-save" className="import-confirmation">
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={reviewed}
-                onChange={(e) => setReviewed(e.target.checked)}
-              />
-              <span>
-                I reviewed the activities, costs, calendar and event rules.
-                Basic table imports use Monday–Friday working days and fixed
-                costs. Verify any source calendar constraints and formulas
-                before saving.
-              </span>
-            </label>
-            <button
-              className="primary-button"
-              disabled={busy || !reviewed}
-              onClick={save}
-            >
+            <span>
+              Basic table imports use Monday–Friday working days and fixed
+              costs. Verify any source calendar constraints and formulas before
+              saving.
+            </span>
+            <button className="primary-button" disabled={busy} onClick={save}>
               <Save size={17} />
-              {busy ? "Saving…" : "Save reviewed case"}
+              {operation === "saving" ? "Saving…" : "Save reviewed case"}
             </button>
           </div>
         </>

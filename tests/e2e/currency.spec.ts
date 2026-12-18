@@ -56,7 +56,6 @@ test("region, explicit preference and imported prices retain the right scale acr
   });
   await button("Table editor").click();
   await expect(page.getByLabel("Activity 1 cost")).toHaveValue("12.345");
-  await page.locator("#case-save input").check();
   await button("Save reviewed case").click();
   const card = page.locator(".case-card").filter({ hasText: "Precision" });
   await expect(card).toContainText(/KWD\s*20\.001/);
@@ -156,7 +155,6 @@ test("legacy yen documents keep hundredths when edited or saved", async ({
   await json.fill(original);
   await button("Table editor").click();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await page.locator("#case-save input").check();
   await button("Save reviewed case").click();
   await expect(
     page.locator(".case-card").filter({ hasText: "Legacy yen" }),

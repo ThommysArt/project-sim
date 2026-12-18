@@ -107,7 +107,6 @@ test("staffing rules round-trip through the table and JSON, then apply to a save
   );
   await button("Table editor").click();
   await expect(staffing).toHaveValue("independent");
-  await page.locator("#case-save input").check();
   await button("Save reviewed case").click();
   const card = page.locator(".case-card").filter({ hasText: "autonomous" });
   await expect(card).toBeVisible();

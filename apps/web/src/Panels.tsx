@@ -26,6 +26,14 @@ import {
 import { activityLabel, dependenciesMet, linkLabel } from "@aspen/core";
 import { download } from "./ui";
 import { DecisionEffects } from "./DecisionEffects";
+import { ScheduleChart } from "./ScheduleChart";
+import { Table2, ChartGantt, Network } from "lucide-react";
+
+const views = [
+  ["Table", Table2],
+  ["Gantt chart", ChartGantt],
+  ["Network diagram", Network],
+] as const;
 
 export function Activities({
   run,
@@ -34,9 +42,10 @@ export function Activities({
   run: RunState;
   onTask: (task: Task) => void;
 }) {
+  const [view, setView] = useState<(typeof views)[number][0]>("Table");
   const plan = useMemo(
       () => baseline(run.original, run.startDate),
-      [run.original],
+      [run.original, run.startDate],
     ),
     projection = useMemo(() => forecast(run), [run]);
   return (
@@ -61,87 +70,112 @@ export function Activities({
           {run.project.tasks.length} activities
         </span>
       </div>
-      <div className="activity-timeline">
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Activity</th>
-                <th>Predecessors</th>
-                <th>Resources</th>
-                <th>Progress</th>
-                <th>Baseline</th>
-                <th>{run.status === "completed" ? "Actual" : "Forecast"}</th>
-                <th>Station</th>
-              </tr>
-            </thead>
-            <tbody>
-              {run.project.tasks.map((t) => {
-                const a = run.activities[t.id],
-                  p = plan.activities[t.id],
-                  f = projection.activities[t.id];
-                return (
-                  <tr
-                    key={t.id}
-                    onClick={() => onTask(t)}
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") onTask(t);
-                    }}
-                  >
-                    <td>
-                      <span className={`status-symbol ${a.status}`}>
-                        {a.status === "done" ? (
-                          <Check size={16} />
-                        ) : a.status === "active" ? (
-                          <Clock size={16} />
-                        ) : (
-                          t.id
-                        )}
-                      </span>
-                      <strong>{t.name}</strong>
-                    </td>
-                    <td>
-                      {t.predecessors.map((p) => linkLabel(p)).join(", ") ||
-                        "None"}
-                    </td>
-                    <td>
-                      {t.supplierWait
-                        ? "Supplier wait · no staff"
-                        : t.resources.join(", ") || "Unassigned"}
-                    </td>
-                    <td>
-                      <div className="inline-progress">
-                        <i
-                          style={{ width: `${(a.worked / t.duration) * 100}%` }}
-                        />
-                      </div>
-                      <small>
-                        {activityLabel(run, t)} · {a.worked}/{t.duration}{" "}
-                        working days
-                      </small>
-                    </td>
-                    <td>
-                      {p
-                        ? `D${p.startDay}–${p.finishDay}`
-                        : "Added by decision"}
-                    </td>
-                    <td>
-                      D{f.startDay}–{f.finishDay}
-                    </td>
-                    <td>
-                      <span className="station-tag">
-                        <MapPin size={12} />
-                        {stationRoom(run, t)}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      <div className="schedule-switch" role="group" aria-label="Activity view">
+        {views.map(([name, Icon]) => (
+          <button
+            key={name}
+            aria-pressed={view === name}
+            onClick={() => setView(name)}
+          >
+            <Icon size={16} />
+            {name}
+          </button>
+        ))}
       </div>
+      {view !== "Table" ? (
+        <ScheduleChart
+          key={view}
+          view={view}
+          run={run}
+          plan={plan}
+          projection={projection}
+          onTask={onTask}
+        />
+      ) : (
+        <div className="activity-timeline">
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Activity</th>
+                  <th>Predecessors</th>
+                  <th>Resources</th>
+                  <th>Progress</th>
+                  <th>Baseline</th>
+                  <th>{run.status === "completed" ? "Actual" : "Forecast"}</th>
+                  <th>Station</th>
+                </tr>
+              </thead>
+              <tbody>
+                {run.project.tasks.map((t) => {
+                  const a = run.activities[t.id],
+                    p = plan.activities[t.id],
+                    f = projection.activities[t.id];
+                  return (
+                    <tr
+                      key={t.id}
+                      onClick={() => onTask(t)}
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") onTask(t);
+                      }}
+                    >
+                      <td>
+                        <span className={`status-symbol ${a.status}`}>
+                          {a.status === "done" ? (
+                            <Check size={16} />
+                          ) : a.status === "active" ? (
+                            <Clock size={16} />
+                          ) : (
+                            t.id
+                          )}
+                        </span>
+                        <strong>{t.name}</strong>
+                      </td>
+                      <td>
+                        {t.predecessors.map((p) => linkLabel(p)).join(", ") ||
+                          "None"}
+                      </td>
+                      <td>
+                        {t.supplierWait
+                          ? "Supplier wait · no staff"
+                          : t.resources.join(", ") || "Unassigned"}
+                      </td>
+                      <td>
+                        <div className="inline-progress">
+                          <i
+                            style={{
+                              width: `${(a.worked / t.duration) * 100}%`,
+                            }}
+                          />
+                        </div>
+                        <small>
+                          {activityLabel(run, t)} · {a.worked}/{t.duration}{" "}
+                          working days
+                        </small>
+                      </td>
+                      <td>
+                        {p
+                          ? `D${p.startDay}–${p.finishDay}`
+                          : "Added by decision"}
+                      </td>
+                      <td>
+                        D{f.startDay}–{f.finishDay}
+                      </td>
+                      <td>
+                        <span className="station-tag">
+                          <MapPin size={12} />
+                          {stationRoom(run, t)}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       <p className="footnote">
         Choose an activity to inspect its cost, dependencies and decision
         history.

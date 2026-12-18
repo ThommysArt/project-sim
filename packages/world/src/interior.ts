@@ -2,6 +2,8 @@ import * as T from "three";
 import { Kit, joint, decal, texture } from "./bricks";
 import { team, zones, zoneIds } from "./office";
 import { Navigation } from "./navigation";
+import type { Layout } from "./stations";
+import { floorPlan } from "./floorPlan";
 
 const cream = 0xf5dfbd,
   wood = 0xb36a40,
@@ -9,7 +11,7 @@ const cream = 0xf5dfbd,
   ink = 0x292f39,
   white = 0xf9f6ec,
   steel = 0x9ba7ae;
-export function buildOffice(scene: T.Scene) {
+export function buildOffice(scene: T.Scene, layout?: Layout) {
   const kits = Array.from({ length: 5 }, () => new Kit());
   const grid = Array<string>(360 * 195).fill("1");
   let k = kits[0];
@@ -255,8 +257,116 @@ export function buildOffice(scene: T.Scene) {
       -0.45;
     papers(x, 1.87, z - 0.132, 2);
   }
+  const plan = layout ? floorPlan(layout) : undefined;
+  const lights = new Map<string, T.MeshStandardMaterial[]>();
+  function finish() {
+    for (const kit of kits) {
+      scene.add(kit.group);
+      kit.update();
+    }
+    return {
+      kits,
+      plan,
+      lights,
+      nav: new Navigation({
+        width: 36,
+        height: 19.5,
+        cols: 360,
+        rows: 195,
+        cell: 0.1,
+        grid: grid.join(""),
+      }),
+    };
+  }
   // The cutaway is built in depth bands. Hide foreground bands for conversations.
   b(0x85bc52, 18, -0.368, 10, 120, 0.4, 100);
+  if (plan) {
+    const { left, right, top, bottom } = plan;
+    for (let i = 0; i < grid.length; i++) {
+      const x = (i % 360) / 10,
+        z = Math.floor(i / 360) / 10;
+      if (
+        x < left + 0.4 ||
+        x > right - 0.4 ||
+        z < top + 0.35 ||
+        z > bottom - 0.35
+      )
+        grid[i] = "0";
+    }
+    b(
+      0xe4cc9d,
+      (left + right) / 2,
+      -0.09,
+      (top + bottom) / 2,
+      right - left,
+      0.18,
+      bottom - top,
+    );
+    for (let x = left + 0.25; x < right; x += 0.5)
+      for (let z = top + 0.25; z < bottom; z += 0.5)
+        k.part("stud", k.group, 0xe6cf9e, x, 0.022, z, 0.302, 0.062, 0.302);
+    for (const x of [left - 1.6, right + 1.6])
+      for (let z = top; z < bottom; z += 4) plant(x, z);
+    for (const { id, center, top: z, row, sign, x, z: seatZ } of plan.rooms) {
+      k = kits[row + 1];
+      // Separate work bays while keeping the rear cross aisle and both
+      // doorways clear. Never seal a room based on work or staffing state.
+      wall(center - 3.68, z + 2.25, 0.14, 4.5);
+      if (center + 3.75 === right) wall(center + 3.68, z + 2.25, 0.14, 4.5);
+      for (const side of [-1, 1])
+        wall(center + side * 2.35, z + 0.12, 2.7, 0.22);
+      const labelX = center - 1.95;
+      b(white, labelX, 2.34, z + 0.28, 3.54, 0.59, 0.131);
+      decal(
+        k.group,
+        texture(512, 80, (c) => {
+          c.fillStyle = "#27303b";
+          c.textAlign = "center";
+          c.font = "bold 49px sans-serif";
+          c.fillText(sign.label.toUpperCase(), 256, 60, 485);
+        }),
+        labelX,
+        2.34,
+        z + 0.36,
+        3.52,
+        0.54,
+      );
+      const lamps: T.MeshStandardMaterial[] = [];
+      lights.set(id, lamps);
+      const count = Math.min(2, sign.seats);
+      for (let seat = 0; seat < count; seat++) {
+        const sx = seat === 0 ? x : center + 1.9;
+        if (id === "legal" || id === "client" || id === "exec") {
+          desk(sx, z + 1.66, 2.65, 1.22);
+          papers(sx - 0.45, 0.966, z + 1.7);
+          mug(sx + 0.7, 0.98, z + 1.7);
+        } else terminal(sx, z + 1.66, false);
+        chair(sx, seatZ, Math.PI);
+        const material = new T.MeshStandardMaterial({
+          color: 0x42d8d1,
+          emissive: 0x127c74,
+        });
+        const lamp = new T.Mesh(new T.BoxGeometry(0.4, 0.13, 0.2), material);
+        lamp.position.set(sx + 1, 1.04, z + 2.12);
+        k.group.add(lamp);
+        lamps.push(material);
+      }
+      if (count === 1) {
+        if (id === "lobby" || id === "hr")
+          board(center + 2.1, z + 0.31, sign.label, 2.7);
+        else windowAt(center + 2.2, z + 0.32, 2.32);
+        if (id === "legal" || id === "it") cabinet(center + 2.75, z + 1.5);
+        plant(center + 1.65, z + 1.45);
+      }
+    }
+    k = kits[4];
+    for (const s of [-1, 1]) {
+      const span = (s < 0 ? 18 - left : right - 18) - 1.12;
+      b(0xb89569, 18 + s * (1.12 + span / 2), 0.23, bottom, span, 0.45, 0.2);
+      plant(18 + s * 2.8, bottom - 0.7);
+    }
+    return finish();
+  }
   b(0xe4cc9d, 18, -0.09, 9.75, 36, 0.18, 19.5);
   for (let i = -12; i < 85; i++)
     for (let j = -10; j < 55; j++) {
@@ -294,7 +404,8 @@ export function buildOffice(scene: T.Scene) {
     }
   b(0xccc6b6, 18, -0.102, 23, 8, 0.112, 7);
   for (const id of zoneIds) {
-    const [, x, z, w, title] = zones[id];
+    const [, x, z, w, standard] = zones[id];
+    const title = standard;
     k = kits[1 + z / 6.5];
     const center = x + w / 2;
     if (z === 0 || x !== 13) {
@@ -452,19 +563,5 @@ export function buildOffice(scene: T.Scene) {
   }
   b(0x5d6570, 18, 2.612, 19.69, 4.478, 0.177, 0.318);
   for (const x of [14.57, 21.43]) plant(x, 20.697);
-  for (const kit of kits) {
-    scene.add(kit.group);
-    kit.update();
-  }
-  return {
-    kits,
-    nav: new Navigation({
-      width: 36,
-      height: 19.5,
-      cols: 360,
-      rows: 195,
-      cell: 0.1,
-      grid: grid.join(""),
-    }),
-  };
+  return finish();
 }

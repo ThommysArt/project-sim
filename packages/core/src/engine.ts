@@ -1,10 +1,15 @@
 import {
+  availabilitySchema,
+  followUpSchema,
+  type FollowUp,
+  type Availability,
   validateCase,
   type Effects,
   type Task,
   type ProjectCase,
   type RunState,
 } from "./model";
+import { activeAllocation, capacity, reviewDue, lost } from "./availability";
 
 export function seededValue(seed: number, key: string) {
   let h = seed >>> 0;
@@ -20,6 +25,7 @@ export function createRun(
   value: ProjectCase,
   startDate: string,
   seed = 42,
+  availability: Availability[] = [],
 ): RunState {
   const project = validateCase(value);
   if (
@@ -30,6 +36,9 @@ export function createRun(
     throw new Error("Choose a valid project start date.");
   if (!Number.isSafeInteger(seed)) throw new Error("Seed must be an integer.");
   return {
+    ...(availability.length
+      ? { availability: structuredClone(availability) }
+      : {}),
     project: structuredClone(project),
     original: structuredClone(project),
     seed,
@@ -85,7 +94,7 @@ export function dependenciesMet(run: RunState, task: Task, day = run.day + 1) {
     const finish =
       activity.status === "done" && activity.finishDay !== null
         ? activity.finishDay
-        : start + pred.duration - 1;
+        : Math.max(start, run.day + 1) + pred.duration - activity.worked - 1;
     const lag = link.lagDays;
     let earliest: number;
     switch (link.type) {
@@ -127,6 +136,7 @@ export function advanceRun(
       : run.project.tasks;
   let progressed = false;
   while (run.day < targetDay && run.status !== "completed") {
+    if (reviewDue(run)) break;
     const ready = () =>
       run.project.tasks.filter(
         (t) =>
@@ -135,6 +145,17 @@ export function advanceRun(
           dependenciesMet(run, t),
       );
     const candidates = ready();
+    if (!options.ignoreEvents) {
+      for (const event of run.project.events) {
+        const selected = run.decisions[event.id];
+        if (!selected || run.observedRisks?.includes(event.id)) continue;
+        const gate = event.options.find((o) => o.id === selected)?.risk
+          ?.atTaskId;
+        if (gate && candidates.some((t) => t.id === gate)) {
+          (run.observedRisks ??= []).push(event.id);
+        }
+      }
+    }
     const due = run.deferredEffects.filter((e) =>
       candidates.some((t) => t.id === e.taskId),
     );
@@ -172,10 +193,7 @@ export function advanceRun(
       }
     }
     const day = run.day + 1;
-    const usage: Record<string, number> = {};
-    for (const task of run.project.tasks)
-      if (run.activities[task.id].status === "active")
-        for (const r of task.resources) usage[r] = (usage[r] || 0) + 1;
+    const { usage, paused } = activeAllocation(run, day);
     // Typed links can make a task start on the same day its predecessor does
     // (SS/FF/SF and leads), so activation repeats until no task can start.
     const blockedToday = new Set<string>();
@@ -192,9 +210,7 @@ export function advanceRun(
           continue;
         if (
           task.resources.some(
-            (id) =>
-              (usage[id] || 0) >=
-              (run.project.resources.find((r) => r.id === id)?.capacity || 1),
+            (id) => (usage[id] || 0) >= capacity(run, id, day),
           )
         ) {
           blockedToday.add(task.id);
@@ -221,6 +237,11 @@ export function advanceRun(
     for (const task of run.project.tasks) {
       const activity = run.activities[task.id];
       if (activity.status !== "active") continue;
+      if (paused.has(task.id)) {
+        activity.blockedDays++;
+        (activity.pausedDays ??= []).push(day);
+        continue;
+      }
       activity.worked++;
       const spent = Math.floor(
         (activity.worked * task.costCents) / task.duration,
@@ -262,8 +283,7 @@ function recordWait(
   const task = run.project.tasks.find((t) => t.id === id)!;
   const waits = (run.activities[id].waits ??= []);
   for (const resource of task.resources) {
-    const pool = run.project.resources.find((r) => r.id === resource)!;
-    if ((usage[resource] ?? 0) < pool.capacity) continue;
+    if ((usage[resource] ?? 0) < capacity(run, resource, day)) continue;
     const holders = run.project.tasks
       .filter(
         (t) =>
@@ -369,7 +389,12 @@ function applyEffects(run: RunState, effects: Effects) {
   run.escapedDefects += effects.escapedDefects;
 
   if (effects.note)
-    run.log.push({ day: run.day, type: "note", message: effects.note });
+    run.log.push({
+      day: run.day,
+      type: "note",
+      messageId: "effect.note",
+      message: effects.note,
+    });
 }
 // Preview only committed effects. Never draw or reveal a seeded outcome.
 export function previewDecision(input: RunState, optionId: string) {
@@ -378,13 +403,19 @@ export function previewDecision(input: RunState, optionId: string) {
   if (!option) throw new Error("No matching pending response.");
   const copy = structuredClone(input);
   applyEffects(copy, option.effects);
+  applyAbsence(copy, event!, optionId);
   validateCase({ ...copy.project, events: [] });
   return forecast(copy);
 }
 export function activityLabel(run: RunState, t: Task) {
   const a = run.activities[t.id];
   if (a.status === "done") return "Complete";
-  if (a.status === "active") return t.supplierWait ? "Waiting" : "Working";
+  if (a.status === "active")
+    return activeAllocation(run).paused.has(t.id)
+      ? "Blocked"
+      : t.supplierWait
+        ? "Waiting"
+        : "Working";
   if (!dependenciesMet(run, t)) return "Blocked";
   if (a.releaseDay > run.day + 1 || t.supplierWait) return "Waiting";
   if (
@@ -393,19 +424,36 @@ export function activityLabel(run: RunState, t: Task) {
     )
   )
     return "Decision";
-  if (
-    t.resources.some(
-      (id) =>
-        run.project.tasks.filter(
-          (other) =>
-            other.resources.includes(id) &&
-            run.activities[other.id].status === "active",
-        ).length >=
-        (run.project.resources.find((r) => r.id === id)?.capacity ?? 1),
-    )
-  )
+  const { usage } = activeAllocation(run);
+  if (t.resources.some((id) => (usage[id] ?? 0) >= capacity(run, id)))
     return "Blocked";
   return "Ready";
+}
+function applyAbsence(
+  run: RunState,
+  event: ProjectCase["events"][number],
+  optionId: string,
+) {
+  const absence = event.absence;
+  if (!absence) return;
+  const task = run.project.tasks.find((t) => t.id === event.taskId)!;
+  const cover = optionId === absence.coverOption;
+  // Early reservations take effect when the assignment would start.
+  const start =
+    cover && !dependenciesMet(run, task)
+      ? forecast(run).activities[task.id].startDay!
+      : run.day + 1;
+  const a: Availability = {
+    resource: absence.resource,
+    start,
+    returnDay: start + absence.days,
+    seats: 1,
+    reason: "absence",
+    policy: "pause",
+    cover,
+    eventId: event.id,
+  };
+  (run.availability ??= []).push(a);
 }
 export function chooseDecision(
   input: RunState,
@@ -432,9 +480,15 @@ export function chooseDecision(
       eventId,
       optionId,
       approvedBy: concession.approver,
+      messageId: "approval",
+      parameters: {
+        approver: concession.approver,
+        description: concession.description,
+      },
       message: `Acceptance concession approved by ${concession.approver}: ${concession.description}`,
     });
   applyEffects(run, option.effects);
+  applyAbsence(run, event, optionId);
   run.log.push({
     day: run.day,
     type: "decision",
@@ -492,6 +546,11 @@ export function forecast(run: RunState) {
     deferredEffects: [],
     status: "running" as const,
   };
+  // An open absence has a mandatory review after one day. Only the
+  // conditional projection assumes a return at that review.
+  for (const a of copy.availability ?? [])
+    if (a.returnDay === null && lost(a))
+      a.returnDay = Math.max(a.start + 1, run.day + 1);
   return advanceRun(copy, 10000, { ignoreEvents: true });
 }
 export function workingDate(
@@ -524,13 +583,25 @@ export function workingDayIndex(
   }
   return count;
 }
-export function money(cents: number, currency = "EUR") {
-  return new Intl.NumberFormat(currency === "EUR" ? "fr-FR" : undefined, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: cents % 100 ? 2 : 0,
-    maximumFractionDigits: 2,
-  }).format(cents / 100);
+export function money(cents: number, currency = "EUR", locale?: string) {
+  const selected =
+    locale ??
+    (typeof document !== "undefined"
+      ? document.documentElement.dataset.locale
+      : undefined);
+  return new Intl.NumberFormat(
+    selected ?? (currency === "EUR" ? "fr-FR" : undefined),
+    {
+      style: "currency",
+      currency,
+      currencyDisplay:
+        selected && ["CAD", "AUD", "USD"].includes(currency)
+          ? "code"
+          : "symbol",
+      minimumFractionDigits: cents % 100 ? 2 : 0,
+      maximumFractionDigits: 2,
+    },
+  ).format(cents / 100);
 }
 export function report(run: RunState) {
   const plan = baseline(run.original, run.startDate);
@@ -557,12 +628,111 @@ export function report(run: RunState) {
 }
 
 export type PlanAction = {
-  kind: "priority" | "defer" | "reserve";
+  kind:
+    "priority" | "defer" | "reserve" | "availability" | "return" | "followUp";
+  followUp?: FollowUp;
   target: string;
+  interval?: Availability;
 };
 export function planChange(input: RunState, action: PlanAction): RunState {
+  if (action.kind === "followUp") {
+    const index = Number(action.target);
+    if (
+      !Number.isSafeInteger(index) ||
+      String(index) !== action.target ||
+      !input.log[index]
+    )
+      throw Error("Unknown evidence.");
+    const followUp = followUpSchema.parse(action.followUp);
+    return {
+      ...input,
+      version: input.version + 1,
+      followUps: { ...input.followUps, [index]: followUp },
+    };
+  }
   if (input.status !== "running" || input.pendingEventId)
     throw new Error("Resolve open decisions before changing the plan.");
+  if (action.kind === "availability" || action.kind === "return") {
+    const run = structuredClone(input);
+    const pool = run.project.resources.find((r) => r.id === action.target);
+    if (!pool) throw new Error("Unknown resource.");
+    const list = (run.availability ??= []);
+    let message: string;
+    if (action.kind === "return") {
+      const current = list.find(
+        (a) =>
+          a.resource === pool.id && a.returnDay === null && a.start <= run.day,
+      );
+      if (!current) throw new Error("No open interval.");
+      current.returnDay = run.day + 1;
+      message = pool.name + " · Return D" + current.returnDay;
+    } else {
+      const a = availabilitySchema.parse(action.interval);
+      if (
+        a.policy === "continue" &&
+        !run.project.tasks.some(
+          (t) => t.autonomousAfterStart && t.resources.includes(pool.id),
+        )
+      )
+        throw Error(
+          "Active work may continue only for tasks explicitly marked independent after start.",
+        );
+      if (
+        a.eventId ||
+        a.resource !== pool.id ||
+        a.start <= run.day ||
+        (a.returnDay ?? Infinity) <= a.start ||
+        a.seats > pool.capacity ||
+        list.some(
+          (b) =>
+            b.resource === a.resource &&
+            b.start < (a.returnDay ?? Infinity) &&
+            a.start < (b.returnDay ?? Infinity),
+        )
+      )
+        throw new Error("Check dates, capacity and overlapping intervals.");
+      list.push(a);
+      message =
+        pool.name +
+        " · " +
+        a.reason +
+        " D" +
+        a.start +
+        " · " +
+        (a.returnDay ? "Return D" + a.returnDay : "Return unknown") +
+        (a.cover ? " · Qualified cover" : "");
+    }
+    const before = forecast(input),
+      after = forecast(run);
+    const affectedTasks = run.project.tasks
+      .filter((t) => {
+        const old = before.activities[t.id],
+          next = after.activities[t.id];
+        return (
+          old.startDay !== next.startDay || old.finishDay !== next.finishDay
+        );
+      })
+      .map((t) => t.id);
+    run.log.push({
+      day: run.day,
+      type: "note",
+      message,
+      affectedTasks,
+      messageId:
+        action.kind === "return" ? "availability.return" : "availability.set",
+      parameters: {
+        resource: pool.id,
+        start: action.interval?.start ?? run.day + 1,
+      },
+      impact: {
+        before: before.day,
+        after: after.day,
+        cost: after.spentCents - before.spentCents,
+      },
+    });
+    run.version++;
+    return run;
+  }
   if (action.kind === "reserve") {
     const event = input.project.events.find((e) => e.id === action.target);
     const option = event?.options.find((o) => o.reserveEarly);
@@ -582,6 +752,7 @@ export function planChange(input: RunState, action: PlanAction): RunState {
       day: run.day,
       type: "note",
       eventId: event.id,
+      messageId: "plan.reserve",
       message:
         "Qualified cover reserved before the disruption. The original resource plan stays on schedule.",
     });
@@ -618,6 +789,7 @@ export function planChange(input: RunState, action: PlanAction): RunState {
     type: "note",
     day: run.day,
     taskId: task.id,
+    messageId: action.kind === "priority" ? "plan.priority" : "plan.defer",
     message,
     impact: delta,
   });

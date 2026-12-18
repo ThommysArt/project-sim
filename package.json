@@ -10,7 +10,7 @@
     "dev:inference": "uv run --project services/inference --extra ai python services/inference/server.py",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "test:imports": "uv run --project services/inference --locked python -m unittest discover -s services/inference -p 'test_*.py'",
+    "test:imports": "uv run --project services/inference --locked python -m unittest discover -s services/inference -p \"test_*.py\"",
     "check": "pnpm test && pnpm build && pnpm test:imports",
     "test:e2e": "playwright test",
     "test:backend": "vitest run tests/integration/backend.test.ts"

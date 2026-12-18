@@ -31,6 +31,8 @@ test("inspect the schedule and dependencies from Activities", async ({
     .evaluateAll((edges) => edges.map((edge) => edge.getTotalLength()));
   expect(lengths.length).toBeGreaterThan(0);
   expect(Math.min(...lengths)).toBeGreaterThan(0);
+  await expect(map).toBeInViewport({ ratio: 0.99 });
+  await button("Reset zoom").click();
   await button("Zoom out").click();
   await expect(button("Reset zoom")).toHaveText("80%");
   await button("Fit diagram").click();

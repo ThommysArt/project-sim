@@ -1,8 +1,29 @@
 import { stationZone } from "./office";
 import { test, expect } from "vitest";
-import { roomStates, stationTasks } from "./stations";
+import { roomStates, stationTasks, officeLayout } from "./stations";
 import { teachingCases } from "../../core/src/cases";
 import { advanceRun, createRun, chooseDecision } from "../../core/src/engine";
+test("layouts use assignments, not translated roles, and reserve branch work", () => {
+  const [sensor, migration, lab] = teachingCases.map((c) =>
+    createRun(c, "2026-01-05"),
+  );
+  expect(officeLayout(lab).dev).toBeUndefined();
+  expect(officeLayout(sensor).marketing).toBeUndefined();
+  expect(officeLayout(migration).dev).toBeDefined();
+  const before = officeLayout(sensor);
+  sensor.original.resources.forEach((r) => (r.name = "autre fonction"));
+  expect(officeLayout(sensor)).toEqual(before);
+  expect(
+    officeLayout(
+      chooseDecision(
+        advanceRun(sensor, 100),
+        "supplier-delay",
+        "substitute",
+        true,
+      ),
+    ),
+  ).toEqual(before);
+});
 
 test("only a pending decision marks a station as urgent, including shared rooms", () => {
   const start = createRun(teachingCases[0], "2026-11-25");

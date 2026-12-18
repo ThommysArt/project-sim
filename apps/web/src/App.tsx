@@ -62,6 +62,13 @@ import {
   type WorldSettings,
 } from "./worldSettings";
 import { Calendar } from "./Calendar";
+import { Closure } from "./Closure";
+import { reviewDue, lost } from "@aspen/core";
+import "./learning.css";
+import { Preferences } from "./Preferences";
+import { useLanguage, protectContent } from "./locale";
+import { charterText } from "@aspen/core";
+import { translate } from "./locale";
 import { type PlanAction, planChange } from "@aspen/core";
 import { Investigation, StationEvidence, ChangeList } from "./Operations";
 import { stationChanges, type StationChange } from "@aspen/core";
@@ -138,6 +145,7 @@ export function App({
     [approved, setApproved] = useState(false),
     [selectedOption, setSelectedOption] = useState("");
   const [controller, setController] = useState(loadControllerSettings);
+  const [ending, setEnding] = useState(false);
   const [overnight, setOvernight] = useState(false);
   const [worldSettings, setWorldSettings] = useState(loadWorldSettings);
   const app = useRef<HTMLDivElement>(null);
@@ -159,6 +167,8 @@ export function App({
     ...teachingCases,
     ...(library || []).map((r) => r.document),
   ];
+  const language = useLanguage();
+  protectContent([...projects, ...(run ? [run.project] : [])]);
   const activeEvent = run?.project.events.find(
     (e) => e.id === run.pendingEventId,
   );
@@ -305,6 +315,15 @@ export function App({
   const onCommand = (
     command: ControllerCommand,
   ): ControllerFeedback | undefined => {
+    const reportDialog =
+      document.querySelector<HTMLDialogElement>(".pm-document[open]");
+    if (reportDialog) {
+      if (command === "back") {
+        reportDialog.close();
+        return "back";
+      }
+      return;
+    }
     if (overnight) {
       setOvernight(false);
       return;
@@ -344,9 +363,30 @@ export function App({
     onCommand,
   });
   useEffect(() => {
-    if (records && activeId && records.some((r) => r._id === activeId))
+    if (records && activeId && run) {
       setView("play");
+      const saved = sessionStorage.getItem(activeRunKey + ".view." + activeId);
+      if (saved) {
+        try {
+          const context = JSON.parse(saved);
+          if (tabs.some((t) => t.id === context.tab)) setTab(context.tab);
+          if (context.taskId)
+            setTask(
+              run.project.tasks.find((t) => t.id === context.taskId) ?? null,
+            );
+        } catch {
+          /* Ignore obsolete navigation preferences. */
+        }
+      }
+    }
   }, [records === undefined]);
+  useEffect(() => {
+    if (playing)
+      sessionStorage.setItem(
+        activeRunKey + ".view." + activeId,
+        JSON.stringify({ tab, taskId: task?.id }),
+      );
+  }, [playing, tab, task?.id, activeId]);
   useEffect(() => {
     setConsult(false);
     setContact("lobby");
@@ -367,6 +407,7 @@ export function App({
     }
   };
   const activate = (id: string) => {
+    setEnding(false);
     setActiveId(id);
     localStorage.setItem(activeRunKey, id);
     setView("play");
@@ -397,6 +438,11 @@ export function App({
   }, [overnight]);
   const advanceTo = (targetDay: number) => {
     if (!record || !run) return;
+    if (reviewDue(run)) {
+      setTask(null);
+      setTab("resources");
+      return;
+    }
     void act(async () => {
       const next = await advance({
         id: record._id,
@@ -412,6 +458,7 @@ export function App({
         );
       }
       if (
+        next.status !== "completed" &&
         targetDay === run.day + 1 &&
         next.day > run.day &&
         world.current &&
@@ -419,7 +466,12 @@ export function App({
       )
         setOvernight(true);
       playRunFeedback(run, next);
-      if (next.status === "completed") playSound("complete");
+      if (next.status === "completed" && run.status !== "completed") {
+        setFlash(false);
+        setUpdates(false);
+        setEnding(true);
+      }
+      if (reviewDue(next)) setTab("resources");
     });
   };
   const restart = () => {
@@ -479,7 +531,7 @@ export function App({
       case "activities":
         return <Activities run={run} onTask={selectTask} />;
       case "resources":
-        return <Resources run={run} />;
+        return <Resources run={run} onPlan={onPlan} busy={busy} />;
       case "budget":
         return <Budget run={run} />;
       case "risks":
@@ -487,6 +539,9 @@ export function App({
       case "reports":
         return (
           <Reports
+            runId={record!._id}
+            onPlan={onPlan}
+            busy={busy}
             run={run}
             otherRuns={(records || []).filter((r) => r._id !== activeId)}
             onReplay={restart}
@@ -523,7 +578,7 @@ export function App({
               }
             >
               <Ship
-                key={activeId}
+                key={activeId + language}
                 run={run}
                 saveKey={activeRunKey + ".office.1." + activeId}
                 inspection={
@@ -642,6 +697,7 @@ export function App({
                   aria-current={tab === id ? "page" : undefined}
                   onClick={() => {
                     if (investigating) dismiss();
+                    setEnding(false);
                     setTab(id);
                     if (id === "ship") world.current?.overview();
                   }}
@@ -961,6 +1017,25 @@ export function App({
             </table>
           </div>
           <div className="modal-actions">
+            <button
+              className="secondary-button"
+              translate="no"
+              onClick={() =>
+                download(
+                  inspect.id + "-charter.md",
+                  charterText(inspect, {
+                    fr: language === "fr",
+                    local: (text) =>
+                      inspect.origin === "teaching" ? translate(text) : text,
+                  }),
+                  "text/markdown",
+                )
+              }
+            >
+              {language === "fr"
+                ? "Télécharger la charte provisoire"
+                : "Download draft charter"}
+            </button>
             <button
               className="secondary-button"
               onClick={() => customize(inspect)}
@@ -1307,6 +1382,32 @@ export function App({
           </div>
         </Modal>
       )}
+      {playing && run?.status === "completed" && ending && !overlay && (
+        <Closure
+          run={run}
+          onClose={() => setEnding(false)}
+          onHome={() => {
+            setEnding(false);
+            setView("library");
+            localStorage.removeItem(activeRunKey);
+          }}
+          onReports={(compare) => {
+            setEnding(false);
+            setTab("reports");
+            if (compare)
+              requestAnimationFrame(() =>
+                document.getElementById("compare-replay")?.focus(),
+              );
+          }}
+        />
+      )}
+      {playing &&
+        run?.availability?.some((a) => a.returnDay === null && lost(a)) &&
+        !overlay && (
+          <button className="review-return" onClick={() => setTab("resources")}>
+            Return unknown · Forecast assumes return at review
+          </button>
+        )}
       {overlay === "settings" && (
         <SettingsPanel
           onClose={closeSettings}
@@ -1422,6 +1523,7 @@ function SettingsPanel({
   };
   return (
     <Modal title="Settings" wide onClose={onClose}>
+      <Preferences />
       <ControllerSettings settings={controller} onChange={onControllerChange} />
       <div className="settings-status">
         <span className={connected ? "positive" : "negative"}>

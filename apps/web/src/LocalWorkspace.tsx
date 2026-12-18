@@ -5,6 +5,8 @@ import {
   planChange,
   chooseDecision,
   createRun,
+  replayAvailability,
+  checkBaseCurrency,
   teachingCases,
   validateCase,
   type ProjectCase,
@@ -103,6 +105,10 @@ export function LocalWorkspace({ controls }: { controls?: ReactNode }) {
           activeRunKey: "aspen.local.activeRun",
           async saveCase({ document }) {
             const db = await database;
+            checkBaseCurrency(
+              document.currency,
+              (await db.get("cases", document.id))?.currency,
+            );
             await db.put("cases", validateCase(document));
             await changed();
           },
@@ -131,7 +137,14 @@ export function LocalWorkspace({ controls }: { controls?: ReactNode }) {
             const record = await db.get("runs", id);
             if (!record) throw new Error("Run not found.");
             const { original, startDate, seed } = record.state;
-            return insertRun(createRun(original, startDate, seed));
+            return insertRun(
+              createRun(
+                original,
+                startDate,
+                seed,
+                replayAvailability(record.state),
+              ),
+            );
           },
         });
       })

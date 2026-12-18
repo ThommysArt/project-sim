@@ -1,4 +1,4 @@
-import { money } from "./engine";
+import { minorUnits } from "./model";
 import {
   validateCase,
   type LinkType,
@@ -187,21 +187,14 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
       let pred = scalar(f.predecessors);
       let assigned = "";
       let predecessorLinksMap:
-        | Record<string, { type: LinkType; lagDays: number }>
-        | undefined;
+        Record<string, { type: LinkType; lagDays: number }> | undefined;
       let resourceCapacities: Record<string, number> | undefined;
       if (["pod", "xml"].includes(draft.source.format)) {
         if (Array.isArray(f.predecessors)) {
-          const links = new Map<
-            string,
-            { type: LinkType; lagDays: number }
-          >();
+          const links = new Map<string, { type: LinkType; lagDays: number }>();
           for (const link of predecessorLinks(t)) {
             const current = links.get(link.id);
-            if (
-              !current ||
-              Math.abs(link.lagDays) > Math.abs(current.lagDays)
-            )
+            if (!current || Math.abs(link.lagDays) > Math.abs(current.lagDays))
               links.set(link.id, { type: link.type, lagDays: link.lagDays });
           }
           pred = [...links.keys()].join(", ");
@@ -246,7 +239,9 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
         duration: durationDays(f.duration, f.duration_unit, hoursPerDay),
         cost,
         predecessors: pred,
-        ...(predecessorLinksMap ? { predecessorLinks: predecessorLinksMap } : {}),
+        ...(predecessorLinksMap
+          ? { predecessorLinks: predecessorLinksMap }
+          : {}),
         resources: assigned,
         ...(resourceCapacities ? { resourceCapacities } : {}),
         room: "Project Control Center",
@@ -298,7 +293,7 @@ export function projectFromRows(
     title: meta.title,
     description: meta.description,
     currency: meta.currency,
-    budgetCents: Math.round(number(meta.budget, "the project budget") * 100),
+    budgetCents: minorUnits(number(meta.budget, "the project budget")),
     deadlineDays: number(meta.deadline, "the deadline in working days"),
     ...(meta.plannedStartDate
       ? { plannedStartDate: meta.plannedStartDate }
@@ -318,8 +313,8 @@ export function projectFromRows(
         r.duration,
         `duration for ${r.name || r.id || "each activity"}`,
       ),
-      costCents: Math.round(
-        number(r.cost, `cost for ${r.name || r.id || "each activity"}`) * 100,
+      costCents: minorUnits(
+        number(r.cost, `cost for ${r.name || r.id || "each activity"}`),
       ),
       predecessors: r.predecessors
         .split(",")
@@ -339,7 +334,4 @@ export function projectFromRows(
     events: [],
     assumptions: meta.assumptions || [],
   });
-}
-export function charterText(project: ProjectCase) {
-  return `# ${project.title}\n\n${project.description}\n\n## Objectives and scope\n\n${project.tasks.map((t) => `- ${t.name}`).join("\n")}\n\n## Constraints\n\nBudget: ${money(project.budgetCents, project.currency)}\nDeadline: ${project.deadlineDays} working days\n\n## Resources\n\n${project.resources.map((r) => `- ${r.name}: capacity ${r.capacity}`).join("\n")}\n\n## Assumptions\n\n${project.assumptions.map((a) => `- ${a}`).join("\n")}\n\n## Risks and responses\n\n${project.events.map((e) => `### ${e.title}\n\n${e.description}\n\n${e.options.map((o) => `- ${o.title}: ${o.description}`).join("\n")}`).join("\n\n") || "No risk events have been defined. Review required."}\n\n## Approval\n\nPrepared from the reviewed project case. Sponsor and project manager approval remain to be recorded.\n`;
 }

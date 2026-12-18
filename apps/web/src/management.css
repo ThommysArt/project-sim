@@ -1,0 +1,280 @@
+.pm-summary,
+.pm-document,
+.pm-section {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.reports-panel .panel-heading {
+  flex-wrap: wrap;
+}
+.reports-panel .panel-heading .button-row {
+  flex-wrap: wrap;
+}
+.pm-summary .report-metrics > div {
+  min-width: 0;
+  padding: 0 12px;
+}
+.pm-table td {
+  overflow-wrap: anywhere;
+}
+.pm-table td:first-child {
+  font-weight: 600;
+}
+.pm-summary nav a {
+  padding: 5px 0;
+}
+.pm-table tr:nth-child(even) {
+  background: color-mix(in srgb, var(--panel) 40%, transparent);
+}
+.pm-table input,
+.pm-table select,
+.lesson-fields select {
+  max-width: 100%;
+}
+.pm-document .pm-tools button {
+  min-height: 40px;
+}
+@media (max-width: 600px) {
+  .pm-document .pm-tools {
+    gap: 6px;
+    padding: 8px;
+  }
+  .pm-document .pm-tools button {
+    padding: 7px;
+    font-size: 0.8rem;
+  }
+  .reports-panel .pm-summary .report-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .pm-summary .report-metrics > div {
+    padding: 4px 6px;
+  }
+  .reports-panel .panel-heading .button-row {
+    gap: 8px;
+  }
+  .reports-panel .panel-heading button {
+    white-space: normal;
+  }
+}
+.pm-summary .report-metrics strong {
+  display: block;
+}
+.pm-bars {
+  width: 100%;
+  height: 14px;
+  display: block;
+  margin: 4px 0;
+}
+.pm-bars rect {
+  fill: currentColor;
+}
+.pm-bars .pm-base {
+  fill: none;
+  stroke: currentColor;
+}
+.pm-spending td:not(:first-child),
+.pm-spending th:not(:first-child) {
+  text-align: right;
+}
+.pm-summary .report-metrics {
+  margin: 12px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  font-size: 0.86rem;
+}
+.pm-summary .report-metrics strong {
+  font-size: clamp(1rem, 1.4vw, 1.3rem);
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+.pm-next,
+.pm-summary nav,
+.pm-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+}
+.pm-next {
+  padding: 14px 18px;
+  background: var(--panel);
+  border-left: 4px solid var(--accent);
+}
+.pm-next span {
+  flex: 1 1 270px;
+}
+.pm-summary nav {
+  margin-top: 14px;
+}
+.pm-summary a,
+.learning a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.reports-panel [id] {
+  scroll-margin-top: 100px;
+}
+.reports-panel :target {
+  outline: 2px solid var(--accent);
+}
+.reports-panel :focus-visible,
+.pm-document :focus-visible,
+.schedule :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.reports-panel .primary-button:focus-visible,
+.pm-document .primary-button:focus-visible {
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--base);
+}
+.pm-document {
+  width: min(1060px, 96vw);
+  max-height: 92dvh;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--base);
+  color: var(--ink);
+  margin: auto;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+.pm-document::backdrop {
+  background: #020a1cce;
+}
+.pm-tools {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  padding: 12px 22px;
+  z-index: 1;
+}
+.pm-document article {
+  padding: clamp(14px, 3vw, 34px);
+}
+.pm-document header {
+  border-bottom: 2px solid var(--line);
+  padding-bottom: 10px;
+}
+.pm-document h1 {
+  font-size: 1.7rem;
+  margin: 10px 0;
+}
+.pm-document h2 {
+  font-size: 1.1rem;
+  margin: 16px 0;
+}
+.pm-section h3 {
+  margin: 22px 0 8px;
+  font-size: 1.05rem;
+}
+.pm-document p,
+.pm-section p {
+  margin: 7px 0;
+}
+.pm-table {
+  overflow: auto;
+}
+.pm-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.pm-table :is(td, th) {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 10px;
+  text-align: left;
+  white-space: normal;
+  vertical-align: top;
+  min-width: 82px;
+}
+.pm-table th {
+  color: inherit;
+  background: var(--panel);
+}
+.pm-performance :is(td, th):not(:first-child),
+.pm-changes :is(td, th):nth-last-child(-n + 2) {
+  text-align: right;
+}
+.lesson-fields textarea {
+  width: 100%;
+  display: block;
+  min-height: 75px;
+}
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 17mm 13mm 18mm;
+    @top-left {
+      content: "ASPEn";
+      font: 9pt sans-serif;
+    }
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font: 9pt sans-serif;
+    }
+  }
+  html:has(.pm-document[open]),
+  body:has(.pm-document[open]) {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    background: white !important;
+    color: black !important;
+  }
+  body:has(.pm-document[open]) > :not(.pm-document[open]),
+  .pm-tools {
+    display: none !important;
+  }
+  .pm-document[open] {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: white;
+    color: #101928;
+    font:
+      10pt/1.35 Arial,
+      sans-serif;
+    --line: #a0a9b5;
+    --panel: #edf1f5;
+  }
+  .pm-document::backdrop {
+    display: none;
+    background: none;
+  }
+  .pm-document article {
+    padding: 0;
+  }
+  .pm-document :is(h1, h2, h3, header) {
+    break-after: avoid;
+  }
+  .pm-document .pm-table {
+    overflow: visible;
+  }
+  .pm-document table {
+    table-layout: fixed;
+    font-size: 8.5pt;
+    min-width: 0;
+  }
+  .pm-document :is(th, td) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding: 5pt 3pt;
+    color: #101928;
+  }
+  .pm-document thead {
+    display: table-header-group;
+  }
+  .pm-document tr {
+    break-inside: avoid;
+  }
+}

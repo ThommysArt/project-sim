@@ -119,10 +119,13 @@ export function formatDate(
     year: "numeric",
   },
 ) {
-  return new Date(value + "T12:00:00Z").toLocaleDateString("en-GB", {
-    ...options,
-    timeZone: "UTC",
-  });
+  return new Date(value + "T12:00:00Z").toLocaleDateString(
+    document.documentElement.lang === "fr" ? "fr-FR" : "en-GB",
+    {
+      ...options,
+      timeZone: "UTC",
+    },
+  );
 }
 export const today = () => {
   const d = new Date();

@@ -3,6 +3,7 @@ import {
   type ProjectCase,
   type ProjectEvent,
 } from "@aspen/core";
+import { translate, useLanguage } from "./locale";
 
 export function DecisionEffects({
   project,
@@ -12,6 +13,11 @@ export function DecisionEffects({
   option: ProjectEvent["options"][number];
 }) {
   const summary = decisionSummary(project, option);
+  const french = useLanguage() === "fr";
+  const gate = option.risk?.atTaskId;
+  const task = [...project.tasks, ...option.effects.addTasks].find(
+    (t) => t.id === gate,
+  );
   return (
     <section className="decision-effects" aria-label="Decision effects">
       <h4>Defined effects</h4>
@@ -30,7 +36,19 @@ export function DecisionEffects({
       {summary.risk && (
         <>
           <h4>Risk exposure: {summary.risk.probability}</h4>
-          <p>{summary.risk.timing}, if triggered</p>
+          {french ? (
+            <p translate="no">
+              {gate
+                ? "Si le risque se réalise, ses effets s’appliquent avant le début de l’activité « " +
+                  (project.origin === "teaching"
+                    ? translate(task?.name ?? gate)
+                    : (task?.name ?? gate)) +
+                  " »."
+                : "Si le risque se réalise, ses effets s’appliquent dès la confirmation de la décision."}
+            </p>
+          ) : (
+            <p>{summary.risk.timing}, if triggered</p>
+          )}
           <ul>
             {summary.risk.effects.map((line, i) => (
               <li key={i}>{line}</li>

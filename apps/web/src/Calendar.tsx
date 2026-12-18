@@ -135,10 +135,13 @@ export function Calendar({
                 className={value === month ? "selected" : ""}
                 onClick={() => setMonth(value)}
               >
-                {d.toLocaleDateString("en-GB", {
-                  month: "short",
-                  timeZone: "UTC",
-                })}
+                {d.toLocaleDateString(
+                  document.documentElement.lang === "fr" ? "fr-FR" : "en-GB",
+                  {
+                    month: "short",
+                    timeZone: "UTC",
+                  },
+                )}
               </button>
             );
           })}

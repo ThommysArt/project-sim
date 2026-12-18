@@ -6,10 +6,7 @@ import {
   type RunState,
 } from "@aspen/core";
 import { useMemo } from "react";
-
-function workingDays(days: number) {
-  return `${days} working ${Math.abs(days) === 1 ? "day" : "days"}`;
-}
+import { historyMessage, scheduleText } from "./locale";
 
 export function Comparison({ run }: { run: RunState }) {
   const s = useMemo(() => report(run), [run]);
@@ -57,13 +54,8 @@ export function Comparison({ run }: { run: RunState }) {
               <td>{date(s.baselineDays)}</td>
               <td>{date(run.project.deadlineDays)} deadline</td>
               <td>{date(s.forecastDays)}</td>
-              <td>{workingDays(s.slippage)}</td>
-              <td>
-                {margin === 0
-                  ? "On deadline"
-                  : workingDays(Math.abs(margin)) +
-                    (margin < 0 ? " overdue" : " early")}
-              </td>
+              <td translate="no">{scheduleText("duration", s.slippage)}</td>
+              <td translate="no">{scheduleText("deadline.margin", margin)}</td>
             </tr>
           </tbody>
         </table>
@@ -139,18 +131,15 @@ export function Outcomes({ run }: { run: RunState }) {
                 l.impact && (
                   <tr key={i}>
                     <td>D{l.day}</td>
-                    <td>{l.message}</td>
+                    <td translate="no">{historyMessage(run, l)}</td>
                     <td>
                       D{l.impact.before} → D{l.impact.after}
                     </td>
-                    <td>
-                      {l.impact.after === l.impact.before
-                        ? "No change"
-                        : Math.abs(l.impact.after - l.impact.before) +
-                          " days " +
-                          (l.impact.after > l.impact.before
-                            ? "later"
-                            : "earlier")}
+                    <td translate="no">
+                      {scheduleText(
+                        "finish.change",
+                        l.impact.after - l.impact.before,
+                      )}
                     </td>
                     <td>{money(l.impact.cost, run.project.currency)}</td>
                   </tr>

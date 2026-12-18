@@ -35,12 +35,11 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await expect(page.locator(".here")).toHaveText("Project Control Center");
   await expect(page.locator(".map-plan button")).toHaveCount(5);
   await page.getByRole("button", { name: "Close map" }).click();
-  // The executive suite now opens directly onto project control.
+  // The sensor project has no executive suite north of project control.
   await page.keyboard.down("w");
-  await expect(page.locator(".ship-room")).toContainText(
-    "Executive Management",
-    { timeout: 15000 },
-  );
+  await expect(page.locator(".ship-room")).toContainText("Common area", {
+    timeout: 15000,
+  });
   await page.keyboard.up("w");
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(".career-calendar")).toBeVisible();
@@ -94,9 +93,16 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
     page.getByRole("heading", { name: "Project debrief", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".report-metrics")).toContainText("23");
-  await expect(page.locator(".report-metrics")).toContainText(/10\s000\s€/);
+  await expect(page.locator(".report-metrics")).toContainText("€10,000");
+  await expect(page.locator(".report-metrics")).toContainText(
+    "Headroom · 1 working day",
+  );
   await page.screenshot({ path: "/tmp/aspen-report.png", fullPage: true });
   await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Project debrief", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Aster Works", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("Minor office problems").selectOption("4");
   await page
@@ -132,7 +138,7 @@ test("teaching case: ship, event, calendar, final report, persistence and replay
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.locator(".report-metrics")).toContainText("20");
-  await expect(page.locator(".report-metrics")).toContainText(/10\s600\s€/);
+  await expect(page.locator(".report-metrics")).toContainText("€10,600");
   expect(errors).toEqual([]);
 });
 

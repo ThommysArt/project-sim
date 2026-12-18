@@ -508,6 +508,7 @@ export const teachingCases: ProjectCase[] = [
     events: [
       {
         id: "developer-absence",
+        absence: { resource: "Developer", days: 2, coverOption: "cover" },
         criterion: "Mapping defect corrected",
         evidenceTaskId: "I",
         taskId: "D",
@@ -1018,6 +1019,11 @@ export const teachingCases: ProjectCase[] = [
       },
       {
         id: "inspector-availability",
+        absence: {
+          resource: "Inspector",
+          days: 15,
+          coverOption: "deputy-inspector",
+        },
         taskId: "G",
         category: "Resources",
         title: "Certification inspector unavailable",

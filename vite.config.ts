@@ -4,9 +4,24 @@ import path from "node:path";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        name: "aspen-localized-jsx",
+        config() {
+          return { esbuild: { jsxImportSource: "@aspen/view" } };
+        },
+      },
+    ],
     optimizeDeps: {
+      exclude: [
+        "@aspen/view",
+        "@aspen/view/jsx-runtime",
+        "@aspen/view/jsx-dev-runtime",
+      ],
       include: [
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
         "@huggingface/tokenizers",
         "onnxruntime-web/wasm",
         "three",
@@ -21,6 +36,7 @@ export default defineConfig(({ mode }) => {
     worker: { format: "es" },
     resolve: {
       alias: {
+        "@aspen/view": path.resolve("apps/web/src/view"),
         "@aspen/core": path.resolve("packages/core/src/index.ts"),
         "@aspen/world": path.resolve("packages/world/src/index.ts"),
       },

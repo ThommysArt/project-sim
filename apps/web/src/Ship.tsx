@@ -1,4 +1,5 @@
 import { Board } from "./Operations";
+import { translate } from "./locale";
 import { baseline, type StationChange } from "@aspen/core";
 import {
   SupplierConversation,
@@ -54,6 +55,7 @@ import {
 } from "@aspen/core";
 import {
   stationTasks,
+  officeLayout,
   stationRoom,
   roomStates,
 } from "../../../packages/world/src/stations";
@@ -246,6 +248,7 @@ export function Ship({
     run.project.tasks.map((t) => [t.id, t.name]),
   );
   const states = roomStates(run);
+  const [layout] = useState(() => officeLayout(run));
   const roster = zoneIds.filter(
     (id) =>
       run.project.tasks.some((t) => stationZone(stationRoom(run, t)) === id) ||
@@ -276,6 +279,14 @@ export function Ship({
             : "Required: " + (related.resources.join(", ") || "no staff") + ".")
       : "No unfinished assignment in this department.";
   const talk = (person: Person) => {
+    const assignments = stationTasks(run).filter(
+      (t) => stationZone(t.room) === person.zone,
+    );
+    const away = assignments.find((t) => t.empty);
+    if (away && !assignments.some((t) => !t.empty && t.status === "active")) {
+      onTask(run.project.tasks.find((t) => t.id === away.id)!);
+      return;
+    }
     if (operations && !shiftsEnabled) {
       if (
         pending?.id === "supplier-delay" &&
@@ -333,6 +344,14 @@ export function Ship({
           },
           () => setReady(true),
           (n) => callbacks.current.talk(n),
+          Object.fromEntries(
+            Object.entries(layout).map(([id, m]) => [
+              id,
+              { ...m, label: translate(m.label) },
+            ]),
+          ),
+          translate,
+          saveKey + ".position",
         );
       })
       .catch(() => {
@@ -343,7 +362,7 @@ export function Ship({
       world.current?.destroy();
       world.current = null;
     };
-  }, [world]);
+  }, [world, layout]);
   useEffect(() => {
     world.current?.setTasks(
       stationTasks(run).map((t) => ({
@@ -512,6 +531,16 @@ export function Ship({
               </span>
             )}
             {pending && !person && <span>Project decision required</span>}
+            {run.status !== "completed" &&
+              run.availability?.some(
+                (a) =>
+                  a.start <= run.day + 1 &&
+                  (!a.returnDay || a.returnDay > run.day + 1),
+              ) && (
+                <span className="availability-day">
+                  Availability for next working day D{run.day + 1}
+                </span>
+              )}
           </div>
           <div className="office-controls">
             <button aria-label="Settings" onClick={onSettings}>
@@ -806,7 +835,7 @@ export function Ship({
                       }}
                     >
                       <MessagesSquare size={16} />
-                      {zones[id][0]}
+                      {layout[id]?.label ?? zones[id][0]}
                       <small>{lead(id).name}</small>
                     </button>
                   ))}
@@ -816,18 +845,24 @@ export function Ship({
                   <span className="here">{room}</span>
                 </h3>
                 <div className="station-grid">
-                  {Object.entries(states).map(([name, state]) => (
-                    <button
-                      key={name}
-                      onClick={() => {
-                        close();
-                        world.current?.locate(name);
-                      }}
-                    >
-                      {name}
-                      <small>{state}</small>
-                    </button>
-                  ))}
+                  {Object.entries(states)
+                    .filter(([name]) => !!layout[stationZone(name)!])
+                    .map(([name, state]) => (
+                      <button
+                        key={name}
+                        onClick={() => {
+                          close();
+                          world.current?.locate(name);
+                        }}
+                      >
+                        {layout[stationZone(name)!]?.label}
+                        <small>
+                          {roster.includes(stationZone(name)!)
+                            ? state
+                            : "Inactive"}
+                        </small>
+                      </button>
+                    ))}
                 </div>
                 <p>
                   Click a colleague to talk, or walk to a station and press{" "}

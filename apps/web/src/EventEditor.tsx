@@ -1,5 +1,6 @@
 import {
   effectsSchema,
+  minorUnits,
   type ProjectEvent,
   type TaskRow,
   type Effects,
@@ -99,8 +100,8 @@ export function EventEditor({ rules, setRules, rows, currency }: Props) {
                         onChange={(e) =>
                           apply(
                             (f) =>
-                              (f.immediateCostCents = Math.round(
-                                Number(e.target.value) * 100,
+                              (f.immediateCostCents = minorUnits(
+                                Number(e.target.value),
                               )),
                           )
                         }
@@ -146,8 +147,8 @@ export function EventEditor({ rules, setRules, rows, currency }: Props) {
                             onChange={(e) =>
                               apply(
                                 (f) =>
-                                  (f.taskChanges[k].costDeltaCents = Math.round(
-                                    Number(e.target.value) * 100,
+                                  (f.taskChanges[k].costDeltaCents = minorUnits(
+                                    Number(e.target.value),
                                   )),
                               )
                             }

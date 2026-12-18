@@ -16,7 +16,7 @@ import {
   type Zone,
 } from "./office";
 import { crises, type Office } from "./crises";
-import type { stationTasks } from "./stations";
+import type { stationTasks, Layout } from "./stations";
 
 type Task = Pick<
   ReturnType<typeof stationTasks>[number],
@@ -27,6 +27,9 @@ type Task = Pick<
   stationLabel?: string;
   changed?: boolean;
   approval?: boolean;
+  badge?: string;
+  empty?: boolean;
+  resources?: ReturnType<typeof stationTasks>[number]["resources"];
 };
 export type WorldHandle = ReturnType<typeof createShip>;
 export function createShip(
@@ -35,6 +38,9 @@ export function createShip(
   onInteract: (id: string) => void,
   onReady: () => void,
   onTalk: (person: Person) => void = () => {},
+  layout?: Layout,
+  translate: (s: string) => string = (s) => s,
+  positionKey?: string,
 ) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(34, 1, 0.3, 80);
@@ -90,7 +96,9 @@ export function createShip(
     ambient.color.setHex(0xfffaff).lerp(new T.Color(0x779bff), night);
     renderer.shadowMap.needsUpdate = true;
   }
-  const { kits, nav } = buildOffice(scene);
+  const { kits, nav, plan, lights } = buildOffice(scene, layout);
+  const locateZone = plan?.zone ?? zoneAt;
+  const place = (p: Person) => plan?.seat(p) ?? p;
   const actors = new Kit();
   scene.add(actors.group);
   const prints = new Map<string, T.Texture>();
@@ -98,21 +106,29 @@ export function createShip(
     for (const glasses of [false, true])
       prints.set(mood + glasses, face(mood, glasses));
   const player = figure(actors);
-  const people = [...team, manager].map((n) => {
+  const people = [...team, manager].map((original) => {
+    const n = place(original);
     const f = figure(actors, n);
     f.base.position.set(n.x, 0, n.z);
     const marker = document.createElement("button");
     marker.className = "npc-hit";
     marker.setAttribute(
       "aria-label",
-      "Talk to " + n.name + " · " + zones[n.zone][0],
+      translate("Talk to") +
+        " " +
+        n.name +
+        " · " +
+        (layout?.[n.zone]?.label ?? translate(zones[n.zone][0])),
     );
-    marker.addEventListener("click", () => onTalk(n));
+    marker.addEventListener("click", () => onTalk(original));
     parent.append(marker);
     let commute: T.CatmullRomCurve3 | undefined;
     function routeHome() {
       if (!commute) {
-        const exit = { x: 18 + (n.x - 18) * 0.075, y: 19.4 };
+        const exit = {
+          x: 18 + (n.x - 18) * 0.075,
+          y: (plan?.bottom ?? 19.5) - 0.45,
+        };
         const path = nav.path({ x: n.x, y: n.z }, exit);
         commute = new T.CatmullRomCurve3([
           new T.Vector3(n.x, 0, n.z),
@@ -125,7 +141,7 @@ export function createShip(
       }
       return commute;
     }
-    return { n, f, marker, routeHome };
+    return { original, n, f, marker, routeHome };
   });
   const props = officeProps(scene);
   const tasksByZone = new Map<Zone, Task[]>();
@@ -182,12 +198,31 @@ export function createShip(
     (i) => new Audio("/assets/audio/step" + i + ".wav"),
   );
   let foot = 0;
+  if (positionKey) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(positionKey) ?? "null");
+      if (saved && nav.open(saved.x, saved.y) && Number.isFinite(saved.zoom)) {
+        position = { x: saved.x, y: saved.y };
+        zoom = T.MathUtils.clamp(saved.zoom, 1, 2.5);
+      }
+    } catch {
+      /* Use the control desk for missing or obsolete coordinates. */
+    }
+  }
+  function rememberPosition() {
+    if (positionKey)
+      sessionStorage.setItem(
+        positionKey,
+        JSON.stringify({ ...position, zoom }),
+      );
+  }
+  window.addEventListener("pagehide", rememberPosition);
 
   function pointCamera(spot: ReturnType<typeof conversationSpot> | null) {
     const aspect = width / height;
     camera.aspect = aspect;
     if (inspection && !overnight) {
-      const n = lead(inspection);
+      const n = place(lead(inspection));
       camera.position.set(n.x, 8, n.z + 9);
       camera.lookAt(n.x, 1, n.z);
       camera.fov = 39;
@@ -199,14 +234,15 @@ export function createShip(
       camera.lookAt(x, aspect < 1 ? 0.41 : 0.87, z);
       camera.fov = aspect < 1 ? 56 : 33;
     } else {
-      const dist = overnight ? 39 : 36.1 / zoom;
+      const dist = overnight ? 36 : (plan && plan.top > 0 ? 30 : 36.1) / zoom;
       const pan = Math.max(
         0,
         Math.min(1, (1.76 - aspect) * 1.44 + (zoom - 1) * 2.1),
       );
       // Keep a pending desk inside the space between the menu and project board.
       const normalX = 18 + (position.x - 18) * pan;
-      const desk = decisionDesk && zoom === 1 ? lead(decisionDesk) : undefined;
+      const desk =
+        decisionDesk && zoom === 1 ? place(lead(decisionDesk)) : undefined;
       const scale = (dist * Math.tan((17 * Math.PI) / 180) * 2) / height;
       const available =
         width / 2 -
@@ -220,7 +256,13 @@ export function createShip(
                 desk.x + available * scale,
               )
             : normalX,
-        z = overnight ? 10 : 10 + (position.y - 10.4) * Math.min(1, zoom - 1);
+        z = plan
+          ? (plan.top + plan.bottom) / 2 +
+            1 +
+            (position.y - 10.4) * Math.min(1, zoom - 1)
+          : overnight
+            ? 10
+            : 10 + (position.y - 10.4) * Math.min(1, zoom - 1);
       camera.position.set(x, dist * 0.735, z + dist * 0.678);
       camera.lookAt(x, 0, z);
       camera.fov = 34;
@@ -238,27 +280,40 @@ export function createShip(
     dirty = true;
   }
   function setFocus(person: Person | null) {
+    if (plan && person)
+      person = people.find((p) => p.original === person)?.n ?? person;
     if (focus === person) return;
     focus = person;
     route = [];
     dirty = true;
     for (let i = 1; i < kits.length; i++)
-      kits[i].group.visible = !focus || i <= 1 + zones[focus.zone][2] / 6.5;
+      kits[i].group.visible =
+        !focus ||
+        i <=
+          1 +
+            (plan
+              ? (plan.byId.get(focus.zone) ?? plan.rooms[0]).row
+              : zones[focus.zone][2] / 6.5);
     renderer.shadowMap.needsUpdate = true;
   }
   function locate(name: string) {
     const id = stationZone(name);
     if (!id) return;
     const [, x, z, w] = zones[id];
+    const module = plan?.byId.get(id);
     zoom = 1.48;
     route = nav.path(
       position,
-      id === "lobby" ? { x: 18, y: 10.4 } : { x: x + w / 2, y: z + 5.43 },
+      id === "lobby"
+        ? { x: 18, y: 10.4 }
+        : module
+          ? { x: module.center, y: module.top + 5.25 }
+          : { x: x + w / 2, y: z + 5.43 },
     );
   }
   function interact() {
     if (paused || focus) return false;
-    const id = zoneAt(position.x, position.y);
+    const id = locateZone(position.x, position.y);
     const nearby = people.find(
       ({ n, f }) =>
         f.base.visible &&
@@ -275,7 +330,7 @@ export function createShip(
           Number(!!b.ready) - Number(!!a.ready),
       )[0];
     if (task?.decision) onInteract(task.id);
-    else if (nearby) onTalk(nearby.n);
+    else if (nearby) onTalk(nearby.original);
     else if (office?.active.some((c) => crises[c.id].zone === id))
       onTalk(lead(id));
     else if (task) onInteract(task.id);
@@ -369,7 +424,10 @@ export function createShip(
         position.y - start.y,
       );
     } else stride = 0;
-    const next = zones[zoneAt(position.x, position.y)][0];
+    const zone = locateZone(position.x, position.y);
+    const next = layout
+      ? (layout[zone]?.label ?? "Common area")
+      : zones[zone][0];
     if (next !== room) {
       room = next;
       onRoom(room);
@@ -393,7 +451,8 @@ export function createShip(
     }
     dirty = false;
     lastDraw = now;
-    const spot = focus && conversationSpot(focus);
+    const spot =
+      focus && (plan?.conversation(focus) ?? conversationSpot(focus));
     const phase = overnight
       ? T.MathUtils.clamp((now - overnight.start) / overnight.duration, 0, 1)
       : 0;
@@ -430,18 +489,19 @@ export function createShip(
       stride,
     );
     const projected = new T.Vector3();
-    people.forEach(({ n, f, marker, routeHome }, i) => {
+    people.forEach(({ original, n, f, marker, routeHome }, i) => {
       const speaking = focus === n;
       const show =
         (speaking ||
-          (lead(n.zone) === n &&
+          (lead(n.zone) === original &&
+            (!plan || plan.byId.has(n.zone)) &&
             (tasksByZone.has(n.zone) || angry.has(n.zone)))) &&
         (!focus || n.zone === focus.zone) &&
         (!spot ||
           speaking ||
           (Math.hypot(n.x - spot.x, n.z - spot.z) > 1.25 &&
             Math.hypot(n.x - spot.managerX, n.z - spot.managerZ) > 1.25)) &&
-        (n !== manager || office?.upgrades.includes("hire")) &&
+        (original !== manager || office?.upgrades.includes("hire")) &&
         !(n.name === "Kai" && office?.responses[5]?.choice === 2 && !focus);
       f.base.visible = !!show;
       f.base.scale.setScalar(show ? 1 : 0);
@@ -469,6 +529,16 @@ export function createShip(
         return;
       }
       const staffed = tasksByZone.get(n.zone) ?? [];
+      const affected = staffed.find((t) => t.badge);
+      const absent =
+        !speaking &&
+        affected?.empty &&
+        !staffed.some((t) => !t.empty && t.status === "active");
+      marker.dataset.occupancy = absent ? "empty" : "present";
+      if (absent) {
+        f.base.visible = false;
+        f.base.scale.setScalar(0);
+      }
       const done =
         staffed.length > 0 && staffed.every((t) => t.status === "done");
       const mood: Mood = angry.has(n.zone)
@@ -489,7 +559,11 @@ export function createShip(
       animate(
         f,
         mood,
-        operational ? 0 : time + i * 1.8,
+        operational
+          ? staffed.some((t) => t.stationLabel === "Working")
+            ? time * 0.45
+            : 0
+          : time + i * 1.8,
         walk * 3.8,
         speaking && spot?.atDesk,
       );
@@ -526,13 +600,14 @@ export function createShip(
             : station?.id === "C-wait" && station.status === "active"
               ? "◷ Order outstanding"
               : station?.stationLabel;
-        if (badge) marker.dataset.work = badge;
+        if (affected?.badge) marker.dataset.work = translate(affected.badge);
+        else if (badge) marker.dataset.work = translate(badge);
         else delete marker.dataset.work;
         const problem = office?.active.find(
           (c) => crises[c.id].zone === n.zone,
         );
         const label =
-          lead(n.zone) !== n
+          lead(n.zone) !== original
             ? ""
             : staffed.some((t) => t.decision)
               ? "Decision required"
@@ -542,7 +617,7 @@ export function createShip(
         marker.dataset.severity = staffed.some((t) => t.decision)
           ? "major"
           : "minor";
-        if (label) marker.dataset.alert = label;
+        if (label) marker.dataset.alert = translate(label);
         else delete marker.dataset.alert;
       }
     });
@@ -589,7 +664,7 @@ export function createShip(
       );
       const fit = value.find((t) => t.id === "C-fit");
       const correcting = fit && fit.status !== "done";
-      const engineer = lead("it");
+      const engineer = place(lead("it"));
       prototype.visible =
         !!unit &&
         unit.status !== "waiting" &&
@@ -608,6 +683,41 @@ export function createShip(
         const tasks = tasksByZone.get(zone) ?? [];
         tasks.push(task);
         tasksByZone.set(zone, tasks);
+      }
+      for (const { n, marker } of people) {
+        const tasks = tasksByZone.get(n.zone) ?? [];
+        const seats = new Map(
+          tasks.flatMap((t) =>
+            (t.resources ?? []).map((r) => [r.id, r] as const),
+          ),
+        );
+        const details = [...seats.values()].map(
+          (r) => translate(r.id) + " " + r.remaining + "/" + r.capacity,
+        );
+        const badge = tasks.find((t) => t.badge)?.badge;
+        const remaining = [...seats.values()].reduce(
+          (sum, r) => sum + r.remaining,
+          0,
+        );
+        const total = [...seats.values()].reduce(
+          (sum, r) => sum + r.capacity,
+          0,
+        );
+        marker.dataset.capacity = remaining + "/" + total;
+        const empty =
+          tasks.some((t) => t.empty) &&
+          !tasks.some((t) => !t.empty && t.status === "active");
+        lights.get(n.zone)?.forEach((lamp, index) => {
+          const dim = empty || index >= remaining;
+          lamp.color.setHex(dim ? 0x595c65 : 0x42d8d1);
+          lamp.emissive.setHex(dim ? 0 : 0x127c74);
+        });
+        marker.title = [
+          translate(n.name),
+          ...details,
+          ...(badge ? [translate(badge)] : []),
+        ].join(" · ");
+        marker.setAttribute("aria-description", marker.title);
       }
       dirty = true;
     },
@@ -647,6 +757,8 @@ export function createShip(
     interact,
     setFocus,
     destroy() {
+      rememberPosition();
+      window.removeEventListener("pagehide", rememberPosition);
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("keydown", down);

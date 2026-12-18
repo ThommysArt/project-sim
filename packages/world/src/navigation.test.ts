@@ -3,6 +3,9 @@ import { Kit } from "./bricks";
 import { figure } from "./figure";
 import { afterEach, beforeEach, vi } from "vitest";
 import { buildOffice } from "./interior";
+import { officeLayout } from "./stations";
+import { teachingCases, createRun } from "../../core/src/index";
+import { lead } from "./office";
 import {
   zones,
   zoneIds,
@@ -61,6 +64,29 @@ describe("Furnished office", () => {
     });
   });
   afterEach(() => vi.unstubAllGlobals());
+  it.each(teachingCases)(
+    "keeps every packed station reachable in $id",
+    (project) => {
+      const layout = officeLayout(createRun(project, "2026-01-05"));
+      const { plan, nav } = buildOffice(new Scene(), layout);
+      const start = { x: 18, y: 10.4 };
+      expect(nav.open(start.x, start.y)).toBe(true);
+      expect(plan!.right - plan!.left).toBeLessThan(36);
+      for (const room of plan!.rooms) {
+        const { id, center, top } = room;
+        const route = nav.path(start, { x: center, y: top + 5.25 });
+        expect(route.length, id).toBeGreaterThan(0);
+        expect(
+          route.every((p) => nav.open(p.x, p.y)),
+          id,
+        ).toBe(true);
+        expect(plan!.zone(route.at(-1)!.x, route.at(-1)!.y), id).toBe(id);
+        const spot = plan!.conversation(lead(id));
+        expect(nav.open(spot.x, spot.z), id).toBe(true);
+        expect(nav.open(spot.managerX, spot.managerZ), id).toBe(true);
+      }
+    },
+  );
 
   it("routes from project control through the furnished office to each department", () => {
     const { nav } = buildOffice(new Scene());

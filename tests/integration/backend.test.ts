@@ -28,6 +28,40 @@ function setup() {
 }
 
 describe("hosted workspaces", () => {
+  it("keeps follow-ups scoped to the owner's evidence and revision", async () => {
+    const { assessor, student } = setup();
+    const id = await assessor.mutation(api.projects.startRun, start);
+    const pending = await assessor.mutation(api.projects.advance, {
+      id,
+      expectedVersion: 0,
+      targetDay: 100,
+    });
+    const target = String(pending.log.length - 1);
+    const args = {
+      id,
+      expectedVersion: pending.version,
+      action: {
+        kind: "followUp" as const,
+        target,
+        followUp: {
+          role: "Buyer",
+          status: "open" as const,
+          due: 3,
+          response: "Review alternatives",
+        },
+      },
+    };
+    await expect(student.mutation(api.projects.plan, args)).rejects.toThrow(
+      "Run not found",
+    );
+    const saved = await assessor.mutation(api.projects.plan, args);
+    expect(saved.followUps?.[target]).toEqual(args.action.followUp);
+    expect(saved.pendingEventId).toBe(pending.pendingEventId);
+    expect(saved.log).toEqual(pending.log);
+    await expect(assessor.mutation(api.projects.plan, args)).rejects.toThrow(
+      "This run changed",
+    );
+  });
   it("applies planning changes only to the owner's current run version", async () => {
     const { assessor, student } = setup();
     const id = await assessor.mutation(api.projects.startRun, start);

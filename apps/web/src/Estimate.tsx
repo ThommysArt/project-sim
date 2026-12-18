@@ -1,3 +1,4 @@
+import { checkRelease } from "./ReleaseToast";
 import { useEffect, useRef, useState } from "react";
 import {
   analysisSnapshot,
@@ -54,6 +55,7 @@ export function Estimate({ run }: { run: RunState }) {
         else setResult({ counts: data.counts, key });
       };
       w.onerror = () => {
+        checkRelease();
         cancel();
         setError("Analysis unavailable.");
       };

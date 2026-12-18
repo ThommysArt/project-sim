@@ -1,11 +1,24 @@
+import { randomUUID } from "node:crypto";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 export default defineConfig(({ mode }) => {
+  const release = randomUUID();
   const env = loadEnv(mode, process.cwd(), "");
   return {
     plugins: [
       react(),
+      {
+        name: "aspen-release",
+        apply: "build",
+        generateBundle() {
+          this.emitFile({
+            type: "asset",
+            fileName: "release.json",
+            source: JSON.stringify({ release }),
+          });
+        },
+      },
       {
         name: "aspen-localized-jsx",
         config() {
@@ -42,6 +55,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     define: {
+      "import.meta.env.ASPEN_RELEASE": JSON.stringify(release),
       "import.meta.env.VITE_CONVEX_URL": JSON.stringify(
         env.VITE_CONVEX_URL || env.CONVEX_URL || "",
       ),

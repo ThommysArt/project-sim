@@ -61,6 +61,7 @@ import {
   saveWorldSettings,
   type WorldSettings,
 } from "./worldSettings";
+import { ReleaseToast } from "./ReleaseToast";
 import { Calendar } from "./Calendar";
 import { Closure } from "./Closure";
 import { reviewDue, lost } from "@aspen/core";
@@ -1447,6 +1448,7 @@ export function App({
           <button onClick={() => setOvernight(false)}>Skip transition</button>
         </div>
       )}
+      <ReleaseToast hidden={!!error || busy || !connected} />
       {error && (
         <div className="toast" role="alert">
           <AlertTriangle size={18} />

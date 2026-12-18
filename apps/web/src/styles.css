@@ -2719,3 +2719,30 @@ td small {
     font-size: 0.8rem;
   }
 }
+
+.release-toast {
+  width: max-content;
+  align-items: center;
+  background: var(--panel);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.release-toast svg {
+  color: var(--accent);
+}
+.release-toast button {
+  min-height: 36px;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .release-toast {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+  }
+  .release-toast span {
+    grid-column: 2 / -1;
+  }
+  .release-toast button:first-of-type {
+    grid-column: 2;
+  }
+}

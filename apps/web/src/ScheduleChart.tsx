@@ -1,3 +1,4 @@
+import { checkRelease } from "./ReleaseToast";
 import { lazy, Suspense, useRef, useState, useEffect, useMemo } from "react";
 import { Minus, Plus } from "lucide-react";
 import {
@@ -71,6 +72,7 @@ export function ScheduleChart({
       type: "module",
     });
     worker.onerror = () => {
+      checkRelease();
       setFailed(true);
       worker.terminate();
     };

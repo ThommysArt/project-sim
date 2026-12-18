@@ -25,6 +25,8 @@ import {
   draftRows,
   projectFromRows,
   rooms,
+  suggestEvents,
+  suggestRoom,
   validateCase,
   governanceFields,
   teachingCases,
@@ -222,6 +224,17 @@ export function ImportProject({
         setDrafts(all);
         setRows((current) => [...current, ...appended]);
         if (declared && !previousCurrency) changeCurrency(declared);
+        // Suggested decisions keep imported projects playable. Seed them once,
+        // after the currency is settled, and let the user edit or remove them.
+        if (!rules.length)
+          setRules(
+            suggestEvents(
+              appended,
+              declared && !previousCurrency
+                ? currencyScale(declared)
+                : scale,
+            ),
+          );
         const first = drafts[0];
         const primary =
           all.find((d) => ["pod", "xml"].includes(d.source.format)) ??
@@ -700,8 +713,8 @@ export function ImportProject({
                   (r) => r.resources && r.room === "Project Control Center",
                 ) && (
                   <p role="status">
-                    Review station assignments. Unmapped resources use the
-                    general work area at project control.
+                    Stations are suggested from each activity's name and
+                    resources. Review the assignments before saving.
                   </p>
                 )}
               <label className="description-field">
@@ -885,6 +898,23 @@ export function ImportProject({
                   }
                 >
                   Assign missing IDs
+                </button>
+                <button
+                  className="text-button"
+                  disabled={busy}
+                  onClick={() => {
+                    setRows((rows) =>
+                      rows.map((r) =>
+                        r.room === "Project Control Center"
+                          ? { ...r, room: suggestRoom(r.name, r.resources) }
+                          : r,
+                      ),
+                    );
+                    if (!rules.length) setRules(suggestEvents(rows, scale));
+                  }}
+                >
+                  <Sparkles size={15} />
+                  Suggest stations and decisions
                 </button>
               </div>
               <EventEditor

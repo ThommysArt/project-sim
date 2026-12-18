@@ -1,3 +1,4 @@
+import { suggestRoom, suggestEvents } from "./importSuggestions";
 import {
   minorUnits,
   currencyScale,
@@ -309,7 +310,7 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
           : {}),
         resources: assigned,
         ...(resourceCapacities ? { resourceCapacities } : {}),
-        room: "Project Control Center",
+        room: suggestRoom(scalar(f.name), assigned, scalar(f.room)),
         ...(/^\d{4}-\d{2}-\d{2}$/.test(start) ? { startDate: start } : {}),
         source: t.source,
       };
@@ -327,6 +328,7 @@ export function projectFromRows(
     deadline: string;
     plannedStartDate?: string;
     assumptions?: string[];
+    events?: ProjectCase["events"];
   },
 ): ProjectCase {
   const scale = meta.minorPerUnit ?? currencyScale(meta.currency);
@@ -401,7 +403,7 @@ export function projectFromRows(
       ...(r.autonomousAfterStart ? { autonomousAfterStart: true } : {}),
       ...(r.startDate ? { notBeforeDate: r.startDate } : {}),
     })),
-    events: [],
+    events: meta.events ?? (rows.some(r => r.source) ? suggestEvents(rows, scale) : []),
     assumptions: meta.assumptions || [],
   });
 }

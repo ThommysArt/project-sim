@@ -209,6 +209,16 @@ test("local CSV stays in this browser and runs without a backend", async ({
   await page.getByRole("button", { name: "Board Aster Works" }).click();
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  // The import suggests one decision; resolve it without extra cost.
+  await expect(
+    page.getByRole("dialog", { name: "Project event" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Try a workaround/ }).click();
+  await page.getByRole("button", { name: "Confirm decision" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Project event" }),
+  ).not.toBeVisible();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.locator(".report-metrics")).toContainText("300");
   expect(externalRequests).toEqual([]);

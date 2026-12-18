@@ -17,6 +17,7 @@ const aliases: Record<string, string> = {
   end_date: "finish",
   planned_cost: "cost",
   dependencies: "predecessors",
+  station: "room",
   resource: "resources",
   resource_names: "resources",
 };
@@ -31,6 +32,7 @@ const columns = new Set([
   "currency",
   "predecessors",
   "resources",
+  "room",
 ]);
 function field(key: string) {
   const name = key

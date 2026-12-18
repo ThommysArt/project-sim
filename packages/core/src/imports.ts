@@ -113,11 +113,16 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
   const m = draft.metadata as any;
   const sourceResources = (m.Resources?.Resource || []) as any[];
   const assignments = (m.Assignments?.Assignment || []) as any[];
-  const resourceInfo = new Map<string, { name: string; capacity: number }>();
+  const resourceInfo = new Map<
+    string,
+    { name: string; capacity: number; rate: string; perUse: string }
+  >();
   for (const resource of sourceResources) {
     const units = Number(scalar(resource.MaxUnits));
     resourceInfo.set(scalar(resource.UID), {
       name: scalar(resource.Name) || scalar(resource.UID),
+      rate: scalar(resource.StandardRate).trim(),
+      perUse: scalar(resource.CostPerUse).trim(),
       capacity:
         Number.isFinite(units) && units > 0
           ? Math.min(100, Math.max(1, Math.round(units)))
@@ -212,6 +217,7 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
       const f = t.fields;
       let pred = scalar(f.predecessors);
       let assigned = "";
+      let cost = scalar(f.cost).trim();
       let predecessorLinksMap:
         Record<string, { type: LinkType; lagDays: number }> | undefined;
       let resourceCapacities: Record<string, number> | undefined;
@@ -231,8 +237,44 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
           );
           if (Object.keys(kept).length) predecessorLinksMap = kept;
         }
-        const assignedResources = assignments
-          .filter((a) => scalar(a.TaskUID) === scalar(f.id))
+        const taskAssignments = assignments.filter(
+          (a) => scalar(a.TaskUID) === scalar(f.id),
+        );
+        if (!cost) {
+          const fixed = scalar(t.raw.FixedCost).trim();
+          let total = Number(fixed);
+          for (const assignment of taskAssignments) {
+            const amount = scalar(assignment.Cost).trim();
+            if (amount) {
+              total += Number(amount);
+              continue;
+            }
+            // Work is already adjusted for allocation. MSPDI StandardRate is
+            // hourly, irrespective of the display unit (StandardRateFormat).
+            const resource = resourceInfo.get(scalar(assignment.ResourceUID));
+            const work = durationDays(assignment.Work, "hours", 1);
+            if (
+              !resource ||
+              (!resource.rate && !resource.perUse) ||
+              (Number(resource.rate) !== 0 && !work)
+            ) {
+              total = NaN;
+              break;
+            }
+            total +=
+              Number(work) * Number(resource.rate) + Number(resource.perUse);
+          }
+          if (Number.isFinite(total) && (fixed || taskAssignments.length))
+            cost = String(Number(total.toFixed(8)));
+          else if (taskAssignments.length)
+            addDraftIssue(
+              draft,
+              "cost",
+              "Incomplete assignment costs or resource rates. Enter the task total.",
+              t.source,
+            );
+        }
+        const assignedResources = taskAssignments
           .map((a) => {
             const info = resourceInfo.get(scalar(a.ResourceUID));
             return {
@@ -253,7 +295,6 @@ export function draftRows(draft: ImportDraft, hoursPerDay = 8): TaskRow[] {
             );
         }
       } else assigned = scalar(f.resources);
-      let cost = scalar(f.cost).trim();
       const explicit = cost.match(priced);
       if (explicit) cost = explicit[2];
       const start = scalar(f.start).slice(0, 10);

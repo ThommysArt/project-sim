@@ -46,6 +46,10 @@ Sensor procurement uses one buyer day for ordering, an unstaffed supplier interv
 
 The upload/review flow accepts JSON, UTF-8 CSV, Excel XLSX/XLS, modern ProjectLibre POD, Microsoft Project XML exports, PDF and PNG/JPEG/WebP table images.
 
+Choose or drop several files together, or use **Add files** during review. Activities are appended and labelled charter text can fill empty project charter fields. Review the source records for each document. Use **Change source** to start over. Import a complete case JSON on its own.
+
+When a POD or XML activity has no total cost, the importer adds its fixed cost and assignment costs. For assignments without a total, it uses assigned work hours multiplied by the resource’s standard hourly rate plus any per-use charge. Check overtime and variable rates separately.
+
 Structured imports preserve source records. Modern POD uses its embedded schedule XML; POD before ProjectLibre 1.5.5 needs an XML export. The importer does not deserialize Java objects. Worksheets with multiple tabs require a sheet name. XLSX formulas remain source text; Legacy XLS files may expose cached values when formula text is unavailable.
 
 Review durations, costs, currency, resources, dependency IDs and earliest-start dates before saving. Basic table imports normalize to whole Monday–Friday working days, resource capacity one, fixed activity costs and finish-to-start dependencies without lag. Unsupported links, lags and source-calendar rules require explicit correction. Source finish dates remain reference data rather than hard finish constraints. Fractional days are rejected by the simulation. Missing costs and IDs do not receive fabricated defaults.

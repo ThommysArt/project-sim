@@ -111,7 +111,6 @@ test("large chart fits, filters and prints a complete overdue and over-budget cl
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(project)),
     });
-  await page.getByRole("checkbox").check();
   await click("Save reviewed case");
   await page
     .locator(".case-card")

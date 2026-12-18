@@ -187,7 +187,6 @@ test("local CSV stays in this browser and runs without a backend", async ({
   await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
   await page.getByLabel("Budget ceiling").fill("400");
   await page.getByLabel("Deadline in working days").fill("3");
-  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Save reviewed case" }).click();
   const card = page
     .locator(".case-card")
@@ -268,7 +267,7 @@ test("table image: tiny OCR and local extraction produce reviewable source-backe
   await expect(page.getByLabel("Activity 1 ID")).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "Save reviewed case" }),
-  ).toBeDisabled();
+  ).toBeEnabled();
 });
 
 test("native PDF review works without specialist downloads", async ({
@@ -306,4 +305,53 @@ test("ProjectLibre reads only embedded XML and keeps predecessor IDs", async ({
   });
   await expect(page.getByLabel("Activity 2 predecessors")).toHaveValue("4");
   await expect(page.getByLabel("Activity 2 duration")).toHaveValue("2");
+});
+
+test("batch and subsequent uploads preserve the schedule, charter and edits", async ({
+  page,
+}) => {
+  await page.setContent("<p>Project Sponsor: Alex Lee</p>");
+  const charter = {
+    name: "charter.pdf",
+    mimeType: "application/pdf",
+    buffer: await page.pdf(),
+  };
+  const schedule = {
+    name: "plan.pod",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(`@@@@@@@@@@ProjectLibreSeparator_MSXML@@@@@@@@@@
+    <Project xmlns="http://schemas.microsoft.com/project">
+      <Tasks><Task><UID>1</UID><Name>Design</Name><Duration>PT96H</Duration></Task></Tasks>
+      <Resources><Resource><UID>2</UID><Name>Engineer</Name><StandardRate>29</StandardRate></Resource></Resources>
+      <Assignments><Assignment><TaskUID>1</TaskUID><ResourceUID>2</ResourceUID><Units>0.125</Units><Work>PT12H</Work></Assignment></Assignments>
+    </Project>`),
+  };
+  await page.goto("/");
+  await page.getByRole("button", { name: "Import your project" }).click();
+  await page.locator("input[type=file]").setInputFiles([charter, schedule]);
+  await expect(page.getByLabel("Project name")).toHaveValue("plan");
+  await expect(page.getByLabel("Activity 1 cost")).toHaveValue("348");
+  await page.getByLabel("Activity 1 name").fill("Revised design");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add files" }).click();
+  await (
+    await chooser
+  ).setFiles([
+    schedule,
+    {
+      name: "more.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("id,name,duration,cost\n2,Build,3,200\n"),
+    },
+  ]);
+  await expect(page.locator(".source-review")).toHaveCount(3);
+  await expect(page.getByLabel("Activity 1 name")).toHaveValue(
+    "Revised design",
+  );
+  await expect(page.getByLabel("Activity 2 name")).toHaveValue("Build");
+  await expect(page.locator("#case-save input")).toHaveCount(0);
+  await page.getByText("Project charter · optional").click();
+  await expect(
+    page.getByRole("textbox", { name: "Sponsor", exact: true }),
+  ).toHaveValue("Alex Lee");
 });

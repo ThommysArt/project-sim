@@ -194,9 +194,9 @@ describe("source draft normalization", () => {
       budget: "1000",
       deadline: "10",
     });
-    expect(
-      project.tasks.find((task) => task.id === "1")!.predecessors,
-    ).toEqual([{ id: "2", type: "FS", lagDays: 2 }]);
+    expect(project.tasks.find((task) => task.id === "1")!.predecessors).toEqual(
+      [{ id: "2", type: "FS", lagDays: 2 }],
+    );
   });
   it("preserves negative lag as a lead", () => {
     const source = draft(
@@ -287,4 +287,39 @@ it("imports a former room identifier without changing the project schedule or co
   const imported = validateCase(legacy);
   expect(imported.tasks[0].room).toBe("Project Control Center");
   expect(imported.tasks).toEqual(saved.tasks);
+});
+
+describe("ProjectLibre costs", () => {
+  const schedule = () =>
+    draft({ id: "1", FixedCost: ["10"] }, "pod", {
+      Resources: {
+        Resource: [{ UID: ["2"], StandardRate: ["29"], CostPerUse: ["5"] }],
+      },
+      Assignments: {
+        Assignment: [
+          {
+            TaskUID: ["1"],
+            ResourceUID: ["2"],
+            Units: ["0.125"],
+            Work: ["PT12H30M"],
+          },
+          { TaskUID: ["1"], ResourceUID: ["3"], Cost: ["25"] },
+          { TaskUID: ["4"], ResourceUID: ["2"], Cost: ["1000"] },
+        ],
+      },
+    });
+  it("uses allocated work once, includes fixed and per-use costs, and respects explicit totals", () => {
+    const source = schedule();
+    expect(draftRows(source, 7)[0].cost).toBe("402.5");
+    source.tasks[0].fields.cost = "0";
+    expect(draftRows(source)[0].cost).toBe("0");
+  });
+  it("leaves incomplete totals for review", () => {
+    const source = schedule();
+    delete source.metadata.Resources;
+    expect(draftRows(source)[0].cost).toBe("");
+    expect(source.issues).toContainEqual(
+      expect.objectContaining({ field: "cost" }),
+    );
+  });
 });

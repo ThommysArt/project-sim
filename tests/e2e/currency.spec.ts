@@ -41,6 +41,11 @@ test("region, explicit preference and imported prices retain the right scale acr
     "step",
     "0.001",
   );
+  // This test is about precision, not decisions: drop the suggested one.
+  await page.locator("#case-events summary").first().dispatchEvent("click");
+  await page
+    .getByRole("button", { name: "Remove event" })
+    .dispatchEvent("click");
   await page.getByLabel("Budget ceiling").fill("20.001");
   await page.getByLabel("Daily overhead").fill("0.001");
   await page.getByLabel("Deadline in working days").fill("3");
@@ -94,6 +99,11 @@ test("changing draft precision preserves payments, negative adjustments and risk
   });
   await page.getByLabel("Budget ceiling").fill("200");
   await page.getByLabel("Deadline in working days").fill("5");
+  // Drop the suggested decision before adding a hand-written one.
+  await page.locator("#case-events summary").first().dispatchEvent("click");
+  await page
+    .getByRole("button", { name: "Remove event" })
+    .dispatchEvent("click");
   await button("Add event").click();
   await page.locator("#case-events summary").click();
   await page.getByLabel("Direct payment (EUR)").first().fill("1.23");

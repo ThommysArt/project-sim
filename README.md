@@ -2,6 +2,14 @@
 
 ASPEn runs project-management teaching cases in accelerated working days. The browser presents Aster Works, a Career-style calendar, project stations, decisions and reports. Activities progress automatically when the player uses Continue. Walking does not advance project time.
 
+## License
+
+Keabou Thomson (ThommysArt) licenses the original ASPEn source code they own under the [Apache License, Version 2.0](LICENSE).
+
+This grant excludes earlier contributions by other authors, including work credited to Yversson Kairil Nguepi Zankia (kidkiller001). Check the Git history and obtain any necessary permissions before redistributing the complete application.
+
+Dependencies, fonts, and model weights retain their own licenses. Artwork, audio, and materials in `docs and research/` are outside this source code grant. See [asset credits](ASSET_CREDITS.md) for provenance and font licenses.
+
 ## Run locally
 
 Development requires Node.js 22.13 or newer and pnpm 10. Website users only need a modern browser.
